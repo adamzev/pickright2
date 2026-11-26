@@ -6,44 +6,19 @@
 //
 // The robot needs to rewind (try a jump, die, go back), so the game hands over
 // its play state S. snapshot()/restore() copy S plus the random seed; that's
-// everything that changes while playing (checked by robot/selftest.js).
+// everything that changes while playing.
 const fs = require("fs");
 const path = require("path");
 const { JSDOM } = require("jsdom");
 
-const DOCS = path.join(__dirname, "..", "docs");
+// BLOCKDASH_DOCS points the robot at another copy of the game (e.g. a work-in-progress checkout).
+const DOCS = process.env.BLOCKDASH_DOCS || path.join(__dirname, "..", "docs");
 const html = fs.readFileSync(path.join(DOCS, "blockdash.html"), "utf8");
 const scripts = [...html.matchAll(/<script src="([^"?]+)/g)].map((m) => m[1]);
 const sources = scripts.map((s) => fs.readFileSync(path.join(DOCS, s), "utf8"));
 
-// The hooks are added to a copy of the code as it loads, so the game files
-// stay as they are. If the game's code moves, these fail loudly here.
-const patch = (src, find, add, what) => {
-  if (!src.includes(find)) throw new Error(`robot: can't find ${what} in blockdash.js; robot/game.js needs updating`);
-  return src.replace(find, add);
-};
-const main = sources.length - 1;
-// When the robot is driving, showPlay gives it S and the step functions instead of starting its own loop.
-sources[main] = patch(sources[main],
-  "\n    reset();\n    loop(performance.now());\n  };",
-  "\n    reset();\n    if (window.__robot) { window.__robot.attach({ S, P, update, afterStep, pressJump, boost, reset, STEP, stop }); return; }\n    loop(performance.now());\n  };",
-  "the end of showPlay");
-sources[main] = patch(sources[main],
-  "\n  showMenu();\n})();",
-  "\n  window.__robotT = { showPlay, makeEndless, makeDaily, decodeLevel, normalizeLevel };\n  showMenu();\n})();",
-  "the end of blockdash.js");
-
-// A random number generator whose position can be saved and put back.
-const makeRandom = (seed) => {
-  const r = { seed: seed | 0 };
-  r.next = () => {
-    r.seed = (r.seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(r.seed ^ (r.seed >>> 15), 1 | r.seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  return r;
-};
+const { patchMain, makeRandom, installRules } = require("./patches");
+sources[sources.length - 1] = patchMain(sources[sources.length - 1]);
 
 // Canvas stand-in: any drawing call does nothing; the few that return values return harmless ones.
 const blankCtx = (canvas) => new Proxy({ canvas }, {
@@ -74,8 +49,9 @@ function boot({ seed = 12345, profile = {} } = {}) {
     static now() { return DAY; }
   };
   w.performance.now = () => 0;
+  w.Math.random = makeRandom(1).next; // loading (art and so on); the rules get their own below
   const rng = makeRandom(seed);
-  w.Math.random = rng.next;
+  installRules(w, rng);
   w.requestAnimationFrame = () => 1;
   w.cancelAnimationFrame = () => {};
   w.setTimeout = () => 0; // toasts and the like; nothing play depends on
@@ -100,24 +76,24 @@ function boot({ seed = 12345, profile = {} } = {}) {
     // Start playing a level. Returns the play screen's handles.
     start(level) {
       game = null;
-      T.showPlay(level, () => {}, true); // "from the editor": no ghosts, no run records
+      w.__robotRules(() => T.showPlay(level, () => {}, true)); // "from the editor": no ghosts, no run records
       if (!game) throw new Error("robot: the play screen didn't start");
-      return makePlayer(game, rng);
+      return makePlayer(game, rng, w);
     },
   };
 }
 
 // Buttons the robot can press, and stepping the game one 1/120 s tick.
-function makePlayer(game, rng) {
+function makePlayer(game, rng, w) {
   const { S } = game;
   const p = {
     S,
     STEP: game.STEP,
-    step() { game.update(game.STEP); game.afterStep(); },
-    jumpDown() { if (!game.pressJump()) S.holding = true; },
+    step() { w.__robotRules(() => { game.update(game.STEP); game.afterStep(); }); },
+    jumpDown() { w.__robotRules(() => { if (!game.pressJump()) S.holding = true; }); },
     jumpUp() { S.holding = false; },
     setMove(dir) { S.moveL = dir < 0; S.moveR = dir > 0; },
-    boost() { game.boost(); },
+    boost() { w.__robotRules(() => game.boost()); },
     // Everything that changes while playing, so a try can be undone.
     snapshot() {
       S.particles = []; // smoke and sparkles: only for looks, and slow to copy

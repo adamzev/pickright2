@@ -10,7 +10,7 @@ const { boot } = require("./game");
 const ENTITY_LISTS = ["bullets", "arrows", "fireballs", "blazes", "mobs", "movers", "plats", "fallers", "risers", "critters", "slides", "spawners", "watchers"];
 
 // What counts as "the same spot". Rounded, so near-identical tries merge.
-function stateKey(S, held, q, blinky) {
+function stateKey(S, held, q, blinky, exact) {
   const p = S.player;
   const parts = [
     S.state, S.inBoss ? 1 : 0, S.crash ? 1 : 0,
@@ -21,7 +21,7 @@ function stateKey(S, held, q, blinky) {
   // matter. Running levels: the exact moment (cheap, since where you are
   // mostly sets it anyway). Walking: only where blink blocks are in their
   // 2-second cycle, so standing still doesn't count as new forever.
-  if (!S.free) parts.push(Math.round((S.time || 0) * 20));
+  if (exact || !S.free) parts.push(Math.round((S.time || 0) * 20));
   else if (blinky) parts.push(Math.floor(((S.runT || 0) % 2) * 10));
   // Bosses run on their own timers (attack stages, rain), so all of a boss's
   // numbers count, rounded to a quarter, plus anything it has thrown.
@@ -115,8 +115,8 @@ function solve(level, opts = {}) {
   const start = player.snapshot();
   const root = { snap: start, parent: null, move: null, tick: 0, held: false, dir: 0, pri: 0 };
   heap.push(root);
-  seen.add(stateKey(S, false, q, blinky));
-  let best = root, bestProg = progress(S, bossMax), tries = 0, end = null, reason = "no way through found";
+  seen.add(stateKey(S, false, q, blinky, opts.exactTime));
+  let best = root, bestProg = progress(S, bossMax), tries = 0, end = null, reason = "ran out of things to try";
   const t0 = Date.now();
 
   while (heap.size) {
@@ -146,7 +146,7 @@ function solve(level, opts = {}) {
       if (tick > maxTicks) continue;
       const child = { parent: node, move: m, tick, held: m.j, dir: m.d };
       if (outcome === "win") { end = child; break; }
-      const key = stateKey(S, m.j, q, blinky);
+      const key = stateKey(S, m.j, q, blinky, opts.exactTime);
       if (seen.has(key)) { if (process.env.RDEBUG) console.log("  seen", tick, S.player.x.toFixed(2), S.player.y.toFixed(2), key.slice(0, 60)); continue; }
       seen.add(key);
       tries++;
@@ -160,7 +160,7 @@ function solve(level, opts = {}) {
     // Saved games of tries already grown aren't needed again.
     node.snap = null;
   }
-  if (!end && !heap.size && tries < maxTries) reason = "tried everything: no way through";
+  if (!end && !heap.size && tries < maxTries) reason = "ran out of things to try";
 
   const last = end || best;
   const reachedBoss = !!end && !!opts.stopAtBoss && !!S.inBoss && S.state !== "win";

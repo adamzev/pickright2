@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Robot Replay</title>
+  <!-- Watch the robot play: the real game, drawn as normal, with the robot's
+       saved moves pressed at the exact game ticks it chose them. Serve the
+       repo root on its own port (npm run robot:view → :8766), never :8765,
+       so nothing here touches anyone's saved levels, badges or coins. -->
+  <link rel="stylesheet" href="../docs/blockdash.css">
+  <style>
+    :root { --bar-bg: #1b1b22; --bar-fg: #f4f0ff; --ok: #5be37a; --bad: #ff6b6b; --dim: #a7a3b8; }
+    body { background: #111116; margin: 0; }
+    #robot-bar { position: fixed; z-index: 1000; left: 0; right: 0; bottom: 0; background: var(--bar-bg); color: var(--bar-fg);
+      font: 14px/1.4 system-ui, sans-serif; padding: 8px 16px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+    #robot-bar .dim { color: var(--dim); }
+    #robot-bar .ok { color: var(--ok); font-weight: 600; }
+    #robot-bar .bad { color: var(--bad); font-weight: 600; }
+    #robot-pick { position: fixed; inset: 0; display: grid; place-items: center; color: var(--bar-fg); font: 16px system-ui, sans-serif; }
+    #robot-pick label { border: 2px dashed var(--dim); border-radius: 12px; padding: 40px 32px; cursor: pointer; max-width: 90vw; text-align: center; }
+  </style>
+</head>
+<body>
+  <div id="bd-root"></div>
+  <div id="robot-pick"><label>🤖 Pick a robot replay (.json from <code>npm run robot -- … --save dir</code>)<br><br>
+    <input type="file" accept=".json" id="robot-file"></label></div>
+  <div id="robot-bar" hidden><span id="robot-name"></span><span id="robot-tick" class="dim"></span><span id="robot-result"></span></div>
+  <script src="patches.js"></script>
+  <script>
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+
+  async function start(rec) {
+    $("robot-pick").remove();
+    $("robot-bar").hidden = false;
+    $("robot-name").textContent = "🤖 " + rec.name;
+
+    // The same world the robot played in: a fresh save with its bag, the same day, no sound.
+    try { localStorage.clear(); for (const [k, v] of Object.entries(rec.profile || {})) localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked: plays with an empty bag */ }
+    const DAY = new Date("2026-11-21T12:00:00Z").getTime();
+    const RealDate = Date;
+    window.Date = class extends RealDate {
+      constructor(...a) { if (a.length) super(...a); else super(DAY); }
+      static now() { return DAY; }
+    };
+    window.AudioContext = undefined;
+    window.webkitAudioContext = undefined;
+
+    const html = await (await fetch("../docs/blockdash.html")).text();
+    const names = [...html.matchAll(/<script src="([^"?]+)/g)].map((m) => m[1]);
+    const code = await Promise.all(names.map(async (n) => (await fetch("../docs/" + n)).text()));
+    code[code.length - 1] = RobotPatches.patchMain(code[code.length - 1]);
+    const rng = RobotPatches.makeRandom(rec.seed || 12345);
+    RobotPatches.installRules(window, rng);
+
+    let tick = 0, i = 0, done = false;
+    const trace = rec.trace, endTick = trace[trace.length - 1][0];
+    const show = (cls, text) => { const r = $("robot-result"); r.className = cls; r.textContent = text; };
+    window.__robot = {
+      beforeStep({ S, pressJump, boost }) {
+        if (done) return;
+        while (i < trace.length && trace[i][0] === tick) {
+          const what = trace[i][1];
+          if (what === "jump") { if (!pressJump()) S.holding = true; }
+          else if (what === "let go") S.holding = false;
+          else if (what === "left") { S.moveL = true; S.moveR = false; }
+          else if (what === "right") { S.moveR = true; S.moveL = false; }
+          else if (what === "stand") { S.moveL = S.moveR = false; }
+          else if (what === "boost") boost();
+          i++;
+        }
+        tick++;
+        $("robot-tick").textContent = `tick ${tick} of ${endTick} · ${(tick / 120).toFixed(1)} s`;
+        // checked before this step runs, so the result reflects the last one
+        if (S.state === "win" || (rec.toBoss && S.inBoss)) { done = true; show("ok", S.state === "win" ? "✅ Reached the End, same as the robot" : "✅ Reached the boss portal, same as the robot"); }
+        else if (S.state === "dead") { done = true; show("bad", `⚠️ Died at block ${S.player.x.toFixed(1)}: the real game and the robot disagree`); }
+        else if (tick > endTick + 240) { done = true; show("bad", "⚠️ The robot's moves ran out before the End"); }
+        if (done) S.holding = false;
+      },
+    };
+    // Same order as the robot: load with throwaway random numbers, then the rules' own from showPlay on.
+    const realRandom = Math.random;
+    Math.random = RobotPatches.makeRandom(1).next;
+    for (let k = 0; k < code.length; k++) (0, eval)(code[k] + "\n//# sourceURL=" + names[k]);
+    Math.random = realRandom;
+    window.__robotRules(() => window.__robotT.showPlay(rec.level, () => location.reload(), true));
+  }
+
+  $("robot-file").addEventListener("change", async (e) => {
+    const f = e.target.files[0];
+    if (f) start(JSON.parse(await f.text()));
+  });
+  const q = new URLSearchParams(location.search).get("trace");
+  if (q) fetch(q).then((r) => r.json()).then(start);
+  </script>
+</body>
+</html>

@@ -50,16 +50,26 @@ if (code) levels = [g.T.decodeLevel(code)];
 else if (endless !== null) levels = [endlessLevel(+endless, width)];
 else if (args.length) {
   levels = args.map((a) => {
-    if (fs.existsSync(a)) {
-      const data = JSON.parse(fs.readFileSync(a, "utf8"));
-      const list = Array.isArray(data) ? data : [data];
-      return list.map((o, i) => g.T.normalizeLevel(o, path.basename(a, ".json") + (list.length > 1 ? ` ${i + 1}` : "")));
-    }
+    if (fs.existsSync(a)) return readLevels(a);
     const l = g.levels.find((x) => x.name.toLowerCase() === a.toLowerCase());
     if (!l) { console.error(`No level or file called "${a}". Built-in levels: ${g.levels.map((x) => x.name).join(", ")}`); process.exit(2); }
     return [l];
   }).flat();
 } else levels = g.levels;
+
+// Any file the game's Level Maker can load, plus an "everything" backup (its saved levels).
+function readLevels(file) {
+  const text = fs.readFileSync(file, "utf8");
+  try {
+    const o = JSON.parse(text);
+    if (o && o.blockdash_levels_v1) {
+      const saved = o.blockdash_levels_v1;
+      const list = Array.isArray(saved) ? saved : Object.values(saved);
+      return list.map((l, i) => g.T.normalizeLevel(l, `${path.basename(file)} ${i + 1}`));
+    }
+  } catch (e) { /* not plain JSON: a blockdash-levels.js file, say */ }
+  return g.T.parseLevelFile(text, path.basename(file));
+}
 
 // Endless is 4000 blocks; the robot checks the start of it, from a fixed seed.
 function endlessLevel(seed, w) {
@@ -75,7 +85,13 @@ function endlessLevel(seed, w) {
 let fails = 0;
 for (const level of levels) {
   const lvl = level;
-  const r = solve(lvl, { seconds, every, profile, stopAtBoss: !boss });
+  let r = solve(lvl, { seconds, every, profile, stopAtBoss: !boss });
+  // Before saying no: once more with choices 3x as often and timers always
+  // counted, which finds tight jumps and timing tricks the quick pass merges away.
+  if (!r.beaten) {
+    const fine = solve(lvl, { seconds, every: Math.max(1, Math.round(every / 3)), profile, stopAtBoss: !boss, exactTime: true });
+    if (fine.beaten || fine.furthest.x > r.furthest.x) r = Object.assign(fine, { tries: r.tries + fine.tries, seconds: r.seconds + fine.seconds });
+  }
   let verdict;
   if (r.beaten) {
     const check = replay(lvl, r.trace, { profile, stopAtBoss: !boss });
@@ -85,13 +101,13 @@ for (const level of levels) {
   } else {
     fails++;
     const f = r.furthest;
-    verdict = `❌ not beaten: ${r.reason}. Furthest: block ${f.x}, height ${(11 - f.y).toFixed(1)}${f.inBoss ? " (in the boss arena)" : ""}`;
+    verdict = `❌ robot couldn't find a way: ${r.reason}. Furthest: block ${f.x} of ${lvl.rows[0].length}${f.inBoss ? " (in the boss arena)" : ""}`;
   }
   console.log(`${level.name.padEnd(28)} ${verdict}   [${r.tries} tries, ${r.seconds.toFixed(1)} s; robot's run ${(r.ticks / 120).toFixed(1)} s]`);
   if (saveDir && r.trace.length) {
     fs.mkdirSync(saveDir, { recursive: true });
     const file = path.join(saveDir, level.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() + ".json");
-    fs.writeFileSync(file, JSON.stringify({ level: level.name, beaten: r.beaten, bag, trace: r.trace }) + "\n");
+    fs.writeFileSync(file, JSON.stringify({ name: level.name, beaten: r.beaten, toBoss: !boss, seed: 12345, profile, level, trace: r.trace }) + "\n");
   }
 }
 process.exit(fails ? 1 : 0);
