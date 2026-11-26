@@ -107,7 +107,8 @@ function solve(level, opts = {}) {
   const player = g.start(level);
   const { S } = player;
   const start = player.snapshot();
-  const { end, best, tries, reason, t0 } = searchFrom(player, g.window, start, Object.assign({}, opts, { every, maxTries, seconds, maxTicks, q }));
+  const record = { lines: [], deaths: [] };
+  const { end, best, tries, reason, t0 } = searchFrom(player, g.window, start, Object.assign({}, opts, { every, maxTries, seconds, maxTicks, q, record }));
   const reachedBoss = !!end && !!opts.stopAtBoss && (player.restore(end.snapAtEnd), !!S.inBoss && S.state !== "win");
   const last = end || best;
   player.restore(start);
@@ -119,6 +120,8 @@ function solve(level, opts = {}) {
     tries,
     seconds: (Date.now() - t0) / 1000,
     furthest: furthestOf(level, traceOf(best, every), opts),
+    record,
+    path: replay(level, traceOf(last, every), Object.assign({}, opts, { path: true })).path,
     reason: end ? "reached the End" : reason,
   };
   player.stop();
@@ -141,7 +144,11 @@ function searchFrom(player, w, start, opts) {
   // A try: its saved game, how it got there (parent + move), and when.
   const startTick = opts.startTick || 0;
   player.restore(start);
-  const root = { snap: start, parent: null, move: null, tick: startTick, held: !!S.holding, dir: 0, pri: 0 };
+  const root = { snap: start, parent: null, move: null, tick: startTick, held: !!S.holding, dir: 0, pri: 0, x: S.player.x, y: S.player.y, boss: !!S.inBoss };
+  // opts.record: collects every try for the map (lines between choices, and where tries died)
+  const rec = opts.record;
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const line = (a, x, y, boss) => { if (rec && !a.boss && !boss && rec.lines.length < 60000) rec.lines.push([r2(a.x), r2(a.y), r2(x), r2(y)]); };
   heap.push(root);
   seen.add(stateKey(S, false, q, blinky, opts.exactTime));
   let best = root, bestProg = progress(S, bossMax), tries = 0, end = null, reason = "ran out of things to try";
@@ -170,14 +177,16 @@ function searchFrom(player, w, start, opts) {
         if (S.state === "mini") { outcome = "mini"; break; }
       }
       if (process.env.RDEBUG && outcome) console.log("  ", outcome, tick, S.player.x.toFixed(2), S.player.y.toFixed(2));
+      if (outcome === "dead" && rec && !S.inBoss) { line(node, S.player.x, S.player.y, false); if (rec.deaths.length < 20000) rec.deaths.push([r2(S.player.x), r2(S.player.y)]); }
       if (outcome === "dead" || outcome === "mini") { if (outcome === "mini") reason = "reached a minigame (the robot can't play those yet)"; continue; }
       if (tick > maxTicks) continue;
-      const child = { parent: node, move: m, tick, held: m.j, dir: m.d };
+      const child = { parent: node, move: m, tick, held: m.j, dir: m.d, x: S.player.x, y: S.player.y, boss: !!S.inBoss };
       if (outcome === "win") { child.snapAtEnd = player.snapshot(); end = child; break; }
       const key = stateKey(S, m.j, q, blinky, opts.exactTime);
       if (seen.has(key)) { if (process.env.RDEBUG) console.log("  seen", tick, S.player.x.toFixed(2), S.player.y.toFixed(2), key.slice(0, 60)); continue; }
       seen.add(key);
       tries++;
+      line(node, S.player.x, S.player.y, child.boss);
       const prog = progress(S, bossMax);
       child.snap = player.snapshot();
       child.pri = prog - tick / 2400; // furthest first; earlier wins ties

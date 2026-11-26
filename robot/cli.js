@@ -117,7 +117,12 @@ for (const level of levels) {
   if (!r.beaten) {
     if (tty) process.stdout.write(`${level.name.padEnd(28)} 🤖 trying again with finer timing…\r`);
     const fine = solve(lvl, { seconds, every: Math.max(1, Math.round(every / 3)), profile, stopAtBoss: !boss, exactTime: true });
-    if (fine.beaten || fine.furthest.x > r.furthest.x) r = Object.assign(fine, { tries: r.tries + fine.tries, seconds: r.seconds + fine.seconds });
+    if (fine.beaten || fine.furthest.x > r.furthest.x) {
+      // both passes' tries go on the map
+      fine.record.lines.push(...r.record.lines.slice(0, 60000 - fine.record.lines.length));
+      fine.record.deaths.push(...r.record.deaths.slice(0, 20000 - fine.record.deaths.length));
+      r = Object.assign(fine, { tries: r.tries + fine.tries, seconds: r.seconds + fine.seconds });
+    }
   }
   let verdict;
   if (r.beaten) {
@@ -147,7 +152,7 @@ for (const level of levels) {
   if (saveDir && r.trace.length) {
     fs.mkdirSync(saveDir, { recursive: true });
     const file = path.join(saveDir, level.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() + ".json");
-    fs.writeFileSync(file, JSON.stringify({ name: level.name, beaten: r.beaten, difficulty: r.difficulty, toBoss: !boss, seed: 12345, profile, level, trace: r.trace }) + "\n");
+    fs.writeFileSync(file, JSON.stringify({ name: level.name, beaten: r.beaten, reason: r.reason, difficulty: r.difficulty, tries: r.record, path: r.path, toBoss: !boss, seed: 12345, profile, level, trace: r.trace }) + "\n");
   }
 }
 process.exit(fails ? 1 : 0);

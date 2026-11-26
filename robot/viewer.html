@@ -3,57 +3,207 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Robot Replay</title>
-  <!-- Watch the robot play: the real game, drawn as normal, with the robot's
-       saved moves pressed at the exact game ticks it chose them. Serve the
+  <title>Robot Replays</title>
+  <!-- The robot's saved runs: a map of every try (where they died, and the
+       winning run), and the winning run played in the real game. Serve the
        repo root on its own port (npm run robot:view → :8766), never :8765,
        so nothing here touches anyone's saved levels, badges or coins. -->
   <link rel="stylesheet" href="../docs/blockdash.css">
   <style>
-    :root { --bar-bg: #1b1b22; --bar-fg: #f4f0ff; --ok: #5be37a; --bad: #ff6b6b; --dim: #a7a3b8; }
-    body { background: #111116; margin: 0; }
-    #robot-bar { position: fixed; z-index: 1000; left: 0; right: 0; bottom: 0; background: var(--bar-bg); color: var(--bar-fg);
-      font: 14px/1.4 system-ui, sans-serif; padding: 8px 16px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
-    #robot-bar .dim { color: var(--dim); }
-    #robot-bar .ok { color: var(--ok); font-weight: 600; }
-    #robot-bar .bad { color: var(--bad); font-weight: 600; }
-    #robot-pick { position: fixed; inset: 0; display: grid; place-items: center; color: var(--bar-fg); font: 16px system-ui, sans-serif; }
-    #robot-pick label { border: 2px dashed var(--dim); border-radius: 12px; padding: 40px 32px; cursor: pointer; max-width: 90vw; text-align: center; }
+    :root { --bg: #111116; --panel: #1b1b22; --fg: #f4f0ff; --dim: #a7a3b8; --ok: #5be37a; --bad: #ff6b6b; --win: #ffd54a; --line: #8ff0dc; }
+    body { background: var(--bg); color: var(--fg); margin: 0; font: 14px/1.45 system-ui, sans-serif; overflow-x: hidden; }
+    /* the game's stylesheet lays out the page for itself; while the map shows, keep it out of the way */
+    body.robot-map-mode { display: block; }
+    #bd-root[hidden] { display: none !important; }
+    .dim { color: var(--dim); }
+    .ok { color: var(--ok); font-weight: 600; }
+    .bad { color: var(--bad); font-weight: 600; }
+    #robot-home { max-width: 760px; margin: 0 auto; padding: 24px 16px; }
+    #robot-home h1 { font-size: 22px; margin: 0 0 4px; }
+    #robot-list { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 8px; }
+    #robot-list button { text-transform: none; width: 100%; text-align: left; background: var(--panel); color: var(--fg); border: 1px solid #2c2b36; border-radius: 10px; padding: 10px 14px; font: inherit; cursor: pointer; display: flex; justify-content: space-between; gap: 12px; }
+    #robot-list button:hover { border-color: var(--dim); }
+    #robot-map-wrap { display: none; padding: 16px; max-width: 100vw; box-sizing: border-box; }
+    #robot-map-head h2, #robot-map-head button { text-transform: none; }
+    #robot-map-head { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-bottom: 10px; }
+    #robot-map-head h2 { margin: 0; font-size: 20px; }
+    #robot-map-head button { background: var(--panel); color: var(--fg); border: 1px solid #3a3946; border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; }
+    #robot-scroll { overflow-x: auto; border-radius: 8px; border: 1px solid #2c2b36; }
+    #robot-map { display: block; }
+    .key { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; }
+    .sw { width: 18px; height: 3px; display: inline-block; border-radius: 2px; }
+    #robot-bar { position: fixed; z-index: 1000; left: 0; right: 0; bottom: 0; background: var(--panel); padding: 8px 16px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
   </style>
 </head>
 <body>
-  <div id="bd-root"></div>
-  <div id="robot-pick"><label>🤖 Pick a robot replay (.json from <code>npm run robot -- … --save dir</code>)<br><br>
-    <input type="file" accept=".json" id="robot-file"></label></div>
+  <div id="robot-home">
+    <h1>🤖 Robot replays</h1>
+    <div class="dim">Saved with <code>npm run robot -- … --save robot/replays</code>. Pick one to see the map of the robot's tries.</div>
+    <ul id="robot-list"><li class="dim">Loading…</li></ul>
+    <label class="dim">Or open a replay file: <input type="file" accept=".json" id="robot-file"></label>
+  </div>
+  <div id="robot-map-wrap">
+    <div id="robot-map-head">
+      <button id="robot-back">← All replays</button>
+      <h2 id="robot-title"></h2>
+      <span id="robot-summary"></span>
+      <button id="robot-watch">▶ Watch the robot's run</button>
+    </div>
+    <div id="robot-keys" class="dim" style="margin-bottom:8px"></div>
+    <div id="robot-scroll"><canvas id="robot-map"></canvas></div>
+    <div id="robot-hard" class="dim" style="margin-top:8px"></div>
+  </div>
+  <div id="bd-root" hidden></div>
   <div id="robot-bar" hidden><span id="robot-name"></span><span id="robot-tick" class="dim"></span><span id="robot-result"></span></div>
   <script src="patches.js"></script>
   <script>
   "use strict";
   const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
 
-  async function start(rec) {
-    $("robot-pick").remove();
+  // ---------- list of saved replays ----------
+  async function showList() {
+    const ul = $("robot-list");
+    try {
+      const list = await (await fetch("replays/")).json();
+      ul.innerHTML = "";
+      if (!list.length) ul.innerHTML = '<li class="dim">No replays saved yet.</li>';
+      for (const r of list.sort((a, b) => String(a.name).localeCompare(String(b.name)))) {
+        const li = document.createElement("li");
+        const b = document.createElement("button");
+        const right = r.beaten === false ? '<span class="bad">❌ not beaten</span>'
+          : r.difficulty ? `<span class="ok">✅</span> <span class="dim">difficulty ${r.difficulty.score}/10 · ${r.difficulty.rating}</span>` : '<span class="ok">✅</span>';
+        b.innerHTML = `<span></span><span>${right}</span>`;
+        b.firstChild.textContent = r.name || r.file;
+        b.onclick = () => { location.search = "?trace=replays/" + encodeURIComponent(r.file); };
+        li.appendChild(b);
+        ul.appendChild(li);
+      }
+    } catch (e) {
+      ul.innerHTML = '<li class="dim">Couldn\'t list robot/replays (is npm run robot:view running?)</li>';
+    }
+  }
+
+  // ---------- loading the game (the map uses its tile art; watching uses all of it) ----------
+  let loaded = null;
+  function loadGame(rec) {
+    if (loaded) return loaded;
+    loaded = (async () => {
+      // The same world the robot played in: a fresh save with its bag, the same day, no sound.
+      try { localStorage.clear(); for (const [k, v] of Object.entries(rec.profile || {})) localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked: plays with an empty bag */ }
+      const DAY = new Date("2026-11-21T12:00:00Z").getTime();
+      const RealDate = Date;
+      window.Date = class extends RealDate {
+        constructor(...a) { if (a.length) super(...a); else super(DAY); }
+        static now() { return DAY; }
+      };
+      window.AudioContext = undefined;
+      window.webkitAudioContext = undefined;
+      const html = await (await fetch("../docs/blockdash.html")).text();
+      const names = [...html.matchAll(/<script src="([^"?]+)/g)].map((m) => m[1]);
+      const code = await Promise.all(names.map(async (n) => (await fetch("../docs/" + n)).text()));
+      code[code.length - 1] = RobotPatches.patchMain(code[code.length - 1]);
+      RobotPatches.installRules(window, RobotPatches.makeRandom(rec.seed || 12345));
+      // Same order as the robot: load with throwaway random numbers, then the rules' own from showPlay on.
+      const realRandom = Math.random;
+      Math.random = RobotPatches.makeRandom(1).next;
+      for (let k = 0; k < code.length; k++) (0, eval)(code[k] + "\n//# sourceURL=" + names[k]);
+      Math.random = realRandom;
+    })();
+    return loaded;
+  }
+
+  // ---------- the map of tries ----------
+  const PW = 0.7, PH = 0.9; // the player's size in blocks: lines go through its middle
+  async function showMap(rec) {
+    $("robot-home").remove();
+    document.body.classList.add("robot-map-mode");
+    $("robot-map-wrap").style.display = "block";
+    $("robot-title").textContent = "🤖 " + rec.name;
+    const t = rec.tries || { lines: [], deaths: [] };
+    const d = rec.difficulty;
+    $("robot-summary").innerHTML = rec.beaten
+      ? `<span class="ok">✅ beaten</span>${d && d.jumps.length ? ` <span class="dim">· difficulty ${d.score}/10 (${d.rating})</span>` : ""}`
+      : `<span class="bad">❌ robot couldn't find a way</span> <span class="dim">· ${rec.reason || ""}</span>`;
+    $("robot-watch").textContent = rec.beaten ? "▶ Watch the robot's run" : "▶ Watch its furthest try";
+    $("robot-keys").innerHTML =
+      `<span class="key"><span class="sw" style="background:var(--line);opacity:.6"></span>${t.lines.length.toLocaleString()} tries</span>` +
+      `<span class="key"><span style="color:var(--bad);font-weight:700">✕</span>${t.deaths.length.toLocaleString()} deaths</span>` +
+      `<span class="key"><span class="sw" style="background:var(--win)"></span>${rec.beaten ? "winning run" : "furthest try"}</span>` +
+      (d && d.jumps.length ? `<span class="key"><span style="color:var(--win)">◆</span>its jumps (bigger = tighter)</span>` : "");
+    if (d && d.hardest && d.hardest.length) {
+      $("robot-hard").textContent = "Hardest jumps: " + d.hardest.map((j) => `block ${j.x} (${j.ms} ms window)`).join(" · ");
+    }
+
+    await loadGame(rec);
+    const rows = rec.level.rows, W = Math.max(...rows.map((r) => r.length)), H = rows.length;
+    const TS = Math.max(14, Math.min(32, Math.floor((window.innerHeight - 200) / H)));
+    const cv = $("robot-map"), ctx = cv.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = W * TS * dpr; cv.height = H * TS * dpr;
+    cv.style.width = W * TS + "px"; cv.style.height = H * TS + "px";
+    ctx.scale(dpr, dpr);
+
+    try { window.BDArt.drawBackground(ctx, rec.level.bg || "overworld", W * TS, H * TS, 0, TS, 0, null); } catch (e) { ctx.fillStyle = "#222"; ctx.fillRect(0, 0, W * TS, H * TS); }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const ch = rows[y][x];
+      if (!ch || ch === ".") continue;
+      try { window.BDArt.drawTile(ctx, ch, x * TS, y * TS, TS, 0, y > 0 && rows[y - 1][x] !== "."); } catch (e) { /* a block with no tile art */ }
+    }
+    // dim the level a little so the tries stand out
+    ctx.fillStyle = "rgba(10, 10, 16, 0.45)";
+    ctx.fillRect(0, 0, W * TS, H * TS);
+
+    const X = (x) => (x + PW / 2) * TS, Y = (y) => (y + PH / 2) * TS;
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(143, 240, 220, 0.18)";
+    ctx.beginPath();
+    for (const [x1, y1, x2, y2] of t.lines) { ctx.moveTo(X(x1), Y(y1)); ctx.lineTo(X(x2), Y(y2)); }
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(255, 107, 107, 0.75)";
+    ctx.lineWidth = 1.5;
+    const s = Math.max(2.5, TS * 0.14);
+    ctx.beginPath();
+    for (const [x, y] of t.deaths) {
+      const cx = X(x), cy = Y(y);
+      ctx.moveTo(cx - s, cy - s); ctx.lineTo(cx + s, cy + s);
+      ctx.moveTo(cx + s, cy - s); ctx.lineTo(cx - s, cy + s);
+    }
+    ctx.stroke();
+
+    const path = (rec.path || []).filter((p) => !p[2]);
+    if (path.length) {
+      ctx.strokeStyle = "#ffd54a";
+      ctx.lineWidth = 3;
+      ctx.lineJoin = "round";
+      ctx.shadowColor = "rgba(0,0,0,0.8)";
+      ctx.shadowBlur = 4;
+      ctx.beginPath();
+      path.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y))));
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+    if (d && d.jumps) {
+      for (const j of d.jumps) {
+        const r = Math.max(3, Math.min(TS * 0.5, (TS * 0.5 * 60) / Math.max(30, j.ms)));
+        ctx.fillStyle = j.ms < 150 ? "#ff8a3d" : "#ffd54a";
+        ctx.beginPath();
+        ctx.moveTo(X(j.x), Y(j.y) - r); ctx.lineTo(X(j.x) + r, Y(j.y)); ctx.lineTo(X(j.x), Y(j.y) + r); ctx.lineTo(X(j.x) - r, Y(j.y));
+        ctx.fill();
+      }
+    }
+    $("robot-watch").onclick = () => watch(rec);
+  }
+
+  // ---------- watching the run in the real game ----------
+  async function watch(rec) {
+    $("robot-map-wrap").remove();
+    document.body.classList.remove("robot-map-mode");
+    $("bd-root").hidden = false;
     $("robot-bar").hidden = false;
     $("robot-name").textContent = "🤖 " + rec.name;
-
-    // The same world the robot played in: a fresh save with its bag, the same day, no sound.
-    try { localStorage.clear(); for (const [k, v] of Object.entries(rec.profile || {})) localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked: plays with an empty bag */ }
-    const DAY = new Date("2026-11-21T12:00:00Z").getTime();
-    const RealDate = Date;
-    window.Date = class extends RealDate {
-      constructor(...a) { if (a.length) super(...a); else super(DAY); }
-      static now() { return DAY; }
-    };
-    window.AudioContext = undefined;
-    window.webkitAudioContext = undefined;
-
-    const html = await (await fetch("../docs/blockdash.html")).text();
-    const names = [...html.matchAll(/<script src="([^"?]+)/g)].map((m) => m[1]);
-    const code = await Promise.all(names.map(async (n) => (await fetch("../docs/" + n)).text()));
-    code[code.length - 1] = RobotPatches.patchMain(code[code.length - 1]);
-    const rng = RobotPatches.makeRandom(rec.seed || 12345);
-    RobotPatches.installRules(window, rng);
-
+    await loadGame(rec);
     let tick = 0, i = 0, done = false;
     const trace = rec.trace, endTick = trace[trace.length - 1][0];
     const show = (cls, text) => { const r = $("robot-result"); r.className = cls; r.textContent = text; };
@@ -74,25 +224,22 @@
         $("robot-tick").textContent = `tick ${tick} of ${endTick} · ${(tick / 120).toFixed(1)} s`;
         // checked before this step runs, so the result reflects the last one
         if (S.state === "win" || (rec.toBoss && S.inBoss)) { done = true; show("ok", S.state === "win" ? "✅ Reached the End, same as the robot" : "✅ Reached the boss portal, same as the robot"); }
-        else if (S.state === "dead") { done = true; show("bad", `⚠️ Died at block ${S.player.x.toFixed(1)}: the real game and the robot disagree`); }
-        else if (tick > endTick + 240) { done = true; show("bad", "⚠️ The robot's moves ran out before the End"); }
+        else if (S.state === "dead") { done = true; show(rec.beaten ? "bad" : "dim", rec.beaten ? `⚠️ Died at block ${S.player.x.toFixed(1)}: the real game and the robot disagree` : `Died at block ${S.player.x.toFixed(1)}, as far as the robot got`); }
+        else if (tick > endTick + 240) { done = true; show(rec.beaten ? "bad" : "dim", rec.beaten ? "⚠️ The robot's moves ran out before the End" : "That's as far as the robot got"); }
         if (done) S.holding = false;
       },
     };
-    // Same order as the robot: load with throwaway random numbers, then the rules' own from showPlay on.
-    const realRandom = Math.random;
-    Math.random = RobotPatches.makeRandom(1).next;
-    for (let k = 0; k < code.length; k++) (0, eval)(code[k] + "\n//# sourceURL=" + names[k]);
-    Math.random = realRandom;
     window.__robotRules(() => window.__robotT.showPlay(rec.level, () => location.reload(), true));
   }
 
   $("robot-file").addEventListener("change", async (e) => {
     const f = e.target.files[0];
-    if (f) start(JSON.parse(await f.text()));
+    if (f) showMap(JSON.parse(await f.text()));
   });
-  const q = new URLSearchParams(location.search).get("trace");
-  if (q) fetch(q).then((r) => r.json()).then(start);
+  $("robot-back").onclick = () => { location.search = ""; };
+  const q = params.get("trace");
+  if (q) fetch(q).then((r) => r.json()).then(showMap);
+  else showList();
   </script>
 </body>
 </html>
