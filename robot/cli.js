@@ -12,6 +12,8 @@
 //   --every 6          ticks between choices (6 = 1/20 s; 3 finds tighter jumps, slower)
 //   --bag rods=2,pearls=2   start with items in the bag (some levels need them)
 //   --boss             also fight the boss after the End portal (slow; off = stop at the portal)
+//   --details          list each level's 3 hardest jumps
+//   --no-difficulty    skip measuring how hard it is (faster)
 //   --save dir         save each level's winning moves (a replay) as JSON in dir
 //
 // Each win is checked by playing its moves again on a fresh game, from the
@@ -20,6 +22,7 @@ const fs = require("fs");
 const path = require("path");
 const { solve, replay } = require("./search");
 const { boot } = require("./game");
+const { difficulty } = require("./difficulty");
 
 const args = process.argv.slice(2);
 const opt = (name, dflt) => {
@@ -39,6 +42,8 @@ const endless = opt("endless", null);
 const width = +opt("width", 300);
 const saveDir = opt("save", null);
 const boss = flag("boss");
+const skipDifficulty = flag("no-difficulty");
+const details = flag("details");
 
 const bag = {};
 for (const part of bagText.split(",").filter(Boolean)) { const [k, v] = part.split("="); bag[k] = +v; }
@@ -120,6 +125,15 @@ for (const level of levels) {
     verdict = check.state === "win" ? (r.boss ? "✅ beaten (reached the boss portal)" : "✅ beaten")
       : `⚠️  robot won, but replaying its moves ${check.state === "dead" ? "died" : "didn't finish"} at block ${check.x.toFixed(1)} (game and robot disagree; worth a look)`;
     if (check.state !== "win") fails++;
+    else if (!skipDifficulty) {
+      if (tty) process.stdout.write(`${level.name.padEnd(28)} 🤖 measuring difficulty…\r`);
+      const d = difficulty(lvl, r.trace, { profile, stopAtBoss: !boss });
+      r.difficulty = d;
+      if (d.jumps.length) {
+        const h = d.hardest[0];
+        verdict += `   difficulty ${d.score}/10 (${d.rating}) · tightest jump ${h.ms} ms at block ${h.x}`;
+      } else verdict += "   difficulty 0/10 (no jumps needed)";
+    }
   } else {
     fails++;
     const f = r.furthest;
@@ -127,10 +141,13 @@ for (const level of levels) {
   }
   if (tty) process.stdout.write("\x1b[2K");
   console.log(`${level.name.padEnd(28)} ${verdict}   [${r.tries} tries, ${r.seconds.toFixed(1)} s; robot's run ${(r.ticks / 120).toFixed(1)} s]`);
+  if (details && r.difficulty) for (const j of r.difficulty.hardest) {
+    console.log(`${"".padEnd(28)}   jump at block ${String(j.x).padEnd(5)} ${(j.ms + " ms").padEnd(7)} window, at ${(j.tick / 120).toFixed(1)} s into the run`);
+  }
   if (saveDir && r.trace.length) {
     fs.mkdirSync(saveDir, { recursive: true });
     const file = path.join(saveDir, level.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() + ".json");
-    fs.writeFileSync(file, JSON.stringify({ name: level.name, beaten: r.beaten, toBoss: !boss, seed: 12345, profile, level, trace: r.trace }) + "\n");
+    fs.writeFileSync(file, JSON.stringify({ name: level.name, beaten: r.beaten, difficulty: r.difficulty, toBoss: !boss, seed: 12345, profile, level, trace: r.trace }) + "\n");
   }
 }
 process.exit(fails ? 1 : 0);

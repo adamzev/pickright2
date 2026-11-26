@@ -106,14 +106,42 @@ function solve(level, opts = {}) {
   const g = boot({ seed: opts.seed || 12345, profile: opts.profile });
   const player = g.start(level);
   const { S } = player;
+  const start = player.snapshot();
+  const { end, best, tries, reason, t0 } = searchFrom(player, g.window, start, Object.assign({}, opts, { every, maxTries, seconds, maxTicks, q }));
+  const reachedBoss = !!end && !!opts.stopAtBoss && (player.restore(end.snapAtEnd), !!S.inBoss && S.state !== "win");
+  const last = end || best;
+  player.restore(start);
+  const result = {
+    beaten: !!end,
+    boss: reachedBoss,
+    trace: traceOf(last, every),
+    ticks: last.tick,
+    tries,
+    seconds: (Date.now() - t0) / 1000,
+    furthest: furthestOf(level, traceOf(best, every), opts),
+    reason: end ? "reached the End" : reason,
+  };
+  player.stop();
+  return result;
+}
+
+/**
+ * The search itself, from a saved game. Used for whole levels (solve) and for
+ * short "can you still recover from here?" checks (difficulty.js).
+ * opts.goal(S): extra finish line, besides the End.
+ */
+function searchFrom(player, w, start, opts) {
+  const { every, maxTries, seconds, maxTicks, q } = opts;
+  const { S } = player;
   const bossMax = {}; // the boss's full health, learned when the fight starts
   const blinky = S.template.some((r) => r.some((c) => String(c).startsWith("I")));
 
   const seen = new Set();
   const heap = new Heap();
   // A try: its saved game, how it got there (parent + move), and when.
-  const start = player.snapshot();
-  const root = { snap: start, parent: null, move: null, tick: 0, held: false, dir: 0, pri: 0 };
+  const startTick = opts.startTick || 0;
+  player.restore(start);
+  const root = { snap: start, parent: null, move: null, tick: startTick, held: !!S.holding, dir: 0, pri: 0 };
   heap.push(root);
   seen.add(stateKey(S, false, q, blinky, opts.exactTime));
   let best = root, bestProg = progress(S, bossMax), tries = 0, end = null, reason = "ran out of things to try";
@@ -136,16 +164,16 @@ function solve(level, opts = {}) {
       for (let i = 0; i < every; i++) {
         player.step();
         tick++;
-        if (S.state === "win" || (opts.stopAtBoss && S.inBoss)) { outcome = "win"; break; }
+        if (S.state === "win" || (opts.stopAtBoss && S.inBoss) || (opts.goal && opts.goal(S))) { outcome = "win"; break; }
         if (S.state === "dead") { outcome = "dead"; break; }
-        if (S.state === "crash") clickReload(g.window);
+        if (S.state === "crash") clickReload(w);
         if (S.state === "mini") { outcome = "mini"; break; }
       }
       if (process.env.RDEBUG && outcome) console.log("  ", outcome, tick, S.player.x.toFixed(2), S.player.y.toFixed(2));
       if (outcome === "dead" || outcome === "mini") { if (outcome === "mini") reason = "reached a minigame (the robot can't play those yet)"; continue; }
       if (tick > maxTicks) continue;
       const child = { parent: node, move: m, tick, held: m.j, dir: m.d };
-      if (outcome === "win") { end = child; break; }
+      if (outcome === "win") { child.snapAtEnd = player.snapshot(); end = child; break; }
       const key = stateKey(S, m.j, q, blinky, opts.exactTime);
       if (seen.has(key)) { if (process.env.RDEBUG) console.log("  seen", tick, S.player.x.toFixed(2), S.player.y.toFixed(2), key.slice(0, 60)); continue; }
       seen.add(key);
@@ -161,22 +189,8 @@ function solve(level, opts = {}) {
     node.snap = null;
   }
   if (!end && !heap.size && tries < maxTries) reason = "ran out of things to try";
+  return { end, best, tries, reason, t0 };
 
-  const last = end || best;
-  const reachedBoss = !!end && !!opts.stopAtBoss && !!S.inBoss && S.state !== "win";
-  player.restore(start);
-  const result = {
-    beaten: !!end,
-    boss: reachedBoss,
-    trace: traceOf(last, every),
-    ticks: last.tick,
-    tries,
-    seconds: (Date.now() - t0) / 1000,
-    furthest: furthestOf(level, traceOf(best, every), opts),
-    reason: end ? "reached the End" : reason,
-  };
-  player.stop();
-  return result;
 }
 
 function clickReload(w) {
@@ -240,4 +254,4 @@ function replay(level, trace, opts = {}) {
   return out;
 }
 
-module.exports = { solve, replay };
+module.exports = { solve, replay, searchFrom };

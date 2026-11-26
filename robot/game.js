@@ -97,10 +97,12 @@ function makePlayer(game, rng, w) {
     // Everything that changes while playing, so a try can be undone.
     snapshot() {
       S.particles = []; // smoke and sparkles: only for looks, and slow to copy
-      return { S: structuredClone(S), seed: rng.seed };
+      const { template, ...rest } = S; // the level's starting map never changes while playing
+      return { S: structuredClone(rest), template, seed: rng.seed };
     },
     restore(snap) {
       const copy = structuredClone(snap.S);
+      copy.template = snap.template;
       for (const k of Object.keys(S)) if (!(k in copy)) delete S[k];
       Object.assign(S, copy);
       rng.seed = snap.seed;
