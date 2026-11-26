@@ -83,12 +83,34 @@ function endlessLevel(seed, w) {
 }
 
 let fails = 0;
+// The boss portal's frames each need an eye of ender, crafted from a blaze rod
+// and an ender pearl. If the level and the bag together can't supply enough,
+// no amount of jumping helps, so say so instead of searching.
+function missingEyes(lvl) {
+  const all = lvl.rows.join("");
+  const count = (ch) => all.split(ch).length - 1;
+  const frames = count("R");
+  if (!frames || !all.includes("G")) return 0;
+  const rods = count("r") + (bag.rods || 0), pearls = (bag.pearls || 0) + 99 * count("N"); // endermen drop pearls
+  const eyes = count("o") + (bag.eyes || 0) + (count("H") ? Math.min(rods, pearls) : 0);
+  return Math.max(0, frames - eyes);
+}
+
+const tty = process.stdout.isTTY;
 for (const level of levels) {
   const lvl = level;
+  const short = missingEyes(lvl);
+  if (short && !boss) {
+    fails++;
+    console.log(`${level.name.padEnd(28)} ❌ can't open the boss portal: ${short} more eye${short > 1 ? "s" : ""} of ender needed than the level and bag have. Try --bag rods=${short},pearls=${short}`);
+    continue;
+  }
+  if (tty) process.stdout.write(`${level.name.padEnd(28)} 🤖 trying…\r`);
   let r = solve(lvl, { seconds, every, profile, stopAtBoss: !boss });
   // Before saying no: once more with choices 3x as often and timers always
   // counted, which finds tight jumps and timing tricks the quick pass merges away.
   if (!r.beaten) {
+    if (tty) process.stdout.write(`${level.name.padEnd(28)} 🤖 trying again with finer timing…\r`);
     const fine = solve(lvl, { seconds, every: Math.max(1, Math.round(every / 3)), profile, stopAtBoss: !boss, exactTime: true });
     if (fine.beaten || fine.furthest.x > r.furthest.x) r = Object.assign(fine, { tries: r.tries + fine.tries, seconds: r.seconds + fine.seconds });
   }
@@ -103,6 +125,7 @@ for (const level of levels) {
     const f = r.furthest;
     verdict = `❌ robot couldn't find a way: ${r.reason}. Furthest: block ${f.x} of ${lvl.rows[0].length}${f.inBoss ? " (in the boss arena)" : ""}`;
   }
+  if (tty) process.stdout.write("\x1b[2K");
   console.log(`${level.name.padEnd(28)} ${verdict}   [${r.tries} tries, ${r.seconds.toFixed(1)} s; robot's run ${(r.ticks / 120).toFixed(1)} s]`);
   if (saveDir && r.trace.length) {
     fs.mkdirSync(saveDir, { recursive: true });
