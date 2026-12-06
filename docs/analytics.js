@@ -7,6 +7,9 @@
 (() => {
   const MEASUREMENT_ID = "G-SRDSLMP9GP"; // "G-…" from the GA4 property's web stream; empty = off
   const live = MEASUREMENT_ID && /(^|\.)pickright2\.com$/.test(location.hostname);
+  // Block Dash is one web page with many screens: each screen sends its own
+  // page view (see screen below), so the page itself doesn't send one too.
+  const blockDash = /blockdash/.test(location.pathname);
 
   let send = () => {};
   if (live) {
@@ -16,6 +19,7 @@
     window.gtag("config", MEASUREMENT_ID, {
       allow_google_signals: false,
       allow_ad_personalization_signals: false,
+      send_page_view: !blockDash,
     });
     const tag = document.createElement("script");
     tag.async = true;
@@ -29,7 +33,16 @@
   const levelName = (level) => (level && level.builtin ? level.name : level && level.daily ? "daily" : "custom");
 
   window.BDStats = {
-    screen: (name) => send("screen_view", { screen_name: name }),
+    // A screen counts as a page of its own ("Block Dash – shop" at
+    // /blockdash/shop), so GA's Pages report and Path exploration show which
+    // screen players go to from which.
+    screen: (name) => {
+      send("page_view", {
+        page_title: "Block Dash – " + name,
+        page_location: location.origin + "/blockdash/" + name.replace(/ /g, "-"),
+      });
+      send("screen_view", { screen_name: name });
+    },
     started: (level, fromEditor) => send("level_start", { level: levelName(level), testing: !!fromEditor }),
     won: (level, deaths) => send("level_win", { level: levelName(level), deaths: deaths || 0 }),
     died: (level, how, x) => send("level_die", { level: levelName(level), how, at: Math.round(x) }),

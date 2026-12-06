@@ -20,7 +20,9 @@ html, body {
   padding: 0;
   background: var(--bg);
   color: var(--fg);
-  min-height: 100vh;
+  /* no min-height: 100vh here: the big-screen zoom below multiplies it, which
+     left short screens with an empty scrollbar (the background colour fills
+     the window anyway) */
   overscroll-behavior: none;
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace;
   font-size: 16px;
