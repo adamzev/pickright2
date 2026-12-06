@@ -4216,7 +4216,7 @@
       linking = !linking;
       linkSel = null;
       linkBtn.classList.toggle("green", linking);
-      if (linking) { filling = false; fillBtn.classList.remove("green"); toast("🔗 Tap a teleport, then another to link them"); }
+      if (linking) { filling = false; fillBtn.classList.remove("green"); stopPicking(); toast("🔗 Tap a teleport, then another to link them"); }
       render();
     };
     const unlink = (k) => {
@@ -4253,8 +4253,50 @@
       filling = !filling;
       fillBtn.classList.toggle("green", filling);
       if (filling && linking) { linking = false; linkSel = null; linkBtn.classList.remove("green"); render(); }
-      if (filling) toast("🪣 Fill is on: tap an area to fill it");
+      if (filling) { stopPicking(); toast("🪣 Fill is on: tap an area to fill it"); }
     };
+
+    // Eyedropper: tap a block on the level and it becomes the block you draw with.
+    let picking = false;
+    const pickBtn = el("button", "small", "💧 Pick");
+    pickBtn.title = "Tap a block on the level to draw with that block";
+    const stopPicking = () => { picking = false; pickBtn.classList.remove("green"); showErase(); };
+    pickBtn.onclick = () => {
+      picking = !picking;
+      pickBtn.classList.toggle("green", picking);
+      showErase();
+      if (!picking) return;
+      filling = false;
+      fillBtn.classList.remove("green");
+      if (linking) { linking = false; linkSel = null; linkBtn.classList.remove("green"); render(); }
+      toast("💧 Tap a block on the level to pick it");
+    };
+    const pickFrom = (cx, cy) => {
+      stopPicking();
+      const ch = (grid[cy] || [])[cx];
+      if (ch === undefined) return;
+      const item = ch === AIR ? palItems[ERASER] : palItems[ch] || palItems[baseOf(ch)];
+      if (!item) { toast("Can't pick that one; find it in the blocks list"); return; }
+      item.click();
+      const lbl = item.querySelector(".lbl");
+      toast("💧 Picked " + (lbl ? lbl.textContent : "it"));
+    };
+
+    // Erase: switch to the eraser, and tap again to go back to the block you had
+    let beforeErase = null;
+    const eraseBtn = el("button", "small", "🧽 Erase");
+    eraseBtn.title = "Draw with the eraser; tap again to go back to your block";
+    // while Pick is on, your next tap picks instead of erasing, so only Pick lights up
+    const showErase = () => eraseBtn.classList.toggle("green", sel === ERASER && !picking);
+    eraseBtn.onclick = () => {
+      if (picking) { stopPicking(); if (sel === ERASER) return; }
+      if (sel !== ERASER) { beforeErase = sel; palItems[ERASER].click(); }
+      else if (beforeErase && palItems[beforeErase]) palItems[beforeErase].click();
+      else palItems.g.click();
+      showErase();
+    };
+    palPanel.addEventListener("click", () => setTimeout(showErase, 0));
+    showErase();
     const fillFrom = (cx, cy) => {
       if (cy < 0 || cy >= grid.length || cx < 0 || cx >= grid[0].length) return;
       const want = sel === ERASER ? AIR : sel;
@@ -4321,7 +4363,7 @@
 
     const lenLabel = el("span", "hint");
 
-    tools.append(modeBtn, fillBtn, linkBtn, undoBtn, leftBtn, rightBtn, floorBtn,
+    tools.append(modeBtn, fillBtn, linkBtn, pickBtn, eraseBtn, undoBtn, leftBtn, rightBtn, floorBtn,
       shorterBtn, longerBtn, lowerBtn, higherBtn, clearBtn, lenLabel);
     gridPanel.appendChild(tools);
     gridPanel.appendChild(
@@ -4449,6 +4491,7 @@
       e.preventDefault();
       if (filling) { const c = cellFrom(e); fillFrom(c.x, c.y); return; }
       if (linking) { const c = cellFrom(e); linkTap(c.x, c.y); return; }
+      if (picking) { const c = cellFrom(e); pickFrom(c.x, c.y); return; }
       painting = true;
       pushUndo();
       const c = cellFrom(e);
