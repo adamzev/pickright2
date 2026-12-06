@@ -3900,7 +3900,7 @@ window.BDArt = (() => {
   const PUA_FIRST = 0xe000;
   const PUA_COUNT = 6400;
   const MAX_CUSTOM = 200; // a guard against filling the browser's storage, not a design limit
-  const CUSTOM = {}; // character -> { name, base, shipped }
+  const CUSTOM = {}; // character -> { name, base, shipped, borrowed }
 
   const isMine = (k) => {
     if (typeof k !== "string" || k.length !== 1) return false;
@@ -3914,7 +3914,8 @@ window.BDArt = (() => {
   const baseOf = (k) => (CUSTOM[k] ? CUSTOM[k].base : null);
 
   const customBlocks = () =>
-    Object.keys(CUSTOM).map((k) => ({ key: k, label: CUSTOM[k].name, base: CUSTOM[k].base, shipped: CUSTOM[k].shipped }));
+    Object.keys(CUSTOM).filter((k) => !CUSTOM[k].borrowed)
+      .map((k) => ({ key: k, label: CUSTOM[k].name, base: CUSTOM[k].base, shipped: CUSTOM[k].shipped }));
 
   // from: the sprite to start from (which also decides what the new block
   // acts like), or "blank" for a plain grey solid block
@@ -3930,6 +3931,39 @@ window.BDArt = (() => {
     look.name = cleanName(name) || "My block";
     look.base = from === "blank" ? "s" : CUSTOM[from] ? CUSTOM[from].base : from;
     return applyPack({ [key]: look }, true).length ? key : null;
+  };
+
+  // Someone else's blocks, for playing their shared level: in memory only,
+  // never saved, and never shown as the player's own. A block whose
+  // character is already taken here (by one of the player's own blocks, or
+  // one that ships) gets a free character instead. Returns { old: new } for
+  // every block, so the level's squares can be changed to match.
+  const borrowed = new Set();
+  const borrow = (pack) => {
+    giveBack();
+    const map = {}, moved = {};
+    for (const [key, data] of Object.entries(pack || {})) {
+      if (!isMine(key) || !data) continue;
+      let k = key;
+      while (k in CUSTOM || k in moved || LEGACY_SLOTS.includes(k)) {
+        k = String.fromCharCode(PUA_FIRST + Math.floor(Math.random() * PUA_COUNT));
+      }
+      map[key] = k;
+      moved[k] = data;
+    }
+    for (const [key, data] of Object.entries(moved)) {
+      const clean = cleanPixels(data);
+      if (!clean) { delete map[Object.keys(map).find((o) => map[o] === key)]; continue; }
+      CUSTOM[key] = { name: cleanName(data.name) || "Block", base: cleanBase(data.base), shipped: false, borrowed: true };
+      SPRITES[key] = bake(clean);
+      borrowed.add(key);
+    }
+    return map;
+  };
+  // done playing it: the borrowed blocks go away
+  const giveBack = () => {
+    for (const k of borrowed) { delete CUSTOM[k]; delete SPRITES[k]; }
+    borrowed.clear();
   };
 
   // Blocks that ship with the game can't be deleted: shipped levels use them.
@@ -5109,5 +5143,7 @@ window.BDArt = (() => {
     customBlocks,
     addBlock,
     removeBlock,
+    borrow,
+    giveBack,
   };
 })();

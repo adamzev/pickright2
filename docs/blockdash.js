@@ -2584,6 +2584,8 @@
           "across the whole run."));
       }
       root.appendChild(bp);
+      // levels other players shared (once the backend is set up)
+      if (!editMode && window.BDShare && window.BDShare.on()) root.appendChild(window.BDShare.galleryPanel());
       if (!editMode) root.append(dailyPanel(), heroPanel(), petPanel(), bagPanel());
     }
     if (!editMode) return;
@@ -2638,7 +2640,9 @@
           showMenu();
         };
         const order = levels.length > 1 ? [up, down] : [];
-        list.appendChild(levelCard(lvl, [...order, play, edit, share, file, del], i + 1));
+        // share with everyone (once the backend is set up)
+        const shareAll = window.BDShare && window.BDShare.on() ? [window.BDShare.shareButton(lvl)] : [];
+        list.appendChild(levelCard(lvl, [...order, play, edit, share, ...shareAll, file, del], i + 1));
       });
       panel.appendChild(list);
       if (levels.length > 1) {
@@ -5323,6 +5327,9 @@
     reset();
     loop(performance.now());
   };
+
+  // what blockdash-share.js needs to build its screens and read level codes
+  window.BDGame = { root, clear, toast, showMenu, showPlay, normalizeLevel, encodeLevel, decodeLevel, encodeArt, decodeArt };
 
   // ---------- go ----------
   window.BDMusic.setUpgrades(loadBag().songs);
