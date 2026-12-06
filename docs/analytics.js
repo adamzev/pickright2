@@ -1,5 +1,6 @@
 // Google Analytics (GA4) for pickright2.com: page visits, plus Block Dash
-// events (which levels get played, where players die, which screens they use).
+// events (which levels get played, where players die, which screens they use)
+// and Pick Right's screens and picks.
 //
 // Only runs on the real site, so playing on localhost while building levels
 // doesn't count as players. Ad features are switched off: this is only for
@@ -7,9 +8,11 @@
 (() => {
   const MEASUREMENT_ID = "G-SRDSLMP9GP"; // "G-…" from the GA4 property's web stream; empty = off
   const live = MEASUREMENT_ID && /(^|\.)pickright2\.com$/.test(location.hostname);
-  // Block Dash is one web page with many screens: each screen sends its own
-  // page view (see screen below), so the page itself doesn't send one too.
+  // Block Dash and Pick Right are each one web page with many screens: each
+  // screen sends its own page view (see page below), so the page itself
+  // doesn't send one too.
   const blockDash = /blockdash/.test(location.pathname);
+  const pickRight = /^\/(index\.html)?$/.test(location.pathname);
 
   let send = () => {};
   if (live) {
@@ -19,7 +22,7 @@
     window.gtag("config", MEASUREMENT_ID, {
       allow_google_signals: false,
       allow_ad_personalization_signals: false,
-      send_page_view: !blockDash,
+      send_page_view: !blockDash && !pickRight,
     });
     const tag = document.createElement("script");
     tag.async = true;
@@ -32,17 +35,25 @@
   // names are sent; the rest are just "custom".
   const levelName = (level) => (level && level.builtin ? level.name : level && level.daily ? "daily" : "custom");
 
+  // A screen counts as a page of its own ("Block Dash – shop" at
+  // /blockdash/shop), so GA's Pages report and Path exploration show which
+  // screen players go to from which.
+  const page = (game, path, name) => {
+    send("page_view", {
+      page_title: game + " – " + name,
+      page_location: location.origin + "/" + path + "/" + name.replace(/ /g, "-"),
+    });
+    send("screen_view", { screen_name: name });
+  };
+
+  window.PRStats = {
+    screen: (name) => page("Pick Right", "pickright", name),
+    // which answer was picked: "Round 2" / "A house in the clouds"
+    pick: (where, choice) => send("pick", { where, choice }),
+  };
+
   window.BDStats = {
-    // A screen counts as a page of its own ("Block Dash – shop" at
-    // /blockdash/shop), so GA's Pages report and Path exploration show which
-    // screen players go to from which.
-    screen: (name) => {
-      send("page_view", {
-        page_title: "Block Dash – " + name,
-        page_location: location.origin + "/blockdash/" + name.replace(/ /g, "-"),
-      });
-      send("screen_view", { screen_name: name });
-    },
+    screen: (name) => page("Block Dash", "blockdash", name),
     started: (level, fromEditor) => send("level_start", { level: levelName(level), testing: !!fromEditor }),
     won: (level, deaths) => send("level_win", { level: levelName(level), deaths: deaths || 0 }),
     died: (level, how, x) => send("level_die", { level: levelName(level), how, at: Math.round(x) }),
