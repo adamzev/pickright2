@@ -1720,7 +1720,8 @@
   });
 
   // ---------- feedback ----------
-  // Saved in this browser only, for whoever looks after the game to read.
+  // Sent to the backend for Adam to read (blockdash-feedback.js), and a copy
+  // kept in this browser so players can see what they sent.
   const FEEDBACK_KEY = "blockdash_feedback_v1";
   const loadFeedback = () => {
     try {
@@ -1735,6 +1736,12 @@
   const FEEDBACK_KINDS = [["idea", "💡 Idea"], ["broken", "🐛 Something's broken"], ["love", "❤️ I love this"]];
   const kindIcon = (k) => ({ idea: "💡", broken: "🐛", love: "❤️" }[k] || "💬");
 
+  const SEND_TROUBLE = {
+    "no-links": "Please leave out web addresses, then send it again.",
+    "robot-check": "The robot check didn't work. Try again in a moment.",
+    "full-today": "Lots of notes today! Saved here; try sending again tomorrow.",
+    offline: "Couldn't send it right now. It's saved here.",
+  };
   const showFeedback = (justSent) => {
     window.BDStats?.screen("feedback");
     clear("feedback");
@@ -1764,18 +1771,32 @@
     ta.placeholder = "Type it here…";
     ta.style.width = "100%";
     panel.appendChild(ta);
+    // many players are kids: nothing that says who they are
+    panel.appendChild(el("p", "hint", "Please don't write your name, age or where you live."));
+    // the robot check and the hidden box bots fill in
+    const check = el("div");
+    panel.appendChild(check);
+    const fb = window.BDFeedback ? window.BDFeedback.form(check) : null;
     const row = el("div", "row");
     row.style.marginTop = "8px";
     const send = el("button", "green", "📨 Send");
-    send.onclick = () => {
+    const status = el("span", "hint", justSent === true ? "✓ Thanks! All feedback is considered."
+      : justSent ? SEND_TROUBLE[justSent] || SEND_TROUBLE.offline : "All feedback is considered.");
+    send.onclick = async () => {
       const text = ta.value.trim();
       if (!text) { toast("Type something first!"); return; }
+      send.disabled = true;
+      status.textContent = "Sending…";
+      const result = fb && window.BDFeedback.on() ? await fb.send({ kind, text }) : "local";
+      send.disabled = false;
+      // a note with a web address goes nowhere: let them fix it first
+      if (result === "no-links") { status.textContent = SEND_TROUBLE[result]; return; }
       const list = loadFeedback();
-      list.unshift({ kind, text, at: Date.now() });
+      list.unshift({ kind, text, at: Date.now(), sent: result === "sent" });
       if (!saveFeedback(list)) { toast("Could not save (storage full?)"); return; }
-      showFeedback(true);
+      showFeedback(result === "sent" || result === "local" ? true : result);
     };
-    row.append(send, el("span", "hint", justSent ? "✓ Thanks! All feedback is considered." : "All feedback is considered."));
+    row.append(send, status);
     panel.appendChild(row);
     root.appendChild(panel);
 
@@ -1788,7 +1809,8 @@
       const words = el("div");
       words.style.flex = "1";
       const when = new Date(f.at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-      words.append(el("div", "hint", `${kindIcon(f.kind)} ${when}`), el("div"));
+      const sentNote = window.BDFeedback && window.BDFeedback.on() ? (f.sent ? " · ✓ sent" : " · saved here only") : "";
+      words.append(el("div", "hint", `${kindIcon(f.kind)} ${when}${sentNote}`), el("div"));
       words.lastChild.textContent = f.text; // text, never HTML: anyone can type here
       const del = el("button", "small", "🗑");
       del.title = "Delete";
@@ -2502,9 +2524,10 @@
     badges.title = "Badges";
     badges.onclick = () => showBadges();
     head.appendChild(badges);
-    // Hidden until notes actually reach someone (it only saves in this
-    // browser for now). Add ?feedback to the address to see it.
-    if (new URLSearchParams(location.search).has("feedback")) {
+    // Shown once notes can reach Adam (on the real site, with the robot
+    // check set up). Add ?feedback to the address to see it anyway: then
+    // notes only save in this browser.
+    if ((window.BDFeedback && window.BDFeedback.on()) || new URLSearchParams(location.search).has("feedback")) {
       const fb = el("button", "small", "📬 Feedback");
       fb.onclick = () => showFeedback();
       head.appendChild(fb);

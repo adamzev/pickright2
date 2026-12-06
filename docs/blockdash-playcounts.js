@@ -10,6 +10,11 @@
 // doesn't look like a crowd.
 (() => {
   const API = "https://oyhcfkmrv5.execute-api.us-east-1.amazonaws.com/prod"; // the backend's ApiUrl output after `sam deploy`; empty = off
+  // The backend's API key (see its ApiKeyId output). Not a secret: it only
+  // lets the backend cap how many calls a day everyone together can make.
+  // Empty = calls go without it (fine until the backend starts requiring it).
+  const API_KEY = "";
+  const headers = (more) => Object.assign(API_KEY ? { "X-Api-Key": API_KEY } : {}, more);
   const SENT_KEY = "blockdash_counted_v1";
   // Your own attempts and wins, per level: always every one you made. Any the
   // backend never confirmed (offline, a failed request, localhost) are also
@@ -41,7 +46,7 @@
     if (!live || !id) return Promise.resolve(false);
     return fetch(`${API}/stats/play-counts/${id}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: headers({ "Content-Type": "application/json" }),
       body: JSON.stringify({ result }),
     }).then((r) => r.ok, () => false); // a missed count never gets in the way of playing
   };
@@ -94,7 +99,7 @@
     // backend confirms is added on screen exactly once.
     let loaded = Promise.resolve();
     if (id && API && typeof window.fetch === "function") {
-      loaded = fetch(`${API}/stats/play-counts/${id}`).then((r) => r.json())
+      loaded = fetch(`${API}/stats/play-counts/${id}`, { headers: headers() }).then((r) => r.json())
         .then((c) => { if (typeof c.attempts === "number") { all = c; render(); } }).catch(() => {});
     }
     render();
@@ -119,4 +124,6 @@
   };
 
   window.BDPlayCounts = { record, show, forPlay };
+  // the same backend takes feedback notes (blockdash-feedback.js)
+  window.BDBackend = { API, headers, live };
 })();
