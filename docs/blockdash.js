@@ -317,9 +317,8 @@
   // Void block: solid, looks like empty space. Harmful void: touch it, you're out.
   const VOID = "\u01cc", HARM_VOID = "\u01cd";
   const FAN = "\u01ce"; // Inside the vacuum tab: a big spinning fan here
-  // Concrete comes in 16 colours, all under one "Concrete ▾" palette button
+  // Concrete comes in 16 colours, each its own block in the palette
   const CONCRETES = Array.from({ length: 16 }, (_, i) => String.fromCharCode(0x1d0 + i));
-  const CONCRETE_PICK = "\u01cf"; // the palette button (not a block)
   const CASTLE_WALL = "\u01e0", BATTLEMENTS = "\u01e1", CASTLE_WINDOW = "\u01e2", FLAG = "\u01e3";
   const CHEST = "\u01e4", CHEST_OPEN = "\u01e5";
   // Moving platforms: one square a PLAT_STEP, up to PLAT_RANGE squares, then
@@ -399,7 +398,7 @@
   const MEGA_PICK = "~"; // likewise, the palette button that opens the mega blocks
 
   const PALETTE = ["g", "s", "p", "n", "k", "e", "m", "t", "T", "h", "A", "L", "U", "D", "F", "S", "Z",
-    "W", "Y", "V", "Q", "N", "I", "C", "d", "+", "$", "@", "r", "9", "o", "H", "R", "b", "%", "w", "f", "K", "O", "M", "E", "G", "J", "B", IRON, GLITCH_STONE, GLITCH_IRON, WATER, CRASH, TELEPORT, ELEVATOR, LIFT, ELEV_DOOR, UP_LIFT, UP_LIFT_SHORT, BG_CHANGE, MINIGAME, CAT_BED, SCRATCH_POST, WALL_JUMP, NINE_LIVES, FISH, YARN, CAT_LEAVES, BOX, CATNIP, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, ...SHINY_BLOCKS, CAT_DOOR, ...TREE_PARTS, VOID, HARM_VOID, FAN, CASTLE_WALL, BATTLEMENTS, CONCRETE_PICK, CHEST, PLAT_SIDE, PLAT_UPDOWN, FLIP, ...CRITTERS, PUSH, SHOVE, ENTER, ...WIRES, BUTTON, LEVER, LAMP, ZOMBIE_TRAP, ...DECOR, ...DOORS, KEY, "P", ERASER];
+    "W", "Y", "V", "Q", "N", "I", "C", "d", "+", "$", "@", "r", "9", "o", "H", "R", "b", "%", "w", "f", "K", "O", "M", "E", "G", "J", "B", IRON, GLITCH_STONE, GLITCH_IRON, WATER, CRASH, TELEPORT, ELEVATOR, LIFT, ELEV_DOOR, UP_LIFT, UP_LIFT_SHORT, BG_CHANGE, MINIGAME, CAT_BED, SCRATCH_POST, WALL_JUMP, NINE_LIVES, FISH, YARN, CAT_LEAVES, BOX, CATNIP, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, ...SHINY_BLOCKS, CAT_DOOR, ...TREE_PARTS, VOID, HARM_VOID, FAN, CASTLE_WALL, BATTLEMENTS, ...CONCRETES, CHEST, PLAT_SIDE, PLAT_UPDOWN, FLIP, ...CRITTERS, PUSH, SHOVE, ENTER, ...WIRES, BUTTON, LEVER, LAMP, ZOMBIE_TRAP, ...DECOR, ...DOORS, KEY, "P", ERASER];
 
   // The boss arena is drawn in the same editor as the level, with a slightly
   // different set of blocks: no portals, save points or note-carrying blocks
@@ -571,7 +570,37 @@
     return e;
   };
 
-  const clear = () => { root.innerHTML = ""; };
+  // Every screen starts by clearing the page: clear("shop") and so on.
+  // A different screen starts at the top of the page (it used to keep the
+  // last screen's scroll, so you could land halfway down or at the bottom);
+  // the same screen drawn again (the shop after buying) stays where it was;
+  // back from ▶ Test or the Art Studio, the Level Maker scrolls back to
+  // where you were building; and playing scrolls the level to fill the window.
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual"; // a reload starts at the top too
+  let screenNow = null, makerY = 0;
+  // The big-screen zoom makes the level as big as it can be, which can be a
+  // little taller than the window: scroll down just enough that the bottom of
+  // the level shows, without going past the progress bar at its top.
+  const fitGame = () => {
+    const game = document.getElementById("play-canvas");
+    const bar = root.querySelector(".progress");
+    if (!game) return;
+    const down = Math.min(game.getBoundingClientRect().bottom + 8 - innerHeight,
+      (bar || game).getBoundingClientRect().top - 8);
+    if (down > 0) scrollBy(0, down);
+  };
+  const clear = (screen) => {
+    if (screenNow === "level maker") makerY = scrollY;
+    const backToMaker = screen === "level maker" && (screenNow === "test play" || screenNow === "art studio");
+    root.innerHTML = "";
+    if (screen !== screenNow) {
+      scrollTo(0, 0);
+      // (once the Level Maker is drawn again, so there's room to scroll)
+      if (backToMaker) requestAnimationFrame(() => scrollTo(0, makerY));
+      if (screen === "play" || screen === "test play") requestAnimationFrame(fitGame);
+    }
+    screenNow = screen;
+  };
 
   const toast = (msg) => {
     const t = el("div", "toast", msg);
@@ -858,7 +887,7 @@
     const remember = () => { history.push(JSON.stringify(song)); if (history.length > 60) history.shift(); };
     let playing = false;
     Mu.level("off"); // quiet until you press Play
-    clear();
+    clear("music maker");
 
     const head = el("div", "row");
     head.appendChild(el("h1", null, "🎼 Music Maker"));
@@ -1707,7 +1736,8 @@
   const kindIcon = (k) => ({ idea: "💡", broken: "🐛", love: "❤️" }[k] || "💬");
 
   const showFeedback = (justSent) => {
-    clear();
+    window.BDStats?.screen("feedback");
+    clear("feedback");
     const head = el("div", "row");
     head.appendChild(el("h1", null, "📬 Feedback"));
     head.appendChild(el("div", "spacer"));
@@ -1777,7 +1807,8 @@
 
   // ---------- badges screen ----------
   const showBadges = () => {
-    clear();
+    window.BDStats?.screen("badges");
+    clear("badges");
     const B = window.BDBadges;
     const head = el("div", "row");
     head.appendChild(el("h1", null, `🏅 Badges ${B.count()}/${B.total}${B.has("glitch") ? " + 🌀" : ""}`));
@@ -2174,17 +2205,21 @@
 
   // ---------- the tutorial (blockdash-tutorial.js) ----------
 
-  const showTutorial = () => window.BDTutorial.show({
-    root, el, clear,
-    look: pickedHero(),
-    onMenu: () => showMenu(),
-    onPlay: () => playSeries(builtinLevels(), 0, 0, () => showMenu()),
-  });
+  const showTutorial = () => {
+    window.BDStats?.screen("tutorial");
+    window.BDTutorial.show({
+      root, el, clear: () => clear("tutorial"),
+      look: pickedHero(),
+      onMenu: () => showMenu(),
+      onPlay: () => playSeries(builtinLevels(), 0, 0, () => showMenu()),
+    });
+  };
 
   // ---------- the music screen ----------
 
   const showMusic = () => {
-    clear();
+    window.BDStats?.screen("music");
+    clear("music");
     const M = window.BDMusic;
     const head = el("div", "row");
     head.appendChild(el("h1", null, "🎵 Music"));
@@ -2278,7 +2313,7 @@
 
   const showShop = () => {
     window.BDStats?.screen("shop");
-    clear();
+    clear("shop");
     const bag = loadBag();
     const head = el("div", "row");
     head.appendChild(el("h1", null, "Shop"));
@@ -2427,7 +2462,7 @@
   };
 
   const showMenu = () => {
-    window.BDStats?.screen("menu");
+    window.BDStats?.screen(editMode ? "level maker menu" : "menu");
     window.BDMusic.level(null);
     // pets and coins from before badges existed still count
     window.BDBadges.coins(loadBag().coins);
@@ -2440,7 +2475,7 @@
       try { beaten = bestKey(GLITCH_LEVEL) in (JSON.parse(localStorage.getItem(BEST_KEY) || "{}") || {}); } catch (e) { /* no scores */ }
       if (beaten) window.BDBadges.earn("glitch");
     }
-    clear();
+    clear(editMode ? "level maker menu" : "menu");
     const levels = loadLevels();
     const builtin = builtinLevels();
 
@@ -2771,7 +2806,7 @@
       ["\u01c9", "Cat tree base — the solid carpet bottom of a cat tree"],
       ["\u01ca", "Cat tree slant / — a post leaning right; climb it like a post"],
       ["\u01cb", "Cat tree slant \\ — a post leaning left; climb it like a post"],
-      [CONCRETE_PICK, "Concrete — 16 colours to build with: tap to open them all"],
+      [CONCRETES[2], "Concrete — 16 colours to build with, all in the Level Maker's block list"],
       [CASTLE_WALL, "Castle wall — grey stone castle bricks"],
       [BATTLEMENTS, "Battlements — the bumpy top of a castle wall"],
       [CASTLE_WINDOW, "Castle window — decoration, an arched window"],
@@ -2858,7 +2893,8 @@
   };
 
   const showShare = (lvl) => {
-    clear();
+    window.BDStats?.screen("level code");
+    clear("level code");
     root.appendChild(el("h1", null, "Level code"));
     const p = el("div", "panel");
     p.appendChild(el("p", "hint",
@@ -2945,7 +2981,8 @@
 
   // onBack: where "back" goes, when the studio was opened from the Level Maker
   const showArtStudio = (startKey, onBack) => {
-    clear();
+    window.BDStats?.screen("art studio");
+    clear("art studio");
 
     const mine = Art.customBlocks();
     const mineBy = Object.fromEntries(mine.map((b) => [b.key, b]));
@@ -3000,86 +3037,27 @@
     pickPanel.appendChild(pickGrid);
 
     // ---- inventing a new block ----
+    // (the steps themselves are in blockdash-new-block.js: what kind of block,
+    // which one it acts like, its picture or blank, then paint it)
     const newRow = el("div", "row");
     newRow.style.marginTop = "8px";
     const newBtn = el("button", "green small", "＋ New block");
     newRow.append(newBtn, el("span", "hint",
       madeHere >= Art.MAX_CUSTOM
         ? `You've made ${Art.MAX_CUSTOM} blocks of your own, which is the most there's room for. Delete one to make another.`
-        : "Make your own block: name it, pick something to start from, then paint it. It acts just like " +
-          "the thing you started from. Find it under <b>More blocks</b> in the Level Maker."));
+        : "Make your own block: pick what it acts like, then paint it. " +
+          "Find it under <b>🎨 My blocks</b> in the Level Maker."));
     pickPanel.appendChild(newRow);
-
-    const newForm = el("div");
-    newForm.style.display = "none";
-    newForm.style.marginTop = "8px";
-    const newName = el("input");
-    newName.type = "text";
-    newName.maxLength = 20;
-    newName.placeholder = "Name your block";
-    const nameRow2 = el("div", "row");
-    nameRow2.append(el("span", "hint", "1. Name:"), newName);
-    newForm.appendChild(nameRow2);
-    const lookHint = el("p", "hint", "2. Pick what to start from. Your block will look like it to begin with, and act like it for good:");
-    lookHint.style.margin = "8px 0 4px";
-    newForm.appendChild(lookHint);
-    const lookGrid = el("div", "palette");
-    let from = "s";
-    const lookItems = {};
-    const actsLike = el("p", "hint", "");
-    actsLike.style.margin = "8px 0 0";
-    const showActs = () => {
-      const base = from === "blank" ? "s" : mineBy[from] ? mineBy[from].base : from;
-      actsLike.innerHTML = base === "player"
-        ? "It will be a new <b>player look</b>. Pick it with Player look in the Level Maker."
-        : PET_SOUND[base] ? "It will be a new <b>pet</b>. Buy it in the 🐾 Pet shop."
-        : `It will act like <b>${typeName(base)}</b>.`;
-    };
-    // not megas: a homemade block acts like its starting block, and the
-    // rules only know megas by their own letters
+    newBtn.disabled = madeHere >= Art.MAX_CUSTOM;
+    // What a new block can start from. Not megas: a homemade block acts like
+    // its starting block, and the rules only know megas by their own letters.
     // Nor doors, keys or the fake crash block: the rules know those only by
     // their own letters, so a homemade copy wouldn't work.
-    Art.SPRITE_INFO.filter((s) => s.key === "player" || s.key === "dirt" || PET_SOUND[s.key] ||
+    const starts = Art.SPRITE_INFO.filter((s) => s.key === "player" || s.key === "dirt" || PET_SOUND[s.key] ||
       (TILES[s.key] && !TILES[s.key].over && !MEGA_BASE[s.key] &&
         !isDoor(s.key) && s.key !== KEY && s.key !== CRASH))
-      .map((s) => [s.key, s.label])
-      .concat(mine.map((b) => [b.key, b.label]), [["blank", "Blank"]])
-      .forEach(([k, label]) => {
-        const item = el("div", "pal-item" + (k === from ? " sel" : ""));
-        let thumb = spriteThumb(k, 32, 32);
-        if (k === "blank") {
-          thumb.getContext("2d").fillStyle = "#8a8a8a";
-          thumb.getContext("2d").fillRect(0, 0, 32, 32);
-        }
-        item.append(thumb, el("div", "lbl", label));
-        item.onclick = () => {
-          from = k;
-          Object.entries(lookItems).forEach(([lk, n]) => n.classList.toggle("sel", lk === k));
-          showActs();
-        };
-        lookItems[k] = item;
-        lookGrid.appendChild(item);
-      });
-    newForm.appendChild(lookGrid);
-    newForm.appendChild(actsLike);
-    showActs();
-    const makeRow = el("div", "row");
-    makeRow.style.marginTop = "8px";
-    const makeBlockBtn = el("button", "green small", "3. Make it!");
-    makeBlockBtn.onclick = () => {
-      if (!newName.value.trim()) { toast("Give it a name first"); newName.focus(); return; }
-      const made = Art.addBlock(newName.value, from);
-      if (!made) { toast("Couldn't make the block"); return; }
-      reopen(made);
-      toast("Made! Now paint it");
-    };
-    const cancelBtn = el("button", "small", "Cancel");
-    cancelBtn.onclick = () => { newForm.style.display = "none"; };
-    makeRow.append(makeBlockBtn, cancelBtn);
-    newForm.appendChild(makeRow);
-    pickPanel.appendChild(newForm);
-    newBtn.disabled = madeHere >= Art.MAX_CUSTOM;
-    newBtn.onclick = () => { newForm.style.display = ""; newName.focus(); };
+      .map((s) => ({ key: s.key, label: s.label }))
+      .concat(mine.map((b) => ({ key: b.key, label: b.label })));
     root.appendChild(pickPanel);
 
     const refreshThumbs = () => {
@@ -3523,13 +3501,18 @@
 
     setColor(color, false);
     selectSprite(key);
+
+    // making a new block, and how the studio's parts are laid out (blockdash-new-block.js)
+    window.BDNewBlock.studio({ root, header, backBtn, onBack, pickPanel, pickGrid, newBtn, gridPanel, colPanel,
+      prevPanel, starts, spriteThumb, startKey, getKey: () => key, isMine: (k) => !!(mineBy[k] && !mineBy[k].shipped),
+      reopen, toast });
   };
 
   // ---------- screen: editor ----------
 
   const showEditor = (existing, index) => {
     window.BDStats?.screen("level maker");
-    clear();
+    clear("level maker");
 
     let grid = existing ? rowsToGrid(existing.rows) : newGrid(48);
     let name = existing ? existing.name : "My Level " + (loadLevels().length + 1);
@@ -3920,24 +3903,6 @@
       tray.innerHTML = "";
       tray.style.display = trayOpen ? "" : "none";
       if (!trayOpen) return;
-      if (trayOpen === CONCRETE_PICK) {
-        CONCRETES.forEach((k) => {
-          const item = el("div", "pal-item" + (k === sel ? " sel" : ""));
-          const c = el("canvas");
-          c.width = c.height = 32;
-          drawTile(c.getContext("2d"), k, 0, 0, 32, 0, false);
-          item.append(c, el("div", "lbl", TILES[k].name.replace(" concrete", "")));
-          item.onclick = () => {
-            sel = k;
-            Object.values(palItems).forEach((n) => n.classList.remove("sel"));
-            palItems[CONCRETE_PICK].classList.add("sel");
-            showTray();
-            showOpts();
-          };
-          tray.appendChild(item);
-        });
-        return;
-      }
       if (trayOpen === MEGA_PICK) {
         // a mega block has to be bought in the shop before it can be placed
         const owned = loadBag().unlocked;
@@ -3987,13 +3952,12 @@
       const cx = c.getContext("2d");
       if (ch === ERASER) drawEraser(cx, 0, 0, 32);
       else if (ch === MEGA_PICK) drawTile(cx, megaOf("s"), 0, 0, 32, 0, false);
-      else if (ch === CONCRETE_PICK) CONCRETES.forEach((k, i) => drawTile(cx, k, (i % 4) * 8, Math.floor(i / 4) * 8, 8, 0, false));
       else if (ch !== MINE) drawTile(cx, ch, 0, 0, 32, 0, false);
       item.appendChild(c);
       item.appendChild(el("div", "lbl", ch === ERASER ? "Erase" : ch === MINE ? "More blocks ▾"
-        : ch === MEGA_PICK ? "Mega blocks ▾" : ch === CONCRETE_PICK ? "Concrete ▾" : TILES[ch].name));
+        : ch === MEGA_PICK ? "Mega blocks ▾" : TILES[ch].name));
       item.onclick = () => {
-        if (ch === MEGA_PICK || ch === CONCRETE_PICK) {
+        if (ch === MEGA_PICK) {
           // opening a tray keeps the block you had; pick one inside it
           trayOpen = ch;
           showTray();
@@ -4070,7 +4034,7 @@
       const hit = (name) => !q || String(name).toLowerCase().includes(q);
       for (const [ch, item] of Object.entries(palItems)) {
         const lbl = item.querySelector(".lbl");
-        const name = ch === ERASER ? "erase eraser" : ch === CONCRETE_PICK ? "concrete colours " + CONCRETES.map((k) => TILES[k].name).join(" ")
+        const name = ch === ERASER ? "erase eraser"
           : (lbl ? lbl.textContent : "") + " " + ((TILES[ch] || {}).name || "");
         item.classList.toggle("search-hide", !hit(name));
       }
@@ -4367,6 +4331,13 @@
         "Every level needs a <b>Start</b> block and an <b>End</b> portal.")
     );
     root.appendChild(gridPanel);
+    // the layout he picked: Default, Side by side or Hotbar (blockdash-layouts.js)
+    window.BDLayouts.apply({ root, header, namePanel, nameRow, savedLabel,
+      settingsRows: [emojiRow, bgRow, heroRow, musicRow, editRow], palPanel, gridPanel, palItems,
+      reopen: () => showEditor((slot >= 0 && loadLevels()[slot]) || existing, slot) });
+    // 🎨 New / paint starts a new block; coming back picks the block you painted
+    window.BDNewBlock.editor({ palItems, newBlockItem: palItems[NEW_BLOCK], getSel: () => sel, toStudio, toast,
+      kindOf: (k) => kindOf(k), isCat: (k) => inCat(k, "cats") });
 
     // withNotes: also remember the Dialog and Stop notes, for changes that move them
     const pushUndo = (withNotes) => {
@@ -4744,7 +4715,8 @@
     // P: functions and fixed values shared between them.
     const S = {};
     const P = {};
-    clear();
+    window.BDStats?.screen(fromEditor ? "test play" : "play");
+    clear(fromEditor ? "test play" : "play");
     window.BDStats?.started(level, fromEditor);
     if (!fromEditor) window.BDPlayCounts?.record(level, "start");
     window.BDMusic.custom(cleanSong(level.song));
