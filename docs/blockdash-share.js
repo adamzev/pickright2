@@ -161,9 +161,7 @@
 
     const art = artFor(lvl);
     const nBlocks = Object.keys(art).length;
-    p.appendChild(el("p", "hint",
-      "A moderator checks every level before anyone else can play it, so it can take a day or two." +
-      (nBlocks ? ` It uses ${nBlocks} of your own block${nBlocks > 1 ? "s" : ""}: their pictures go with it, and get checked too.` : "")));
+    if (nBlocks) p.appendChild(el("p", "hint", `It uses ${nBlocks} of your own block${nBlocks > 1 ? "s" : ""}: their pictures go with it.`));
     if (mine) p.appendChild(el("p", "hint", "The version in the gallery stays until the moderator checks this one."));
 
     const check = el("div");
@@ -193,7 +191,7 @@
       }
       write(SHARED_KEY, all);
       showShare(lvl, back);
-      toast("✓ Sent! A moderator will check it.");
+      toast("✓ Sent!");
     };
     row.append(send, status);
     p.appendChild(row);
@@ -259,7 +257,7 @@
     g.clear("levels by players");
     g.root.appendChild(header("🌍 Levels by players", g.showMenu));
     const p = el("div", "panel");
-    p.appendChild(el("p", "hint", "Levels other players made. A moderator checked every one."));
+    p.appendChild(el("p", "hint", "These are levels other people made. Go check them out or make your own."));
     const list = el("div");
     list.appendChild(el("p", "hint", "Loading…"));
     p.appendChild(list);
@@ -311,7 +309,7 @@
           const res = await form.send("POST", `/levels/${lv.id}/report`, { reason });
           const ok = res.status >= 200 && res.status < 300;
           reportBox.innerHTML = "";
-          reportBox.appendChild(el("p", "hint", ok ? "Thanks! A moderator will look at it."
+          reportBox.appendChild(el("p", "hint", ok ? "Thanks!"
             : res.body.error === "full-today" ? "Lots of reports today. Try again tomorrow."
             : "Couldn't send that right now. Try again later."));
           if (ok) {
@@ -342,7 +340,7 @@
   // lvl: the level, or a function giving it as it is when pressed (the Level Maker's)
   const shareButton = (lvl, back) => {
     const b = el("button", "small", "🌍 Share");
-    b.title = "Share this level with everyone (a moderator checks it first)";
+    b.title = "Share this level with everyone";
     b.onclick = () => showShare(typeof lvl === "function" ? lvl() : lvl, back);
     return b;
   };

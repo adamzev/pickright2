@@ -1848,8 +1848,8 @@
     const row = el("div", "row");
     row.style.marginTop = "8px";
     const send = el("button", "green", "📨 Send");
-    const status = el("span", "hint", justSent === true ? "✓ Thanks! All feedback is considered."
-      : justSent ? SEND_TROUBLE[justSent] || SEND_TROUBLE.offline : "All feedback is considered.");
+    const status = el("span", "hint", justSent === true ? "✓ Thanks!"
+      : justSent ? SEND_TROUBLE[justSent] || SEND_TROUBLE.offline : "");
     send.onclick = async () => {
       const text = ta.value.trim();
       if (!text) { toast("Type something first!"); return; }
