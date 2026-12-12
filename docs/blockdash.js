@@ -359,9 +359,8 @@
   // Void block: solid, looks like empty space. Harmful void: touch it, you're out.
   const VOID = "\u01cc", HARM_VOID = "\u01cd";
   const FAN = "\u01ce"; // Inside the vacuum tab: a big spinning fan here
-  // Concrete comes in 17 colours, all under one "Concrete ▾" palette button
+  // Concrete comes in 17 colours, each its own block in the palette
   const CONCRETES = [...Array.from({ length: 16 }, (_, i) => String.fromCharCode(0x1d0 + i)), "\u01ee"]; // + light brown
-  const CONCRETE_PICK = "\u01cf"; // the palette button (not a block)
   const CASTLE_WALL = "\u01e0", BATTLEMENTS = "\u01e1", CASTLE_WINDOW = "\u01e2", FLAG = "\u01e3";
   const CHEST = "\u01e4", CHEST_OPEN = "\u01e5";
   // Moving platforms: one square a PLAT_STEP, up to PLAT_RANGE squares, then
@@ -441,7 +440,7 @@
   const MEGA_PICK = "~"; // likewise, the palette button that opens the mega blocks
 
   const PALETTE = ["g", "s", "p", "n", "k", "e", "m", "t", "T", "h", "A", "L", "U", "D", "F", "S", "Z",
-    "W", "Y", "V", "Q", "N", "I", "C", "d", "+", "$", "@", "r", "9", "o", "H", "R", "b", "%", "w", "f", "K", "O", "M", "E", "G", "J", "B", IRON, GLITCH_STONE, GLITCH_IRON, WATER, CRASH, GLITCH_END, DEEP_PORTAL, SIFT_PORTAL, ...SIFT_BLOCKS, GLOW_PLANT, SOUL, TELEPORT, ELEVATOR, LIFT, ELEV_DOOR, UP_LIFT, UP_LIFT_SHORT, BG_CHANGE, MINIGAME, CAT_BED, SCRATCH_POST, WALL_JUMP, NINE_LIVES, FISH, YARN, CAT_LEAVES, BOX, CATNIP, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, ...SHINY_BLOCKS, CAT_DOOR, ...TREE_PARTS, VOID, HARM_VOID, FAN, CASTLE_WALL, BATTLEMENTS, CONCRETE_PICK, CHEST, PLAT_SIDE, PLAT_UPDOWN, FLIP, COBWEB, REINFORCED, "\u01fb", SCULK, SCULK_SENSOR, APPLE_DETECTOR, GOLD_APPLE, PISTON, RED_ENERGY, ...CRITTERS, PUSH, SHOVE, ENTER, ...WIRES, BUTTON, LEVER, LAMP, ZOMBIE_TRAP, ...DECOR, ...DOORS, KEY, "P", ERASER];
+    "W", "Y", "V", "Q", "N", "I", "C", "d", "+", "$", "@", "r", "9", "o", "H", "R", "b", "%", "w", "f", "K", "O", "M", "E", "G", "J", "B", IRON, GLITCH_STONE, GLITCH_IRON, WATER, CRASH, GLITCH_END, DEEP_PORTAL, SIFT_PORTAL, ...SIFT_BLOCKS, GLOW_PLANT, SOUL, TELEPORT, ELEVATOR, LIFT, ELEV_DOOR, UP_LIFT, UP_LIFT_SHORT, BG_CHANGE, MINIGAME, CAT_BED, SCRATCH_POST, WALL_JUMP, NINE_LIVES, FISH, YARN, CAT_LEAVES, BOX, CATNIP, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, ...SHINY_BLOCKS, CAT_DOOR, ...TREE_PARTS, VOID, HARM_VOID, FAN, CASTLE_WALL, BATTLEMENTS, ...CONCRETES, CHEST, PLAT_SIDE, PLAT_UPDOWN, FLIP, COBWEB, REINFORCED, "\u01fb", SCULK, SCULK_SENSOR, APPLE_DETECTOR, GOLD_APPLE, PISTON, RED_ENERGY, ...CRITTERS, PUSH, SHOVE, ENTER, ...WIRES, BUTTON, LEVER, LAMP, ZOMBIE_TRAP, ...DECOR, ...DOORS, KEY, "P", ERASER];
 
   // The boss arena is drawn in the same editor as the level, with a slightly
   // different set of blocks: no portals, save points or note-carrying blocks
@@ -2913,7 +2912,7 @@
       ["\u01c9", "Cat tree base — the solid carpet bottom of a cat tree"],
       ["\u01ca", "Cat tree slant / — a post leaning right; climb it like a post"],
       ["\u01cb", "Cat tree slant \\ — a post leaning left; climb it like a post"],
-      [CONCRETE_PICK, "Concrete — 17 colours to build with: tap to open them all"],
+      [CONCRETES[2], "Concrete — 17 colours to build with, all in the Level Maker's block list"],
       [CASTLE_WALL, "Castle wall — grey stone castle bricks"],
       [BATTLEMENTS, "Battlements — the bumpy top of a castle wall"],
       [CASTLE_WINDOW, "Castle window — decoration, an arched window"],
