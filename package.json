@@ -1,10 +1,12 @@
 {
   "name": "block-dash",
   "private": true,
-  "description": "Block Dash's replay test (the game itself needs no install)",
+  "description": "Block Dash's replay test and robot player (the game itself needs no install)",
   "scripts": {
     "test": "node tests/stat-ids.js && node tests/replay.js",
-    "test:update": "node tests/replay.js --update"
+    "test:update": "node tests/replay.js --update",
+    "robot": "node robot/cli.js",
+    "robot:view": "node robot/serve.js"
   },
   "devDependencies": {
     "jsdom": "^29.1.1"
