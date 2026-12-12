@@ -89,7 +89,7 @@ window.BDPlayDraw = (S, P, BD) => {
 
   // --- rendering ---
   const drawBackground = () =>
-    Art.drawBackground(ctx, S.box ? "box" : S.mini ? ({ meteor: "space", pvp: "overworld" }[S.mini.game] || "night")
+    Art.drawBackground(ctx, S.box ? "box" : S.sift ? "sift" : S.mini ? ({ meteor: "space", pvp: "overworld" }[S.mini.game] || "night")
       : S.zombie && S.zombie.phase !== "flash" ? "overworld" // the plains
       : S.inBoss ? (S.crash ? crashBgOf(level) : arenaBgOf(level))
       : S.bgNow ? S.bgNow // a Background change block switched it
@@ -692,12 +692,23 @@ window.BDPlayDraw = (S, P, BD) => {
             if (!blinkOn(S.runT)) { ctx.globalAlpha = 0.15; faded = true; }
             else if (left < 0.25 && Math.floor(left * 16) % 2 === 0) { ctx.globalAlpha = 0.5; faded = true; }
           }
-          drawTile(ctx, key, (x - S.camX) * TS, y * TS, TS, S.time,
-            y > 0 && isSolid(S.grid[y - 1][x]));
+          if (ch === BD.PISTON || ch === BD.PISTON_HEAD) {
+            // turned to face the way it pushes
+            const dir = ch === BD.PISTON ? window.BDPistons.dirOf(P.notes || {}, x, y) : window.BDPistons.headDir(S.grid, P.notes || {}, x, y, BD.PISTON);
+            window.BDPistons.drawTurned(ctx, dir, (x - S.camX) * TS, y * TS, TS, (px, py) => drawTile(ctx, key, px, py, TS, S.time, false));
+          } else {
+            drawTile(ctx, key, (x - S.camX) * TS, y * TS, TS, S.time,
+              y > 0 && isSolid(S.grid[y - 1][x]));
+          }
           if (faded) ctx.globalAlpha = 1;
         }
       }
     }
+
+    // signs' words, over the blocks (blockdash-signs.js)
+    window.BDSigns.drawAll(ctx, S.grid, P.notes || {}, TS, BD.SIGN, baseOf, startX - 4, endX + 4, -S.camX * TS);
+    window.BDPistons.drawArrows(ctx, S.grid, P.notes || {}, TS, [BD.PISTON, BD.RED_ENERGY], startX - 1, endX + 1, -S.camX * TS,
+      (x, y) => S.grid[y][x] === BD.RED_ENERGY && S.flippersOn && S.flippersOn.has(x + "," + y));
 
     for (const w of S.watchers) {
       if (w.x >= startX - 4 && w.x <= endX + 4) drawCone(ctx, S.grid, w.x, w.y, TS, -S.camX * TS, eyeOpen(w));
@@ -742,6 +753,7 @@ window.BDPlayDraw = (S, P, BD) => {
       ctx.restore();
     }
 
+    P.drawSift(); // corrupted mobs' glow (under them) and the souls
     for (const c of S.critters) {
       if (CAT_MOBS.includes(c.kind)) { drawCat(c); continue; }
       if (c.kind === VACUUM) { drawVacuum(c); continue; }
@@ -911,12 +923,12 @@ window.BDPlayDraw = (S, P, BD) => {
       canvas.style.transform = "";
       S.nipShown = false;
     }
-    if (S.state === "run" && (S.nineLives > 0 || S.wallJump)) {
+    if (S.state === "run" && (S.nineLives > 0 || S.wallJump || S.apples > 0)) {
       ctx.font = "bold 20px ui-monospace, monospace";
       ctx.textAlign = "left";
       ctx.textBaseline = "bottom";
       ctx.fillStyle = "#ffd54a";
-      ctx.fillText([S.nineLives > 0 ? `😺 ×${S.nineLives}` : "", S.wallJump ? "🧗" : ""].join(" ").trim(), 12, canvas.height - 10);
+      ctx.fillText([S.apples > 0 ? `🍎 ×${S.apples}` : "", S.nineLives > 0 ? `😺 ×${S.nineLives}` : "", S.wallJump ? "🧗" : ""].join(" ").trim(), 12, canvas.height - 10);
     }
     if (S.boss) drawBossHud();
     if (S.zombie) drawZombieHud();
@@ -940,6 +952,7 @@ window.BDPlayDraw = (S, P, BD) => {
       ctx.fillText(S.stopT > 0 ? "✋ STOP " + S.stopT.toFixed(1) : "◀ FREE MOVE ▶", canvas.width / 2, y);
     }
 
+    P.drawDark(); // a sculk sensor heard you
     if (S.state === "talk") drawDialog();
 
     if (S.state === "dead") {

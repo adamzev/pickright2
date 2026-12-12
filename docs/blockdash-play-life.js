@@ -103,10 +103,11 @@ window.BDPlayLife = (S, P, BD) => {
     if (S.state !== "run") return;
     if (byMob && shielded()) return;
     if (S.nineT > 0) return; // a life just saved you: a moment to get clear
-    if (S.nineLives > 0) {
-      // Nine lives: this one doesn't count. Bounce back (or, falling, go back
-      // to where you last stood).
-      S.nineLives--;
+    if (S.nineLives > 0 || S.apples > 0) {
+      // Nine lives (or a golden apple): this one doesn't count. Bounce back
+      // (or, falling, go back to where you last stood). An apple goes first.
+      const apple = S.apples > 0;
+      if (apple) S.apples--; else S.nineLives--;
       S.nineT = NINE_SAFE;
       // back to the last ground you stood on, a little way back, so a pit,
       // lava or a wall can't keep you stuck. A mob's hit just knocks you back.
@@ -115,7 +116,8 @@ window.BDPlayLife = (S, P, BD) => {
       } else { S.knock = -6; S.player.vy = -JUMP_V * 0.6; }
       S.climb = null;
       sparkle(S.player.x + PLAYER_W / 2, S.player.y + PLAYER_H / 2, ["#ff9800", "#ffd54a", "#ffffff"]);
-      toast(S.nineLives ? `😺 Saved! ${S.nineLives} li${S.nineLives === 1 ? "fe" : "ves"} left` : "😺 Saved! That was your last extra life");
+      toast(apple ? "🍎 The golden apple saved you!"
+        : S.nineLives ? `😺 Saved! ${S.nineLives} li${S.nineLives === 1 ? "fe" : "ves"} left` : "😺 Saved! That was your last extra life");
       return;
     }
     S.state = "dead";
@@ -254,6 +256,14 @@ window.BDPlayLife = (S, P, BD) => {
   // tile: "I" for Blink, or the Auto teleport
   // a linked Auto teleport's partner square, or null. Teleports never send
   // you backwards, so a link only works from the one further back.
+  // For an elevator entering a row of Auto teleports: the row is one doorway,
+  // so "next ahead" starts after its last teleport. Otherwise a wide elevator
+  // finds the teleport right beside it and only moves one square.
+  const nextAheadOfRow = (tile, x, y) => {
+    while (S.grid[y] && S.grid[y][x + 1] === tile) x++;
+    return nextAhead(tile, x, y);
+  };
+
   const linkOf = (x, y) => {
     const v = P.notes[noteKey(x, y)];
     if (typeof v !== "string" || !/^\d+,\d+$/.test(v)) return null;
@@ -278,7 +288,7 @@ window.BDPlayLife = (S, P, BD) => {
   };
 
   return {
-    linkOf, nextAhead,
+    linkOf, nextAhead, nextAheadOfRow,
     blink, boom, die, ember, explode, fakeCrash, gotRod, puff, sparkle, win
   };
 };

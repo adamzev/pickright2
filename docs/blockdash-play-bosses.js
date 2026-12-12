@@ -11,7 +11,7 @@ window.BDPlayBosses = (S, P, BD) => {
     ENDER_BULLET_SPEED, findSpawn, GALAXY_H, GALAXY_SHOOT, GALAXY_W, GLITCH_BLOCKS,
     GLITCH_COLORS, GLITCH_FIX_TIME, GLITCH_HP, GLITCH_SIZE, GLITCH_SOLID, GLITCH_SPOTS,
     GRAVITY, H, JUMP_V, makeCritter, MINI_DEFAULT, miniArenaGrid, MOB_H, MOB_W,
-    PLAINS_PORTAL, plainsGrid, PLAYER_H, PLAYER_W, RAIN_SPEED, toast, ZOMBIE_HP,
+    PLAINS_PORTAL, plainsGrid, PLAYER_H, PLAYER_W, RAIN_SPEED, REINFORCED, toast, ZOMBIE_HP,
     ZOMBIE_LIVES, ZOMBIE_SPEED
   } = BD;
   const {
@@ -165,7 +165,8 @@ window.BDPlayBosses = (S, P, BD) => {
   // glitch three squares of floor or platform for the player to fix
   const breakBlocks = () => {
     const g = S.boss, cells = [];
-    for (let x = 1; x < ARENA_W - 1; x++) if (P.solidAt(x, H - 1)) cells.push([x, H - 1]);
+    // (Reinforced deepslate can't be broken)
+    for (let x = 1; x < ARENA_W - 1; x++) if (P.solidAt(x, H - 1) && S.grid[H - 1][x] !== REINFORCED) cells.push([x, H - 1]);
     if (g.fakeT <= 0) for (const [x, y] of S.plats) cells.push([x, y]);
     const under = Math.floor(S.player.x + PLAYER_W / 2);
     const pick = cells.filter(([x]) => Math.abs(x - under) > 1).sort(() => Math.random() - 0.5).slice(0, GLITCH_BLOCKS);

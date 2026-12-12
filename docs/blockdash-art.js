@@ -2389,6 +2389,7 @@ window.BDArt = (() => {
     concreteLook("#7a2ab0", "#61218c", "#6d259e"),
     concreteLook("#b02ab0", "#8c218c", "#9e259e"),
     concreteLook("#f08ab8", "#c06e93", "#d87ca5"),
+    concreteLook("#c49a6c", "#9d7b56", "#b08a61"), // light brown
   ];
   // Castle wall: grey stone bricks
   const castleWall = paintMap([
@@ -2697,6 +2698,394 @@ window.BDArt = (() => {
     "GGlGGGGGGGlGGGGG",
     "GGGGGlGGGGGGGGlG",
   ], { t: "#5a3a1a", T: "#7a4a2a", g: "#2e8a3a", G: "#3fa84a", l: "#7ad86a", d: "#1e5a2a" });
+
+  // Glitchy End portal: broken, mixed-up colours (only seen in the Level Maker)
+  const glitchEnd = paintMap([
+    "kkkkkkkkkkkkkkkk",
+    "kgmGcyMrkmgGcyrk",
+    "kmY.cg.MryG.gmck",
+    "kGcrk.ymgc.MkrYk",
+    "kyM.gGrkcY.myg.k",
+    "kc.mYk.GrgMc.ymk",
+    "kr.gcMy.kmYGr.ck",
+    "kMgk.rcYmg.cGy.k",
+    "k.yGmc.rkMgy.cmk",
+    "kgc.MyGk.rcmYg.k",
+    "kmrYg.cmGy.kgMck",
+    "kY.cGrk.ymMg.rck",
+    "kcgM.yYrc.Gmk.gk",
+    "kGm.rcgMy.kYcr.k",
+    "kymcGg.rYMck.mgk",
+    "kkkkkkkkkkkkkkkk",
+  ], { k: "#000000", g: "#3dff6a", G: "#1a7a2a", m: "#ff3df0", M: "#7a1a70", c: "#3df0ff", y: "#fff23d", Y: "#ff8a1a", r: "#ff2a2a" });
+
+  // Deep Dark portal: a dark frame with a glowing cyan swirl (touch it to go to the Sift)
+  const deepPortal = paintMap([
+    "dddddddddddddddd",
+    "dkkkkkkkkkkkkkkd",
+    "dkCcccccccccccCd",
+    "dkc..........ckd",
+    "dkc.c......c.ckd",
+    "dkc...c..c...ckd",
+    "dkc....CC....ckd",
+    "dkc...CggC...ckd",
+    "dkc...CggC...ckd",
+    "dkc....CC....ckd",
+    "dkc...c..c...ckd",
+    "dkc.c......c.ckd",
+    "dkc..........ckd",
+    "dkCcccccccccccCd",
+    "dkkkkkkkkkkkkkkd",
+    "dddddddddddddddd",
+  ], { d: "#0a1418", k: "#16262c", c: "#1f8a9a", C: "#5ff0ff", g: "#c8ffff", ".": "#0d1c22" });
+  // Sift portal: a pink frame with a teal swirl (touch it to go back to the level)
+  const siftPortal = paintMap([
+    "pppppppppppppppp",
+    "pPPPPPPPPPPPPPPp",
+    "pPttttttttttttPp",
+    "pPt..........tPp",
+    "pPt.t......t.tPp",
+    "pPt...t..t...tPp",
+    "pPt....TT....tPp",
+    "pPt...TwwT...tPp",
+    "pPt...TwwT...tPp",
+    "pPt....TT....tPp",
+    "pPt...t..t...tPp",
+    "pPt.t......t.tPp",
+    "pPt..........tPp",
+    "pPttttttttttttPp",
+    "pPPPPPPPPPPPPPPp",
+    "pppppppppppppppp",
+  ], { p: "#a0304a", P: "#e0607a", t: "#2ad0c0", T: "#7affe8", w: "#ffffff", ".": "#ffd0dc" });
+  // Sift grass: pink grass on red-orange Sift stone
+  const siftGrass = paintMap([
+    "PPpPPPPpPPPpPPPP",
+    "PpPPpPPPPpPPPPpP",
+    "pPPPPpPPPPPpPPPP",
+    "rrRrrrrRrrrrrRrr",
+    "rrrrRrrrrrrRrrrr",
+    "rRrrrrrRrrrrrrRr",
+    "rrrrrRrrrrRrrrrr",
+    "rrRrrrrrrrrrRrrr",
+    "rrrrrrRrrRrrrrrr",
+    "Rrrrrrrrrrrrrrrr",
+    "rrrRrrrrrRrrrRrr",
+    "rrrrrrRrrrrrrrrr",
+    "rRrrrrrrrrRrrrrr",
+    "rrrrRrrrrrrrrRrr",
+    "rrrrrrrrRrrrrrrr",
+    "rrRrrrrrrrrrrrrR",
+  ], { P: "#ff8ac0", p: "#e060a0", r: "#d0603a", R: "#b04a2a" });
+  // Sift stone: red-orange
+  const siftStone = paintMap([
+    "rrRrrrrRrrrrrRrr",
+    "rrrrRrrrrrrRrrrr",
+    "rRrrrrrRrrrrrrRr",
+    "rrrrrRrrrrRrrrrr",
+    "rrRrrrrrrrrrRrrr",
+    "rrrrrrRrrRrrrrrr",
+    "Rrrrrrrrrrrrrrrr",
+    "rrrRrrrrrRrrrRrr",
+    "rrrrrrRrrrrrrrrr",
+    "rRrrrrrrrrRrrrrr",
+    "rrrrRrrrrrrrrRrr",
+    "rrrrrrrrRrrrrrrr",
+    "rrRrrrrrrrrrrrrR",
+    "rrrrrRrrrRrrrrrr",
+    "rRrrrrrrrrrrRrrr",
+    "rrrrrrrRrrrrrrrr",
+  ], { r: "#d0603a", R: "#b04a2a" });
+  // Coral sculk: the Sift's friendly pink sculk
+  const siftSculk = paintMap([
+    "cccCccccccCccccc",
+    "cCcccccCcccccCcc",
+    "ccccOccccOcccccc",
+    "ccCcccccccccCccc",
+    "cccccCcOccccccOc",
+    "cOccccccccCccccc",
+    "ccccccCccccccCcc",
+    "ccCcccccOccccccc",
+    "cccccOcccccCcccc",
+    "cCcccccccCcccccO",
+    "ccccCccccccccccc",
+    "cccccccOccCccccc",
+    "cOccccccccccccCc",
+    "cccCcccccOcccccc",
+    "ccccccCccccccOcc",
+    "cCccccccccCccccc",
+  ], { c: "#ff8a7a", C: "#e0604f", O: "#ffd0c0" });
+  // Glow plant: bright fluorescent green
+  const siftPlant = paintMap([
+    "................",
+    "......g.........",
+    "....g.G..g......",
+    "....G.g.gG......",
+    ".....gG.G...g...",
+    "..g..GgGg..gG...",
+    "..Gg..GG..gG....",
+    "...Gg.Gg.gG.....",
+    "....GgGGgG......",
+    ".....GGgG.......",
+    "......GG........",
+    "......Gg........",
+    "......gG........",
+    "......Gg........",
+    ".....gGGg.......",
+    "....GGGGGG......",
+  ], { g: "#7aff5a", G: "#3adf2a" });
+  // Soul: floats around the Sift. If it touches a mob, the mob gets corrupted
+  const soulBlock = paintMap([
+    "................",
+    "......wwww......",
+    ".....wWWWWw.....",
+    "....wWWWWWWw....",
+    "....wWkWWkWw....",
+    "....wWWWWWWw....",
+    "....wWWkkWWw....",
+    "....wWWWWWWw....",
+    ".....wWWWWw.....",
+    ".....wWWWWw.....",
+    "......wWWw......",
+    "......wWw.......",
+    ".......ww.......",
+    "......w.........",
+    ".......w........",
+    "................",
+  ], { w: "#7affe8", W: "#d8fff8", k: "#2a6a70" });
+
+  // Reinforced deepslate: dark deepslate held in a frame of lighter metal, with a teal core
+  const reinforced = paintMap([
+    "kkkkkkkkkkkkkkkk",
+    "kLLLdddddddLLLLk",
+    "kLDDdddddddddDLk",
+    "kLDpppppppppdDLk",
+    "kddpPPPPPPPPpddk",
+    "kddpPppppppPpddk",
+    "kddpPpTTTTpPpddk",
+    "kddpPpTttTpPpddk",
+    "kddpPpTttTpPpddk",
+    "kddpPpTTTTpPpddk",
+    "kddpPppppppPpddk",
+    "kddpPPPPPPPPpddk",
+    "kLDpppppppppdDLk",
+    "kLDDdddddddddDLk",
+    "kLLLLdddddddLLLk",
+    "kkkkkkkkkkkkkkkk",
+  ], { k: "#151519", L: "#8a8a96", D: "#5a5a64", d: "#2e2e36", p: "#3a3a44", P: "#4a4a56", T: "#1f6a6a", t: "#3fbfb0" });
+
+  // Sculk: deep blue-black with glowing cyan specks
+  const sculkBlock = paintMap([
+    "dDdddDdddDdddDdd",
+    "ddddcdddddddcddd",
+    "dDddddDdcdddddDd",
+    "dddcdddddddDdddd",
+    "ddddddDddddddcdd",
+    "dcdDddddcddddddd",
+    "ddddddddddDddDdd",
+    "dDdddcdddddddddd",
+    "ddddddddDdddcddd",
+    "dddDdddddddddddD",
+    "dcdddddcddDddddd",
+    "ddddDdddddddcddd",
+    "dddddddDdddddddd",
+    "dDddcddddddDdcdd",
+    "ddddddddcddddddd",
+    "dddDdddddddDdddd",
+  ], { d: "#0c1c2a", D: "#12283a", c: "#3fe0ff" });
+  // Sign: a wooden board on a post (in play its words go on a bigger board)
+  const signBlock = paintMap([
+    "................",
+    ".kkkkkkkkkkkkkk.",
+    ".kwwwwwwwwwwwwk.",
+    ".kwWwwwwwwwWwwk.",
+    ".kwwwwwwwwwwwwk.",
+    ".kwwwWwwwwwwwwk.",
+    ".kwwwwwwwWwwwwk.",
+    ".kkkkkkkkkkkkkk.",
+    "......kppk......",
+    "......kpPk......",
+    "......kppk......",
+    "......kPpk......",
+    "......kppk......",
+    "......kpPk......",
+    "......kppk......",
+    "......kppk......",
+  ], { k: "#5a3517", w: "#c58b4c", W: "#a8733a", p: "#9a6633", P: "#7d5026" });
+  // Sculk sensor: a sculk base with glowing feelers on top
+  const sculkSensor = paintMap([
+    "................",
+    "..t.....t....t..",
+    "..T..t..T..t.T..",
+    "..T..T..T..T.T..",
+    ".tTt.T.tTt.T.Tt.",
+    "..T..T..T..T.T..",
+    "kkkkkkkkkkkkkkkk",
+    "kddddddddddddddk",
+    "kdDdddcddddDdddk",
+    "kddddddddcddddck",
+    "kdcddDdddddddddk",
+    "kddddddddDdddcdk",
+    "kdddcddddddddddk",
+    "kdDddddddddcdDdk",
+    "kddddDdcddddddkk",
+    "kkkkkkkkkkkkkkkk",
+  ], { k: "#081420", d: "#0c1c2a", D: "#12283a", c: "#3fe0ff", t: "#9ffcff", T: "#2ab8d0" });
+
+  // Deepslate bricks: dark grey bricks with near-black mortar
+  const deepslateBricks = paintMap([
+    "kkkkkkkkkkkkkkkk",
+    "dDDdddDkdDDdddDk",
+    "dddddddkddddddDk",
+    "dDddddDkdddDdddk",
+    "kkkkkkkkkkkkkkkk",
+    "ddDkdDDdddDkdddD",
+    "ddddkddddddkdDdd",
+    "dDdkddddDddkdddd",
+    "kkkkkkkkkkkkkkkk",
+    "dDDdddDkdDDdddDk",
+    "dddddddkddddddDk",
+    "dDddddDkdddDdddk",
+    "kkkkkkkkkkkkkkkk",
+    "ddDkdDDdddDkdddD",
+    "ddddkddddddkdDdd",
+    "dDdkddddDddkdddd",
+  ], { k: "#1a1a1f", d: "#3a3a42", D: "#4a4a54" });
+
+  // Golden apple
+  const goldenApple = paintMap([
+    "................",
+    ".......kk.......",
+    "......kG........",
+    "....rrkrrr......",
+    "...rYYYYYYr.....",
+    "..rYWYYYYYYr....",
+    "..rYWYYYYYYr....",
+    "..rYYYYYYYYr....",
+    "..rYYYYYYYOr....",
+    "..rYYYYYYYOr....",
+    "..rYYYYYYOOr....",
+    "...rYYYYOOr.....",
+    "....rrOOrr......",
+    ".....rrrr.......",
+    "................",
+    "................",
+  ], { k: "#5a3a1a", G: "#4fbf3a", r: "#c08a10", Y: "#ffd54a", W: "#fff6c0", O: "#e0a020" });
+  // Sculk golden apple detector: sculk with a golden apple set in it
+  const appleDetector = paintMap([
+    "kkkkkkkkkkkkkkkk",
+    "kddddddddddddddk",
+    "kdDdddkkkddddDdk",
+    "kddddkYYYkddcddk",
+    "kdcdkYWYYYkdddDk",
+    "kddDkYYYYYkdddDk",
+    "kddDkYYYOYkddddk",
+    "kdddkYYYOYkdDddk",
+    "kdcddkYOOkddcddk",
+    "kddddDkkkddddddk",
+    "kdDddddddddddDdk",
+    "kdddcdddddcddddk",
+    "kddDddddDdddddDk",
+    "kdddddcdddddddck",
+    "kdDddddddDdddddd",
+    "kkkkkkkkkkkkkkkk",
+  ], { k: "#081420", d: "#0c1c2a", D: "#12283a", c: "#3fe0ff", Y: "#c8a030", W: "#e8d080", O: "#a07a20" });
+  // …and switched on: glowing, the apple bright
+  const appleDetectorOn = paintMap([
+    "kkkkkkkkkkkkkkkk",
+    "kbbbbbbbbbbbbbbk",
+    "kbBbbbkkkbbbbBbk",
+    "kbbbbkYYYkbbcbbk",
+    "kbcbkYWYYYkbbbBk",
+    "kbbBkYYYYYkbbbBk",
+    "kbbBkYYYOYkbbbbk",
+    "kbbbkYYYOYkbBbbk",
+    "kbcbbkYOOkbbcbbk",
+    "kbbbbBkkkbbbbbbk",
+    "kbBbbbbbbbbbbBbk",
+    "kbbbcbbbbbcbbbbk",
+    "kbbBbbbbBbbbbbBk",
+    "kbbbbbcbbbbbbbck",
+    "kbBbbbbbbBbbbbbb",
+    "kkkkkkkkkkkkkkkk",
+  ], { k: "#081420", b: "#1a4a5a", B: "#2a6a7a", c: "#9ffcff", Y: "#ffd54a", W: "#fff6c0", O: "#ffb020" });
+
+  // Piston: a wooden face on a stone body (an arrow shows which way it pushes)
+  const pistonBlock = paintMap([
+    "kkkkkkkkkkkkkkkk",
+    "kwwwwwwwwwwwwwwk",
+    "kwWwwwWwwwwWwwwk",
+    "kwwwwwwwwwwwwwwk",
+    "kkkkkkkkkkkkkkkk",
+    "kssssssssssssskk",
+    "kssSsssssssSsssk",
+    "ksssssmmmmsssssk",
+    "kssssmMMMMmssssk",
+    "ksssssmmmmsssssk",
+    "kssSssssssssSssk",
+    "kssssssssssssskk",
+    "kssssSssssssSssk",
+    "kssssssssssssskk",
+    "ksSssssssssssSsk",
+    "kkkkkkkkkkkkkkkk",
+  ], { k: "#2a2a2a", w: "#c8955a", W: "#a87840", s: "#8a8a8a", S: "#6a6a6a", m: "#5a5a5a", M: "#3a3a3a" });
+  // Piston head: the wooden face on its rod
+  const pistonHead = paintMap([
+    "kkkkkkkkkkkkkkkk",
+    "kwwwwwwwwwwwwwwk",
+    "kwWwwwWwwwwWwwwk",
+    "kwwwwwwwwwwwwwwk",
+    "kkkkkkkkkkkkkkkk",
+    "......kmmk......",
+    "......kmmk......",
+    "......kmmk......",
+    "......kmmk......",
+    "......kmmk......",
+    "......kmmk......",
+    "......kmmk......",
+    "......kmmk......",
+    "......kmmk......",
+    "......kmmk......",
+    "......kkkk......",
+  ], { k: "#2a2a2a", w: "#c8955a", W: "#a87840", m: "#9a9a9a" });
+  // Red energy block: deep red with a glowing core
+  const redEnergy = paintMap([
+    "kkkkkkkkkkkkkkkk",
+    "krrRrrrrrrRrrrrk",
+    "krRRrrrrrrrrrRrk",
+    "krrrrrRrrrrrrrrk",
+    "krrrryyyyyyrrrrk",
+    "krrrryYYYYyrrRrk",
+    "krRrryYWWYyrrrrk",
+    "krrrryYWWYyrrrrk",
+    "krrrryYYYYyrRrrk",
+    "krrrryyyyyyrrrrk",
+    "krrRrrrrrrrrrrrk",
+    "krrrrrrRrrrrrRrk",
+    "krRrrrrrrrrrrrrk",
+    "krrrrrrrrRrrRrrk",
+    "krrrRrrrrrrrrrrk",
+    "kkkkkkkkkkkkkkkk",
+  ], { k: "#3a0a0a", r: "#c82020", R: "#a01010", y: "#ff6a3a", Y: "#ff9a5a", W: "#fff0c0" });
+
+  // Cobweb: a white web, see-through between the threads
+  const cobweb = paintMap([
+    "w..............w",
+    ".w.....w......w.",
+    "..w....w.....w..",
+    "...wwwwwwwwwww..",
+    "...w...w...ww...",
+    "..w.w..w..w.w...",
+    ".w...w.w.w...w..",
+    "wwwwwwwwwwwwwwww",
+    ".w...w.w.w...w..",
+    "..w.w..w..w.w...",
+    "...ww..w...ww...",
+    "...wwwwwwwwwww..",
+    "..w....w.....w..",
+    ".w.....w......w.",
+    "w......w.......w",
+    "................",
+  ], { w: "#e8e8f0" });
 
   const water = paintMap([
     "bbbbbbbbbbbbbbbb",
@@ -3490,6 +3879,27 @@ window.BDArt = (() => {
     "\u01dd": concretes[13],
     "\u01de": concretes[14],
     "\u01df": concretes[15],
+    "\u01ee": concretes[16],
+    "\u01ef": glitchEnd,
+    "\u01f0": deepPortal,
+    "\u01f1": siftPortal,
+    "\u01f2": siftGrass,
+    "\u01f3": siftStone,
+    "\u01f4": siftSculk,
+    "\u01f5": siftPlant,
+    "\u01f6": soulBlock,
+    "\u01f7": reinforced,
+    "\u01f8": sculkBlock,
+    "\u01f9": sculkSensor,
+    "\u01fb": deepslateBricks,
+    "\u01fc": goldenApple,
+    "\u01fd": appleDetector,
+    "\u01fe": appleDetectorOn,
+    "\u01ff": pistonBlock,
+    "\u0200": pistonHead,
+    "\u0201": redEnergy,
+    "\u0202": cobweb,
+    "\u01fa": signBlock,
     "\u01e0": castleWall,
     "\u01e1": battlements,
     "\u01e2": castleWindow,
@@ -3676,6 +4086,27 @@ window.BDArt = (() => {
     { key: "\u01dd", label: "Purple concrete" },
     { key: "\u01de", label: "Magenta concrete" },
     { key: "\u01df", label: "Pink concrete" },
+    { key: "\u01ee", label: "Light brown concrete" },
+    { key: "\u01ef", label: "Glitchy End portal" },
+    { key: "\u01f0", label: "Deep Dark portal" },
+    { key: "\u01f1", label: "Sift portal" },
+    { key: "\u01f2", label: "Sift grass" },
+    { key: "\u01f3", label: "Sift stone" },
+    { key: "\u01f4", label: "Coral sculk" },
+    { key: "\u01f5", label: "Glow plant" },
+    { key: "\u01f6", label: "Soul" },
+    { key: "\u01f7", label: "Reinforced deepslate" },
+    { key: "\u01f8", label: "Sculk" },
+    { key: "\u01f9", label: "Sculk sensor" },
+    { key: "\u01fb", label: "Deepslate bricks" },
+    { key: "\u01fc", label: "Golden apple" },
+    { key: "\u01fd", label: "Sculk golden apple detector" },
+    { key: "\u01fe", label: "Golden apple detector (on)" },
+    { key: "\u01ff", label: "Piston" },
+    { key: "\u0200", label: "Piston head" },
+    { key: "\u0201", label: "Red energy block" },
+    { key: "\u0202", label: "Cobweb" },
+    { key: "\u01fa", label: "Sign" },
     { key: "\u01e0", label: "Castle wall" },
     { key: "\u01e1", label: "Battlements" },
     { key: "\u01e2", label: "Castle window" },
@@ -3909,7 +4340,11 @@ window.BDArt = (() => {
   };
 
   const cleanName = (n) => (typeof n === "string" ? n.trim().slice(0, 20) : "");
-  const cleanBase = (b) => (typeof b === "string" && b in ORIGINALS && !isMine(b) ? b : "s");
+  // A background painted in the Art Studio is kept like a block of your own,
+  // with this as its "base" (it acts like nothing: it's a picture)
+  const BG_BASE = "bgpic";
+  const BG_W = 64, BG_H = 36; // the game screen's shape
+  const cleanBase = (b) => (b === BG_BASE ? b : typeof b === "string" && b in ORIGINALS && !isMine(b) ? b : "s");
 
   const baseOf = (k) => (CUSTOM[k] ? CUSTOM[k].base : null);
 
@@ -3940,6 +4375,29 @@ window.BDArt = (() => {
     const store = readStore();
     delete store[key];
     writeStore(store);
+    syncBackgrounds();
+  };
+
+  // Painted backgrounds join BACKGROUNDS, so every background picker and
+  // check in the game knows them without changes of its own.
+  // (art loads before BACKGROUNDS is made further down; this is set to it then)
+  let bgList = null;
+  const syncBackgrounds = () => {
+    if (!bgList) return;
+    for (let i = bgList.length - 1; i >= 0; i--) if (bgList[i].painted) bgList.splice(i, 1);
+    for (const [key, c] of Object.entries(CUSTOM)) {
+      if (c.base === BG_BASE) bgList.push({ key, label: "🖼 " + c.name, painted: true });
+    }
+  };
+  const customBackgrounds = () => customBlocks().filter((b) => b.base === BG_BASE);
+  // px: BG_W × BG_H colours, from the pick-and-mix maker (blockdash-bgmaker.js)
+  const addBackground = (name, px) => {
+    if (Object.values(CUSTOM).filter((c) => !c.shipped).length >= MAX_CUSTOM) return null;
+    let key;
+    do key = String.fromCharCode(PUA_FIRST + Math.floor(Math.random() * PUA_COUNT));
+    while (key in CUSTOM);
+    const look = { w: BG_W, h: BG_H, px, name: cleanName(name) || "My background", base: BG_BASE };
+    return applyPack({ [key]: look }, true).length ? key : null;
   };
 
   // Apply a whole set of repainted sprites at once. Unknown keys and malformed
@@ -3974,6 +4432,7 @@ window.BDArt = (() => {
   // border. A repaint of the original carries over, unless the follower was
   // repainted on its own.
   const syncDerived = () => {
+    syncBackgrounds();
     const own = Object.assign({}, window.BDArtPack || {}, readStore());
     if (!("h" in own)) SPRITES.h = ghostOf(SPRITES.t);
     for (const [b, m] of Object.entries(MEGA)) if (!(m in own)) SPRITES[m] = megaLook(SPRITES[b]);
@@ -4188,6 +4647,8 @@ window.BDArt = (() => {
     { key: "catsky", label: "☁️ Cat sky" },
     { key: "cathouse", label: "🏠 Giant cat house" },
     { key: "castle", label: "🏰 Castle" },
+    { key: "deepdark", label: "🌑 Deep Dark" },
+    { key: "sift", label: "🌸 The Sift" },
     // mega: bought in the shop, then pickable in the Level Maker
     { key: "megaOverworld", label: "✨ Mega Overworld", mega: true, base: "overworld" },
     { key: "megaNether", label: "✨ Mega Nether", mega: true, base: "nether" },
@@ -4196,6 +4657,8 @@ window.BDArt = (() => {
     { key: "megaEndStorage", label: "✨ Mega End storage", mega: true, base: "endStorage" },
     { key: "megaDeepCave", label: "✨ Mega Deep cave", mega: true, base: "deepCave" },
   ];
+  bgList = BACKGROUNDS;
+  syncBackgrounds();
   // the ordinary background a mega one is built on (or the key itself)
   const bgBase = (k) => {
     const b = BACKGROUNDS.find((x) => x.key === k);
@@ -4541,6 +5004,20 @@ window.BDArt = (() => {
   };
 
   const drawBackground = (ctx, kind, W, H, scroll, ts, t, effect) => {
+    if (CUSTOM[kind] && CUSTOM[kind].base === BG_BASE && SPRITES[kind]) {
+      // a painted background stays still: as tall as the screen, centred,
+      // repeated sideways if the screen is wider than the picture
+      const s = H / BG_H, w = BG_W * s;
+      const was = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = false;
+      for (let x = (W - w) / 2 - Math.ceil((W - w) / 2 / w) * w; x < W; x += w) ctx.drawImage(SPRITES[kind], x, 0, w, H);
+      ctx.imageSmoothingEnabled = was;
+      if (effect) {
+        ctx.fillStyle = effect === "fast" ? "rgba(255, 190, 60, 0.25)" : "rgba(40, 40, 60, 0.4)";
+        ctx.fillRect(0, 0, W, H);
+      }
+      return;
+    }
     if (MEGA_LAYERS[kind]) {
       if (kind !== "megaOverworld") drawBackground(ctx, bgBase(kind), W, H, scroll, ts, t, null);
       MEGA_LAYERS[kind](ctx, W, H, scroll, ts, t);
@@ -4726,6 +5203,32 @@ window.BDArt = (() => {
         ctx.fillStyle = ["#9a9aa8", "#c8b888", "#7a6a5a", "#d8d8e0"][i % 4];
         const sz = i % 3 ? px : px * 2;
         ctx.fillRect(Math.round(jx), Math.round(jy), sz, sz);
+      }
+    } else if (kind === "deepdark") {
+      // the Deep Dark: nearly black, with glowing cyan specks drifting past
+      // and dark cave ceilings and floors
+      ctx.fillStyle = skyGrad(ctx, H, "#05090c", "#0c1a20");
+      ctx.fillRect(0, 0, W, H);
+      for (let i = 0; i < 40; i++) {
+        const x = wrapX(i * 97, scroll, 0.15, W + 40, 20);
+        const y = (i * 53) % H;
+        const glow = 0.4 + 0.6 * Math.abs(Math.sin(t * 1.3 + i));
+        ctx.fillStyle = `rgba(95, 240, 255, ${(0.25 * glow).toFixed(2)})`;
+        ctx.fillRect(x, y, 4, 4);
+      }
+      jagged(ctx, W, 0, 1, scroll, 0.3, ts, ts * 0.4, ts * 1.2, 11, "#0f2228");
+      jagged(ctx, W, groundY, -1, scroll, 0.3, ts, ts * 0.6, ts * 1.6, 23, "#0f2228");
+    } else if (kind === "sift") {
+      // the Sift: a turquoise sky over pink hills, with floating souls
+      ctx.fillStyle = skyGrad(ctx, H, "#2ad0c8", "#a8fff0");
+      ctx.fillRect(0, 0, W, H);
+      jagged(ctx, W, groundY, -1, scroll, 0.15, ts * 2, ts * 1.5, ts * 2.5, 5, "#ffb0d0");
+      jagged(ctx, W, groundY, -1, scroll, 0.35, ts, ts * 0.6, ts * 1.4, 17, "#f080b0");
+      for (let i = 0; i < 12; i++) {
+        const x = wrapX(i * 173, scroll, 0.25, W + 60, 30);
+        const y = H * 0.15 + ((i * 61) % (H * 0.4)) + Math.sin(t * 1.5 + i) * ts * 0.3;
+        ctx.fillStyle = "rgba(216, 255, 248, 0.55)";
+        ctx.fillRect(x, y, ts * 0.3, ts * 0.35);
       }
     } else if (kind === "box") {
       // inside a cardboard box: brown walls with ridges, tape, and the open
@@ -5108,6 +5611,11 @@ window.BDArt = (() => {
     MAX_CUSTOM,
     customBlocks,
     addBlock,
+    addBackground,
+    customBackgrounds,
+    BG_BASE,
+    BG_W,
+    BG_H,
     removeBlock,
   };
 })();

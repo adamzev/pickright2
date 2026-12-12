@@ -8,15 +8,15 @@ window.BDPlayPhysics = (S, P, BD) => {
   const SPACE_FLY_V = 6; // how fast you float up or down in Meteor dodge
   const {
     AIR, baseOf, BG_CHANGE, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
-    CAT_BED_BOUNCE, CAT_DOOR, CATNIP, CHEST, CHEST_OPEN, clamp, CLIMB_V, CLIMBABLE,
-    COIN_VALUE, COYOTE, CRASH, dailyNote, DOOR_REACH, EFFECT_TIME, ELEV_DOOR, ELEVATOR, FLIP,
-    FLY_THRUST, FLY_UP_V, GLIDE_FALL, GLITCH_STONE, GRAVITY, H, HARM_VOID, isDoor,
-    isHiddenTnt, isLava, isSolid, JUMP_BUFFER, JUMP_V, KEY, lapSpeed, LEVER, LEVER_ON,
-    MEGA_BASE, MEGA_BLAST, MEGA_BOUNCE_V, MEGATITE_PAYS, MINIGAME, miniGroup, NINE_LIVES,
-    NIP_JUMP, NIP_TIME, noteKey, PET_SOUND, PLAYER_H, PLAYER_W, POOF_AFTER, PUSH,
-    SCRATCH_POST, SHOVE, SHOVE_DIST, SINK_MAX, SPEED_BASE, SPEED_FAST, SPEED_SLOW,
-    STOP_DEFAULT, SWIM_V, TELEPORT, TILES, toast, unlockKitten, WALL_JUMP, WARP_TIME, WATER,
-    WATER_GRAVITY, WATER_SLOW, YARN
+    CAT_BED_BOUNCE, CAT_DOOR, CATNIP, CHEST, CHEST_OPEN, clamp, CLIMB_V, CLIMBABLE, COBWEB,
+    COIN_VALUE, COYOTE, CRASH, dailyNote, DEEP_PORTAL, DOOR_REACH, EFFECT_TIME, ELEV_DOOR,
+    ELEVATOR, FLIP, FLY_THRUST, FLY_UP_V, GLIDE_FALL, GLITCH_END, GLITCH_STONE, GOLD_APPLE,
+    GRAVITY, H, HARM_VOID, isDoor, isHiddenTnt, isLava, isSolid, JUMP_BUFFER, JUMP_V, KEY,
+    lapSpeed, LEVER, LEVER_ON, MEGA_BASE, MEGA_BLAST, MEGA_BOUNCE_V, MEGATITE_PAYS, MINIGAME,
+    miniGroup, NINE_LIVES, NIP_JUMP, NIP_TIME, noteKey, PET_SOUND, PLAYER_H, PLAYER_W,
+    POOF_AFTER, PUSH, SCRATCH_POST, SHOVE, SHOVE_DIST, SIFT_PORTAL, SINK_MAX, SPEED_BASE,
+    SPEED_FAST, SPEED_SLOW, STOP_DEFAULT, SWIM_V, TELEPORT, TILES, toast, unlockKitten,
+    WALL_JUMP, WARP_TIME, WATER, WATER_GRAVITY, WATER_SLOW, WEB_FALL, WEB_SLOW, WEB_UP, YARN
   } = BD;
   const {
     blink, boom, die, ember, endCut, endlessOver, enterBoss, fill, gotRod, level, megaAt,
@@ -218,6 +218,11 @@ window.BDPlayPhysics = (S, P, BD) => {
     let speed = S.effect === "fast" ? SPEED_FAST : S.effect === "slow" ? SPEED_SLOW : SPEED_BASE;
     const wet = swimming();
     if (wet) speed *= WATER_SLOW;
+    // in a cobweb: slow going, every way
+    const p0 = S.player;
+    const webbed = [Math.floor(p0.y + 0.1), Math.floor(p0.y + PLAYER_H - 0.1)].some((y) =>
+      [Math.floor(p0.x + 0.1), Math.floor(p0.x + PLAYER_W - 0.1)].some((x) => S.grid[y] && S.grid[y][x] === COBWEB));
+    if (webbed) speed *= WEB_SLOW;
     if (level.endless) {
       const lap = lapSpeed(S.player.x);
       speed *= lap;
@@ -256,7 +261,7 @@ window.BDPlayPhysics = (S, P, BD) => {
       if (Math.abs(S.knock) < 0.5) S.knock = 0;
     }
     if (S.player.x < 0) S.player.x = 0;
-    if (S.inBoss || S.zombie || S.mini || S.box) S.player.x = Math.min(S.player.x, S.width - PLAYER_W);
+    if (S.inBoss || S.zombie || S.mini || S.box || S.sift) S.player.x = Math.min(S.player.x, S.width - PLAYER_W);
     const y0 = Math.floor(S.player.y + 0.02);
     const y1 = Math.floor(S.player.y + PLAYER_H - 0.02);
     const rightCol = Math.floor(S.player.x + PLAYER_W);
@@ -350,6 +355,7 @@ window.BDPlayPhysics = (S, P, BD) => {
         S.player.vy = Math.min(S.player.vy, GLIDE_FALL);
       }
     }
+    if (webbed) S.player.vy = Math.max(-WEB_UP, Math.min(S.player.vy, WEB_FALL));
     S.player.y += S.player.vy * dt;
     if (floating) S.player.y = Math.max(0, Math.min(S.player.y, S.grid.length - PLAYER_H));
     if (S.flying && S.player.y < 0) { S.player.y = 0; S.player.vy = Math.max(0, S.player.vy); }
@@ -505,6 +511,12 @@ window.BDPlayPhysics = (S, P, BD) => {
           toast("🌿 CATNIP! ZOOMIES!");
           sparkle(x + 0.5, y + 0.5, ["#7ad86a", "#ff6aa8", "#ffd54a", "#7ee8ff"]);
         }
+        if (ch === GOLD_APPLE) {
+          S.grid[y][x] = AIR;
+          S.apples = (S.apples || 0) + 1;
+          toast("🍎 You ate a golden apple! It will save you once");
+          sparkle(x + 0.5, y + 0.5, ["#ffd54a", "#fff6b0", "#ff9800"]);
+        }
         if (ch === NINE_LIVES) {
           S.grid[y][x] = AIR;
           S.nineLives = 9;
@@ -645,6 +657,18 @@ window.BDPlayPhysics = (S, P, BD) => {
           if (megaAt(x, y)) setBoost(true);
         } else if (ch === "E") {
           win();
+          return;
+        } else if (ch === DEEP_PORTAL && !S.sift) {
+          P.startSift(x, y);
+          return;
+        } else if (ch === SIFT_PORTAL && S.sift) {
+          P.leaveSift(true);
+          return;
+        } else if (ch === GLITCH_END) {
+          S.state = "glitchend";
+          S.holding = false;
+          // pressing the rune button wins, then goes straight back to the levels list (his design)
+          window.BDGlitchEnd.start(() => { S.state = "run"; win(); P.stop(); P.onExit(); });
           return;
         } else if (ch === "G") {
           // Shut until every portal frame in the level has its eye. You run

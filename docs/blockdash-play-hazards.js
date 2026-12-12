@@ -6,19 +6,20 @@
 window.BDPlayHazards = (S, P, BD) => {
   "use strict";
   const {
-    AIR, ARROW_SPEED, baseOf, BLAZE_DRIFT, BLAZE_MAX, BLAZE_REACH, BLAZE_SHOOT, BLOCK_STEP,
-    BOSS_SHOT_SPEED, BULLET_LIFE, BULLET_SPEED, BULLET_TURN, BUTTON_ON, CAT_MOBS, CAT_SPEED,
-    CHASE_SPEED, clamp, ELEV_DOOR, ELEV_DOOR_OPEN, ELEVATOR_BOOST, ENDER_AHEAD,
-    ENDER_BULLET_SPEED, ENDER_NOTICE, ENTER, ENTER_DONE, FALL_ACCEL, FALL_MAX, FALL_PUSH,
-    FIREBALL_SPEED, FLIP, FLIP_OPEN, FLIP_WOBBLE, FLIPPED, FLOWED, GLITCH_EVERY, GLITCH_HOP,
-    GLITCH_IRON, GRAVITY, H, HURT_SAFE, inCone, isDoor, isSolid, isWire, JUMP_V, LAMP,
-    LAVA_FALL, LAVA_RISE, LEVER_ON, LIFT, LOGGABLE, MOB_H, MOB_W, nextToWater, noteKey,
-    PLAT_RANGE, PLAT_SIDE, PLAT_STEP, PLAT_UPDOWN, PLAYER_H, PLAYER_W, PUSH, SHOOT_EVERY,
-    SHOVE, SKELETON, SKELETON_SHOOT, SKELETON_SPEED, SLIME_MOB, SLIME_SIZES, SOLDIER_BLAST,
-    SOLDIER_FUSE, SOLDIER_SPEED, SPAWN_EVERY, TELEPORT, TNT_SOLDIER, toast, UP_DEFAULT,
-    UP_LIFT, UP_LIFT_SHORT, UP_SPEED, VAC_DIRT, VAC_ESCAPE, VAC_FAN, VAC_HP, VAC_LOW,
-    VAC_PULL, VAC_REACH, VAC_SUCK, VACUUM, VILLAGER, VILLAGER_SPEED, WATCH_CYCLE, WATCH_OPEN,
-    WIRE, ZOMBIE_TRAP, ZOMBIE_TRAP_USED
+    AIR, APPLE_DETECTOR_ON, ARROW_SPEED, baseOf, BG_CHANGE, BLAZE_DRIFT, BLAZE_MAX,
+    BLAZE_REACH, BLAZE_SHOOT, BLOCK_STEP, BOSS_SHOT_SPEED, BULLET_LIFE, BULLET_SPEED,
+    BULLET_TURN, BUTTON_ON, CAT_MOBS, CAT_SPEED, CHASE_SPEED, clamp, ELEV_DOOR,
+    ELEV_DOOR_OPEN, ELEVATOR_BOOST, ENDER_AHEAD, ENDER_BULLET_SPEED, ENDER_NOTICE, ENTER,
+    ENTER_DONE, FALL_ACCEL, FALL_MAX, FALL_PUSH, FIREBALL_SPEED, FLIP, FLIP_OPEN,
+    FLIP_WOBBLE, FLIPPED, FLOWED, GLITCH_EVERY, GLITCH_HOP, GLITCH_IRON, GRAVITY, H,
+    HURT_SAFE, inCone, isDoor, isSolid, isWire, JUMP_V, LAMP, LAVA_FALL, LAVA_RISE, LEVER_ON,
+    LIFT, LOGGABLE, MOB_H, MOB_W, nextToWater, noteKey, PISTON, PISTON_HEAD, PLAT_RANGE,
+    PLAT_SIDE, PLAT_STEP, PLAT_UPDOWN, PLAYER_H, PLAYER_W, PUSH, RED_ENERGY, REINFORCED,
+    SHOOT_EVERY, SHOVE, SKELETON, SKELETON_SHOOT, SKELETON_SPEED, SLIME_MOB, SLIME_SIZES,
+    SOLDIER_BLAST, SOLDIER_FUSE, SOLDIER_SPEED, SPAWN_EVERY, TELEPORT, TNT_SOLDIER, toast,
+    UP_DEFAULT, UP_LIFT, UP_LIFT_SHORT, UP_SPEED, VAC_DIRT, VAC_ESCAPE, VAC_FAN, VAC_HP,
+    VAC_LOW, VAC_PULL, VAC_REACH, VAC_SUCK, VACUUM, VILLAGER, VILLAGER_SPEED, WATCH_CYCLE,
+    WATCH_OPEN, WIRE, ZOMBIE_TRAP, ZOMBIE_TRAP_USED
   } = BD;
   const {
     die, explode, gotRod, sparkle, VIEW_COLS
@@ -245,6 +246,8 @@ window.BDPlayHazards = (S, P, BD) => {
     updateBlocks(dt);
     updatePlats(dt);
     updateFlips(dt);
+    P.updateSift(dt);
+    P.updateSculk(dt);
     return false;
   };
 
@@ -521,27 +524,50 @@ window.BDPlayHazards = (S, P, BD) => {
   const updatePower = () => {
     const g = S.grid, rows = g.length;
     const at = (x, y) => (y >= 0 && y < rows && x >= 0 && x < S.width ? g[y][x] : null);
-    const lit = new Set(); // powered squares: sources and wires
-    const queue = [];
+    const sources = [];
+    const flippers = []; // Red energy blocks: power in front unless power comes in behind
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < S.width; x++) {
         const ch = g[y][x];
-        if (ch === BUTTON_ON || ch === LEVER_ON || ch === ENTER_DONE) { lit.add(noteKey(x, y)); queue.push([x, y]); }
+        if (ch === BUTTON_ON || ch === LEVER_ON || ch === ENTER_DONE || ch === APPLE_DETECTOR_ON) sources.push([x, y]);
+        if (ch === RED_ENERGY) {
+          const [dx, dy] = window.BDPistons.STEP[window.BDPistons.dirOf(P.notes, x, y)];
+          flippers.push({ x, y, fx: x + dx, fy: y + dy, bx: x - dx, by: y - dy });
+        }
       }
     }
-    while (queue.length) {
-      const [x, y] = queue.pop();
-      // from a source, power goes into any wire; from a wire, only into the same colour
-      const from = isWire(g[y][x]) ? baseOf(g[y][x]) : null;
-      for (const [dx, dy] of SIDES) {
-        const nx = x + dx, ny = y + dy, k = noteKey(nx, ny);
-        const there = at(nx, ny) || AIR;
-        if (lit.has(k) || !isWire(there) || (from && baseOf(there) !== from)) continue;
-        lit.add(k);
-        queue.push([nx, ny]);
+    // powered squares (sources and wires), from the sources plus the flippers that are on
+    const emit = (onFlippers) => {
+      const lit = new Set();
+      const queue = [];
+      for (const [x, y] of sources) { lit.add(noteKey(x, y)); queue.push([x, y]); }
+      // a flipper only powers the wire right in front of it
+      for (const f of onFlippers) {
+        const k = noteKey(f.fx, f.fy);
+        if (!lit.has(k) && isWire(at(f.fx, f.fy) || AIR)) { lit.add(k); queue.push([f.fx, f.fy]); }
       }
-    }
+      while (queue.length) {
+        const [x, y] = queue.pop();
+        // from a source, power goes into any wire; from a wire, only into the same colour
+        const from = isWire(g[y][x]) ? baseOf(g[y][x]) : null;
+        for (const [dx, dy] of SIDES) {
+          const nx = x + dx, ny = y + dy, k = noteKey(nx, ny);
+          const there = at(nx, ny) || AIR;
+          if (lit.has(k) || !isWire(there) || (from && baseOf(there) !== from)) continue;
+          lit.add(k);
+          queue.push([nx, ny]);
+        }
+      }
+      return lit;
+    };
+    const lit = window.BDPistons.solve(flippers, emit);
+    S.flippersOn = new Set(flippers.filter((f) => f.on).map((f) => noteKey(f.x, f.y)));
     S.powered = new Set(lit);
+    // pistons push (or pull back) with the new power
+    const p = S.player || { x: -99, y: -99 }; // (at the start of a level there's no player yet)
+    const free = (x, y) => at(x, y) === AIR && !(x < p.x + PLAYER_W && x + 1 > p.x && y < p.y + PLAYER_H && y + 1 > p.y);
+    window.BDPistons.movePistons(g, P.notes, lit, PISTON, PISTON_HEAD,
+      (ch) => ch === REINFORCED || ch === PISTON || ch === PISTON_HEAD || baseOf(ch) === "P", at, free, S.pistons || (S.pistons = {}));
     // what's touching power: lamps light, doors open
     for (const k of lit) {
       const [x, y] = k.split(",").map(Number);
@@ -563,6 +589,22 @@ window.BDPlayHazards = (S, P, BD) => {
   };
 
   // ----- Up elevators -----
+  // Riding an elevator, the blocks it passes through count as touched by you:
+  // a Background change changes the background, and an End wins the level.
+  // Returns true if it won.
+  const elevatorTouches = (blocks) => {
+    for (const b of blocks) {
+      const y = Math.round(b.y), ch = S.grid[y] && S.grid[y][b.x];
+      if (ch === BG_CHANGE) {
+        const want = P.notes[noteKey(b.x, y)];
+        if (want && want !== S.bgNow) S.bgNow = want;
+      } else if (ch === "E") {
+        P.win();
+        return true;
+      }
+    }
+    return false;
+  };
   const isUpLift = (ch) => baseOf(ch || AIR) === UP_LIFT || baseOf(ch || AIR) === UP_LIFT_SHORT;
   // Lifts out every Up elevator block joined to (x, y) as one rising elevator.
   const startRise = (x, y) => {
@@ -619,18 +661,22 @@ window.BDPlayHazards = (S, P, BD) => {
       }
       for (const r of mine) r.y -= step;
       g.moved += step;
-      if (riding) { p.y -= step; p.vy = Math.min(p.vy, 0); }
+      if (riding) {
+        p.y -= step;
+        p.vy = Math.min(p.vy, 0);
+        if (elevatorTouches(mine)) return;
+      }
       // Into an Auto teleport: the whole elevator (and you on it) zooms to the
       // linked one or the next one ahead, and keeps going up from there.
       for (const r of mine) {
         const ty = Math.floor(r.y + 0.5), k = noteKey(r.x, ty);
         if (!S.grid[ty] || S.grid[ty][r.x] !== TELEPORT || (g.tpSkip && g.tpSkip.has(k))) continue;
-        const to = P.linkOf(r.x, ty) || P.nextAhead(TELEPORT, r.x, ty);
+        const to = P.linkOf(r.x, ty) || P.nextAheadOfRow(TELEPORT, r.x, ty);
         if (!to) continue;
         const dx = to.x - r.x, dy = to.y - r.y;
         // only if the whole elevator fits there: not off the level, not into blocks
         const fitsAt = (ddx, ddy) => mine.every((m) => m.x + ddx >= 0 && m.x + ddx < S.width &&
-          Math.round(m.y + ddy) >= 0 && !P.solidAt(m.x + ddx, Math.round(m.y + ddy)));
+          Math.round(m.y + ddy) >= 0 && Math.round(m.y + ddy) < S.grid.length && !P.solidAt(m.x + ddx, Math.round(m.y + ddy)));
         const fits = fitsAt(dx, dy);
         // Too big to come out with its top at the teleports? Then it comes out
         // sitting just above them instead, and keeps going up from there.
@@ -837,12 +883,15 @@ window.BDPlayHazards = (S, P, BD) => {
       }
       // standing on it? you ride it down
       const riding = overX && Math.abs(p.y + PLAYER_H - (f.tall ? f.y - 1 : f.y)) < 0.05 && p.vy >= 0;
-      if (riding) p.y += ny - f.y;
+      if (riding) {
+        p.y += ny - f.y;
+        if (elevatorTouches([{ x: f.x, y: ny }])) return;
+      }
       // into an Auto teleport: it (and you, if you're riding it) zooms to the next one ahead
       const ty = Math.floor(ny + 0.5);
       const tKey = noteKey(f.x, ty);
       if (S.grid[ty] && S.grid[ty][f.x] === TELEPORT && f.tpSkip !== tKey) {
-        const to = P.linkOf(f.x, ty) || P.nextAhead(TELEPORT, f.x, ty);
+        const to = P.linkOf(f.x, ty) || P.nextAheadOfRow(TELEPORT, f.x, ty);
         if (to) {
           // out of a teleport in the top row, it comes out just below it, so
           // whoever's riding it still fits inside the level, on top
