@@ -8,7 +8,9 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;");
 
-  const setScreen = (html, ctrl = "") => {
+  // name: what Google Analytics calls this screen (see analytics.js)
+  const setScreen = (html, ctrl = "", name) => {
+    if (name) window.PRStats?.screen(name);
     screen.innerHTML = html;
     controls.innerHTML = ctrl;
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -54,6 +56,8 @@
         </a>
       </div>
     `,
+      "",
+      "title",
     );
   };
 
@@ -71,11 +75,12 @@
       <h2>Round ${idx + 1} of ${window.GAME_DATA.rounds.length}</h2>
       <div class="prompt">${escapeHtml(round.prompt)}</div>
       <div class="options">${opts}</div>
-    `);
+    `, "", "round " + (idx + 1));
 
     screen.querySelectorAll("button.option").forEach((b) => {
       b.addEventListener("click", () => {
         const i = parseInt(b.dataset.idx, 10);
+        window.PRStats?.pick("Round " + (idx + 1), round.options[i].name);
         renderPickPreview(round.options[i]);
       });
     });
@@ -96,7 +101,7 @@
         <div class="options">
           ${button("See what happens →", () => renderPickResult(option, true))}
         </div>
-      `);
+      `, "", "round " + (roundIdx + 1) + " picked");
     } else {
       renderPickResult(option, false);
     }
@@ -119,7 +124,7 @@
             : button("Continue →", () => advanceRound())
         }
       </div>
-    `);
+    `, "", "round " + (roundIdx + 1) + (option.game_over ? " game over" : " survived"));
   };
 
   const advanceRound = () => {
@@ -148,7 +153,7 @@
       <div class="options">
         ${button("Build Sir Rock a house →", () => startHouseGame())}
       </div>
-    `);
+    `, "", "you win");
   };
 
   // ---------- House-building game ----------
@@ -233,7 +238,7 @@
       <div class="options">
         ${button("Start building →", () => renderHouseRoom(0))}
       </div>
-    `);
+    `, "", "house intro");
   };
 
   const renderHouseWait = (onContinue) => {
@@ -257,7 +262,7 @@
         }, "option")}
       </div>
       <p class="footer-note">Resources tick every second while you wait.</p>
-    `);
+    `, "", "house waiting");
   };
 
   const renderHouseRoom = (idx) => {
@@ -284,13 +289,14 @@
       <div class="ai-hint">AI says: ${escapeHtml(room.ai_hint)}</div>
       <div class="prompt">Pick a decoration:</div>
       <div class="options">${optsHtml}</div>
-    `);
+    `, "", "house room " + (idx + 1));
 
     screen.querySelectorAll("button.option:not(.disabled)").forEach((b) => {
       b.addEventListener("click", () => {
         const i = parseInt(b.dataset.idx, 10);
         const d = room.decorations[i];
         if (!canAfford(d.cost)) return;
+        window.PRStats?.pick("Room " + (idx + 1), d.name);
         spend(d.cost);
         renderDecorationPreview(d);
       });
@@ -306,7 +312,7 @@
       <div class="options">
         ${button("See the result →", () => renderDecorationResult(decoration))}
       </div>
-    `);
+    `, "", "house room " + (roomIdx + 1) + " picked");
   };
 
   const renderDecorationResult = (decoration) => {
@@ -329,7 +335,7 @@
               : button("Continue →", () => renderHouseWait(() => renderHouseRoom(roomIdx + 1)))
           }
         </div>
-      `);
+      `, "", "house room " + (roomIdx + 1) + " right");
     } else {
       stopResourceTicking();
       setScreen(`
@@ -338,7 +344,7 @@
         <div class="options">
           ${button("Restart from beginning", () => renderTitle())}
         </div>
-      `);
+      `, "", "house room " + (roomIdx + 1) + " game over");
     }
   };
 
@@ -364,7 +370,7 @@
       <div class="options">
         ${button("Play again", () => renderTitle())}
       </div>
-    `);
+    `, "", "house complete");
   };
 
   // ---------- Minigame ----------
@@ -376,7 +382,7 @@
         <div class="options">
           ${button("Back", () => renderHouseWait(onExit))}
         </div>
-      `);
+      `, "", "not enough copper");
       return;
     }
     spend({ copper: 5 });
@@ -435,7 +441,7 @@
           ${button("Quit minigame", () => endMinigame(false), "option")}
         </div>
       </div>
-    `);
+    `, "", catMode ? "cat rooms minigame" : "minigame");
 
     const canvas = document.getElementById("minigame-canvas");
     const ctx = canvas.getContext("2d");
@@ -679,7 +685,7 @@
         <p>Speedups collected: <strong>${speedups}</strong></p>
         ${summary}
         <div class="options">${actions}</div>
-      `);
+      `, "", (catMode ? "cat rooms " : "") + (killedByMonster ? "minigame crushed" : won ? "minigame won" : "minigame over"));
     };
 
     raf = requestAnimationFrame(step);
@@ -700,7 +706,7 @@
         ${button("Launch minigame →", () => startMinigame(null, true))}
         ${button("Back to title", () => { window.location.hash = ""; renderTitle(); }, "option")}
       </div>
-    `);
+    `, "", "cat rooms");
   };
 
   // ---------- Boot ----------

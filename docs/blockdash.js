@@ -613,7 +613,37 @@
     return e;
   };
 
-  const clear = () => { root.innerHTML = ""; };
+  // Every screen starts by clearing the page: clear("shop") and so on.
+  // A different screen starts at the top of the page (it used to keep the
+  // last screen's scroll, so you could land halfway down or at the bottom);
+  // the same screen drawn again (the shop after buying) stays where it was;
+  // back from ▶ Test or the Art Studio, the Level Maker scrolls back to
+  // where you were building; and playing scrolls the level to fill the window.
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual"; // a reload starts at the top too
+  let screenNow = null, makerY = 0;
+  // The big-screen zoom makes the level as big as it can be, which can be a
+  // little taller than the window: scroll down just enough that the bottom of
+  // the level shows, without going past the progress bar at its top.
+  const fitGame = () => {
+    const game = document.getElementById("play-canvas");
+    const bar = root.querySelector(".progress");
+    if (!game) return;
+    const down = Math.min(game.getBoundingClientRect().bottom + 8 - innerHeight,
+      (bar || game).getBoundingClientRect().top - 8);
+    if (down > 0) scrollBy(0, down);
+  };
+  const clear = (screen) => {
+    if (screenNow === "level maker") makerY = scrollY;
+    const backToMaker = screen === "level maker" && (screenNow === "test play" || screenNow === "art studio");
+    root.innerHTML = "";
+    if (screen !== screenNow) {
+      scrollTo(0, 0);
+      // (once the Level Maker is drawn again, so there's room to scroll)
+      if (backToMaker) requestAnimationFrame(() => scrollTo(0, makerY));
+      if (screen === "play" || screen === "test play") requestAnimationFrame(fitGame);
+    }
+    screenNow = screen;
+  };
 
   const toast = (msg) => {
     const t = el("div", "toast", msg);
@@ -916,7 +946,7 @@
     const remember = () => { history.push(JSON.stringify(song)); if (history.length > 60) history.shift(); };
     let playing = false;
     Mu.level("off"); // quiet until you press Play
-    clear();
+    clear("music maker");
 
     const head = el("div", "row");
     head.appendChild(el("h1", null, "🎼 Music Maker"));
@@ -1759,7 +1789,8 @@
   });
 
   // ---------- feedback ----------
-  // Saved in this browser only, for whoever looks after the game to read.
+  // Sent to the backend for Adam to read (blockdash-feedback.js), and a copy
+  // kept in this browser so players can see what they sent.
   const FEEDBACK_KEY = "blockdash_feedback_v1";
   const loadFeedback = () => {
     try {
@@ -1774,8 +1805,15 @@
   const FEEDBACK_KINDS = [["idea", "💡 Idea"], ["broken", "🐛 Something's broken"], ["love", "❤️ I love this"]];
   const kindIcon = (k) => ({ idea: "💡", broken: "🐛", love: "❤️" }[k] || "💬");
 
+  const SEND_TROUBLE = {
+    "no-links": "Please leave out web addresses, then send it again.",
+    "robot-check": "The robot check didn't work. Try again in a moment.",
+    "full-today": "Lots of notes today! Saved here; try sending again tomorrow.",
+    offline: "Couldn't send it right now. It's saved here.",
+  };
   const showFeedback = (justSent) => {
-    clear();
+    window.BDStats?.screen("feedback");
+    clear("feedback");
     const head = el("div", "row");
     head.appendChild(el("h1", null, "📬 Feedback"));
     head.appendChild(el("div", "spacer"));
@@ -1802,18 +1840,32 @@
     ta.placeholder = "Type it here…";
     ta.style.width = "100%";
     panel.appendChild(ta);
+    // many players are kids: nothing that says who they are
+    panel.appendChild(el("p", "hint", "Please don't write your name, age or where you live."));
+    // the robot check and the hidden box bots fill in
+    const check = el("div");
+    panel.appendChild(check);
+    const fb = window.BDFeedback ? window.BDFeedback.form(check) : null;
     const row = el("div", "row");
     row.style.marginTop = "8px";
     const send = el("button", "green", "📨 Send");
-    send.onclick = () => {
+    const status = el("span", "hint", justSent === true ? "✓ Thanks! All feedback is considered."
+      : justSent ? SEND_TROUBLE[justSent] || SEND_TROUBLE.offline : "All feedback is considered.");
+    send.onclick = async () => {
       const text = ta.value.trim();
       if (!text) { toast("Type something first!"); return; }
+      send.disabled = true;
+      status.textContent = "Sending…";
+      const result = fb && window.BDFeedback.on() ? await fb.send({ kind, text }) : "local";
+      send.disabled = false;
+      // a note with a web address goes nowhere: let them fix it first
+      if (result === "no-links") { status.textContent = SEND_TROUBLE[result]; return; }
       const list = loadFeedback();
-      list.unshift({ kind, text, at: Date.now() });
+      list.unshift({ kind, text, at: Date.now(), sent: result === "sent" });
       if (!saveFeedback(list)) { toast("Could not save (storage full?)"); return; }
-      showFeedback(true);
+      showFeedback(result === "sent" || result === "local" ? true : result);
     };
-    row.append(send, el("span", "hint", justSent ? "✓ Thanks! All feedback is considered." : "All feedback is considered."));
+    row.append(send, status);
     panel.appendChild(row);
     root.appendChild(panel);
 
@@ -1826,7 +1878,8 @@
       const words = el("div");
       words.style.flex = "1";
       const when = new Date(f.at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-      words.append(el("div", "hint", `${kindIcon(f.kind)} ${when}`), el("div"));
+      const sentNote = window.BDFeedback && window.BDFeedback.on() ? (f.sent ? " · ✓ sent" : " · saved here only") : "";
+      words.append(el("div", "hint", `${kindIcon(f.kind)} ${when}${sentNote}`), el("div"));
       words.lastChild.textContent = f.text; // text, never HTML: anyone can type here
       const del = el("button", "small", "🗑");
       del.title = "Delete";
@@ -1845,7 +1898,8 @@
 
   // ---------- badges screen ----------
   const showBadges = () => {
-    clear();
+    window.BDStats?.screen("badges");
+    clear("badges");
     const B = window.BDBadges;
     const head = el("div", "row");
     head.appendChild(el("h1", null, `🏅 Badges ${B.count()}/${B.total}${B.has("glitch") ? " + 🌀" : ""}`));
@@ -2242,17 +2296,21 @@
 
   // ---------- the tutorial (blockdash-tutorial.js) ----------
 
-  const showTutorial = () => window.BDTutorial.show({
-    root, el, clear,
-    look: pickedHero(),
-    onMenu: () => showMenu(),
-    onPlay: () => playSeries(builtinLevels(), 0, 0, () => showMenu()),
-  });
+  const showTutorial = () => {
+    window.BDStats?.screen("tutorial");
+    window.BDTutorial.show({
+      root, el, clear: () => clear("tutorial"),
+      look: pickedHero(),
+      onMenu: () => showMenu(),
+      onPlay: () => playSeries(builtinLevels(), 0, 0, () => showMenu()),
+    });
+  };
 
   // ---------- the music screen ----------
 
   const showMusic = () => {
-    clear();
+    window.BDStats?.screen("music");
+    clear("music");
     const M = window.BDMusic;
     const head = el("div", "row");
     head.appendChild(el("h1", null, "🎵 Music"));
@@ -2346,7 +2404,7 @@
 
   const showShop = () => {
     window.BDStats?.screen("shop");
-    clear();
+    clear("shop");
     const bag = loadBag();
     const head = el("div", "row");
     head.appendChild(el("h1", null, "Shop"));
@@ -2495,7 +2553,7 @@
   };
 
   const showMenu = () => {
-    window.BDStats?.screen("menu");
+    window.BDStats?.screen(editMode ? "level maker menu" : "menu");
     window.BDMusic.level(null);
     // pets and coins from before badges existed still count
     window.BDBadges.coins(loadBag().coins);
@@ -2508,7 +2566,7 @@
       try { beaten = bestKey(GLITCH_LEVEL) in (JSON.parse(localStorage.getItem(BEST_KEY) || "{}") || {}); } catch (e) { /* no scores */ }
       if (beaten) window.BDBadges.earn("glitch");
     }
-    clear();
+    clear(editMode ? "level maker menu" : "menu");
     const levels = loadLevels();
     const builtin = builtinLevels();
 
@@ -2535,9 +2593,10 @@
     badges.title = "Badges";
     badges.onclick = () => showBadges();
     head.appendChild(badges);
-    // Hidden until notes actually reach someone (it only saves in this
-    // browser for now). Add ?feedback to the address to see it.
-    if (new URLSearchParams(location.search).has("feedback")) {
+    // Shown once notes can reach Adam (on the real site, with the robot
+    // check set up). Add ?feedback to the address to see it anyway: then
+    // notes only save in this browser.
+    if ((window.BDFeedback && window.BDFeedback.on()) || new URLSearchParams(location.search).has("feedback")) {
       const fb = el("button", "small", "📬 Feedback");
       fb.onclick = () => showFeedback();
       head.appendChild(fb);
@@ -2594,6 +2653,8 @@
           "across the whole run."));
       }
       root.appendChild(bp);
+      // levels other players shared (once the backend is set up)
+      if (!editMode && window.BDShare && window.BDShare.on()) root.appendChild(window.BDShare.galleryPanel());
       if (!editMode) root.append(dailyPanel(), heroPanel(), petPanel(), bagPanel());
     }
     if (!editMode) return;
@@ -2648,7 +2709,9 @@
           showMenu();
         };
         const order = levels.length > 1 ? [up, down] : [];
-        list.appendChild(levelCard(lvl, [...order, play, edit, share, file, del], i + 1));
+        // share with everyone (once the backend is set up)
+        const shareAll = window.BDShare && window.BDShare.on() ? [window.BDShare.shareButton(lvl)] : [];
+        list.appendChild(levelCard(lvl, [...order, play, edit, share, ...shareAll, file, del], i + 1));
       });
       panel.appendChild(list);
       if (levels.length > 1) {
@@ -2938,7 +3001,8 @@
   };
 
   const showShare = (lvl) => {
-    clear();
+    window.BDStats?.screen("level code");
+    clear("level code");
     root.appendChild(el("h1", null, "Level code"));
     const p = el("div", "panel");
     p.appendChild(el("p", "hint",
@@ -3025,7 +3089,8 @@
 
   // onBack: where "back" goes, when the studio was opened from the Level Maker
   const showArtStudio = (startKey, onBack) => {
-    clear();
+    window.BDStats?.screen("art studio");
+    clear("art studio");
 
     const mine = Art.customBlocks();
     const mineBy = Object.fromEntries(mine.map((b) => [b.key, b]));
@@ -3080,86 +3145,27 @@
     pickPanel.appendChild(pickGrid);
 
     // ---- inventing a new block ----
+    // (the steps themselves are in blockdash-new-block.js: what kind of block,
+    // which one it acts like, its picture or blank, then paint it)
     const newRow = el("div", "row");
     newRow.style.marginTop = "8px";
     const newBtn = el("button", "green small", "＋ New block");
     newRow.append(newBtn, el("span", "hint",
       madeHere >= Art.MAX_CUSTOM
         ? `You've made ${Art.MAX_CUSTOM} blocks of your own, which is the most there's room for. Delete one to make another.`
-        : "Make your own block: name it, pick something to start from, then paint it. It acts just like " +
-          "the thing you started from. Find it under <b>More blocks</b> in the Level Maker."));
+        : "Make your own block: pick what it acts like, then paint it. " +
+          "Find it under <b>🎨 My blocks</b> in the Level Maker."));
     pickPanel.appendChild(newRow);
-
-    const newForm = el("div");
-    newForm.style.display = "none";
-    newForm.style.marginTop = "8px";
-    const newName = el("input");
-    newName.type = "text";
-    newName.maxLength = 20;
-    newName.placeholder = "Name your block";
-    const nameRow2 = el("div", "row");
-    nameRow2.append(el("span", "hint", "1. Name:"), newName);
-    newForm.appendChild(nameRow2);
-    const lookHint = el("p", "hint", "2. Pick what to start from. Your block will look like it to begin with, and act like it for good:");
-    lookHint.style.margin = "8px 0 4px";
-    newForm.appendChild(lookHint);
-    const lookGrid = el("div", "palette");
-    let from = "s";
-    const lookItems = {};
-    const actsLike = el("p", "hint", "");
-    actsLike.style.margin = "8px 0 0";
-    const showActs = () => {
-      const base = from === "blank" ? "s" : mineBy[from] ? mineBy[from].base : from;
-      actsLike.innerHTML = base === "player"
-        ? "It will be a new <b>player look</b>. Pick it with Player look in the Level Maker."
-        : PET_SOUND[base] ? "It will be a new <b>pet</b>. Buy it in the 🐾 Pet shop."
-        : `It will act like <b>${typeName(base)}</b>.`;
-    };
-    // not megas: a homemade block acts like its starting block, and the
-    // rules only know megas by their own letters
+    newBtn.disabled = madeHere >= Art.MAX_CUSTOM;
+    // What a new block can start from. Not megas: a homemade block acts like
+    // its starting block, and the rules only know megas by their own letters.
     // Nor doors, keys or the fake crash block: the rules know those only by
     // their own letters, so a homemade copy wouldn't work.
-    Art.SPRITE_INFO.filter((s) => s.key === "player" || s.key === "dirt" || PET_SOUND[s.key] ||
+    const starts = Art.SPRITE_INFO.filter((s) => s.key === "player" || s.key === "dirt" || PET_SOUND[s.key] ||
       (TILES[s.key] && !TILES[s.key].over && !MEGA_BASE[s.key] &&
         !isDoor(s.key) && s.key !== KEY && s.key !== CRASH))
-      .map((s) => [s.key, s.label])
-      .concat(mine.filter((b) => b.base !== Art.BG_BASE).map((b) => [b.key, b.label]), [["blank", "Blank"]])
-      .forEach(([k, label]) => {
-        const item = el("div", "pal-item" + (k === from ? " sel" : ""));
-        let thumb = spriteThumb(k, 32, 32);
-        if (k === "blank") {
-          thumb.getContext("2d").fillStyle = "#8a8a8a";
-          thumb.getContext("2d").fillRect(0, 0, 32, 32);
-        }
-        item.append(thumb, el("div", "lbl", label));
-        item.onclick = () => {
-          from = k;
-          Object.entries(lookItems).forEach(([lk, n]) => n.classList.toggle("sel", lk === k));
-          showActs();
-        };
-        lookItems[k] = item;
-        lookGrid.appendChild(item);
-      });
-    newForm.appendChild(lookGrid);
-    newForm.appendChild(actsLike);
-    showActs();
-    const makeRow = el("div", "row");
-    makeRow.style.marginTop = "8px";
-    const makeBlockBtn = el("button", "green small", "3. Make it!");
-    makeBlockBtn.onclick = () => {
-      if (!newName.value.trim()) { toast("Give it a name first"); newName.focus(); return; }
-      const made = Art.addBlock(newName.value, from);
-      if (!made) { toast("Couldn't make the block"); return; }
-      reopen(made);
-      toast("Made! Now paint it");
-    };
-    const cancelBtn = el("button", "small", "Cancel");
-    cancelBtn.onclick = () => { newForm.style.display = "none"; };
-    makeRow.append(makeBlockBtn, cancelBtn);
-    newForm.appendChild(makeRow);
-    pickPanel.appendChild(newForm);
-    newBtn.disabled = madeHere >= Art.MAX_CUSTOM;
-    newBtn.onclick = () => { newForm.style.display = ""; bgForm.el.style.display = "none"; newName.focus(); };
+      .map((s) => ({ key: s.key, label: s.label }))
+      .concat(mine.filter((b) => b.base !== Art.BG_BASE).map((b) => ({ key: b.key, label: b.label })));
     // ---- a background of your own: pick and mix a start, then paint it (blockdash-bgmaker.js) ----
     const newBgBtn = el("button", "green small", "＋ New background");
     newBgBtn.disabled = newBtn.disabled;
@@ -3172,7 +3178,7 @@
     }, toast);
     bgForm.el.style.display = "none";
     pickPanel.appendChild(bgForm.el);
-    newBgBtn.onclick = () => { bgForm.el.style.display = ""; newForm.style.display = "none"; bgForm.focus(); };
+    newBgBtn.onclick = () => { bgForm.el.style.display = ""; bgForm.focus(); };
     root.appendChild(pickPanel);
 
     const refreshThumbs = () => {
@@ -3616,13 +3622,18 @@
 
     setColor(color, false);
     selectSprite(key);
+
+    // making a new block, and how the studio's parts are laid out (blockdash-new-block.js)
+    window.BDNewBlock.studio({ root, header, backBtn, onBack, pickPanel, pickGrid, newBtn, gridPanel, colPanel,
+      prevPanel, starts, spriteThumb, startKey, getKey: () => key, isMine: (k) => !!(mineBy[k] && !mineBy[k].shipped),
+      reopen, toast });
   };
 
   // ---------- screen: editor ----------
 
   const showEditor = (existing, index) => {
     window.BDStats?.screen("level maker");
-    clear();
+    clear("level maker");
 
     let grid = existing ? rowsToGrid(existing.rows) : newGrid(48);
     let name = existing ? existing.name : "My Level " + (loadLevels().length + 1);
@@ -3730,9 +3741,19 @@
       const lvl = { name: (nameInput.value || "Untitled").trim(), rows: gridToRows(levelG()), bg,
         notes: cleanNotes(levelG(), notes), arena: arenaRows(), arenaBg, crashArena: crashRows(), crashBg,
         back: (syncLayers(), backRows()), plains: plainsRows(), mini: miniRows(), box: boxRows(), vac: vacRows(), sift: siftRows(), hero, music, song, emoji, num };
+      // beating it offers 🌍 Share it (blockdash-play-life.js): the saved level, then back here
+      if (window.BDShare && window.BDShare.on()) {
+        lvl.onShare = () => { autosave(); window.BDShare.showShare(loadLevels()[slot], () => showEditor(loadLevels()[slot], slot)); };
+      }
       showPlay(lvl, () => showEditor(lvl, slot), true);
     };
-    nameRow.append(nameInput, testBtn, savedLabel);
+    nameRow.append(nameInput, testBtn);
+    // 🌍 Share (blockdash-share.js): saves first, so it shares exactly what's here
+    if (window.BDShare && window.BDShare.on()) {
+      nameRow.append(window.BDShare.shareButton(() => { autosave(); return loadLevels()[slot]; },
+        () => showEditor(loadLevels()[slot], slot)));
+    }
+    nameRow.append(savedLabel);
     namePanel.appendChild(nameRow);
     // the emoji: one button showing it, which opens a pop-up of choices
     const emojiRow = el("div", "row tight");
@@ -4036,24 +4057,6 @@
       tray.innerHTML = "";
       tray.style.display = trayOpen ? "" : "none";
       if (!trayOpen) return;
-      if (trayOpen === CONCRETE_PICK) {
-        CONCRETES.forEach((k) => {
-          const item = el("div", "pal-item" + (k === sel ? " sel" : ""));
-          const c = el("canvas");
-          c.width = c.height = 32;
-          drawTile(c.getContext("2d"), k, 0, 0, 32, 0, false);
-          item.append(c, el("div", "lbl", TILES[k].name.replace(" concrete", "")));
-          item.onclick = () => {
-            sel = k;
-            Object.values(palItems).forEach((n) => n.classList.remove("sel"));
-            palItems[CONCRETE_PICK].classList.add("sel");
-            showTray();
-            showOpts();
-          };
-          tray.appendChild(item);
-        });
-        return;
-      }
       if (trayOpen === MEGA_PICK) {
         // a mega block has to be bought in the shop before it can be placed
         const owned = loadBag().unlocked;
@@ -4103,13 +4106,12 @@
       const cx = c.getContext("2d");
       if (ch === ERASER) drawEraser(cx, 0, 0, 32);
       else if (ch === MEGA_PICK) drawTile(cx, megaOf("s"), 0, 0, 32, 0, false);
-      else if (ch === CONCRETE_PICK) CONCRETES.forEach((k, i) => drawTile(cx, k, (i % 4) * 8, Math.floor(i / 4) * 8, 8, 0, false));
       else if (ch !== MINE) drawTile(cx, ch, 0, 0, 32, 0, false);
       item.appendChild(c);
       item.appendChild(el("div", "lbl", ch === ERASER ? "Erase" : ch === MINE ? "More blocks ▾"
-        : ch === MEGA_PICK ? "Mega blocks ▾" : ch === CONCRETE_PICK ? "Concrete ▾" : TILES[ch].name));
+        : ch === MEGA_PICK ? "Mega blocks ▾" : TILES[ch].name));
       item.onclick = () => {
-        if (ch === MEGA_PICK || ch === CONCRETE_PICK) {
+        if (ch === MEGA_PICK) {
           // opening a tray keeps the block you had; pick one inside it
           trayOpen = ch;
           showTray();
@@ -4188,7 +4190,7 @@
       const hit = (name) => !q || String(name).toLowerCase().includes(q);
       for (const [ch, item] of Object.entries(palItems)) {
         const lbl = item.querySelector(".lbl");
-        const name = ch === ERASER ? "erase eraser" : ch === CONCRETE_PICK ? "concrete colours " + CONCRETES.map((k) => TILES[k].name).join(" ")
+        const name = ch === ERASER ? "erase eraser"
           : (lbl ? lbl.textContent : "") + " " + ((TILES[ch] || {}).name || "");
         item.classList.toggle("search-hide", !hit(name));
       }
@@ -4407,7 +4409,7 @@
       linking = !linking;
       linkSel = null;
       linkBtn.classList.toggle("green", linking);
-      if (linking) { filling = false; fillBtn.classList.remove("green"); toast("🔗 Tap a teleport, then another to link them"); }
+      if (linking) { filling = false; fillBtn.classList.remove("green"); stopPicking(); toast("🔗 Tap a teleport, then another to link them"); }
       render();
     };
     const unlink = (k) => {
@@ -4444,8 +4446,50 @@
       filling = !filling;
       fillBtn.classList.toggle("green", filling);
       if (filling && linking) { linking = false; linkSel = null; linkBtn.classList.remove("green"); render(); }
-      if (filling) toast("🪣 Fill is on: tap an area to fill it");
+      if (filling) { stopPicking(); toast("🪣 Fill is on: tap an area to fill it"); }
     };
+
+    // Eyedropper: tap a block on the level and it becomes the block you draw with.
+    let picking = false;
+    const pickBtn = el("button", "small", "💧 Pick");
+    pickBtn.title = "Tap a block on the level to draw with that block";
+    const stopPicking = () => { picking = false; pickBtn.classList.remove("green"); showErase(); };
+    pickBtn.onclick = () => {
+      picking = !picking;
+      pickBtn.classList.toggle("green", picking);
+      showErase();
+      if (!picking) return;
+      filling = false;
+      fillBtn.classList.remove("green");
+      if (linking) { linking = false; linkSel = null; linkBtn.classList.remove("green"); render(); }
+      toast("💧 Tap a block on the level to pick it");
+    };
+    const pickFrom = (cx, cy) => {
+      stopPicking();
+      const ch = (grid[cy] || [])[cx];
+      if (ch === undefined) return;
+      const item = ch === AIR ? palItems[ERASER] : palItems[ch] || palItems[baseOf(ch)];
+      if (!item) { toast("Can't pick that one; find it in the blocks list"); return; }
+      item.click();
+      const lbl = item.querySelector(".lbl");
+      toast("💧 Picked " + (lbl ? lbl.textContent : "it"));
+    };
+
+    // Erase: switch to the eraser, and tap again to go back to the block you had
+    let beforeErase = null;
+    const eraseBtn = el("button", "small", "🧽 Erase");
+    eraseBtn.title = "Draw with the eraser; tap again to go back to your block";
+    // while Pick is on, your next tap picks instead of erasing, so only Pick lights up
+    const showErase = () => eraseBtn.classList.toggle("green", sel === ERASER && !picking);
+    eraseBtn.onclick = () => {
+      if (picking) { stopPicking(); if (sel === ERASER) return; }
+      if (sel !== ERASER) { beforeErase = sel; palItems[ERASER].click(); }
+      else if (beforeErase && palItems[beforeErase]) palItems[beforeErase].click();
+      else palItems.g.click();
+      showErase();
+    };
+    palPanel.addEventListener("click", () => setTimeout(showErase, 0));
+    showErase();
     const fillFrom = (cx, cy) => {
       if (cy < 0 || cy >= grid.length || cx < 0 || cx >= grid[0].length) return;
       const want = sel === ERASER ? AIR : sel;
@@ -4515,7 +4559,7 @@
 
     const lenLabel = el("span", "hint");
 
-    tools.append(modeBtn, fillBtn, linkBtn, undoBtn, leftBtn, rightBtn, floorBtn,
+    tools.append(modeBtn, fillBtn, linkBtn, pickBtn, eraseBtn, undoBtn, leftBtn, rightBtn, floorBtn,
       shorterBtn, longerBtn, lowerBtn, higherBtn, deeperBtn, clearBtn, lenLabel);
     gridPanel.appendChild(tools);
     gridPanel.appendChild(
@@ -4525,6 +4569,13 @@
         "Every level needs a <b>Start</b> block and an <b>End</b> portal.")
     );
     root.appendChild(gridPanel);
+    // the layout he picked: Default, Side by side or Hotbar (blockdash-layouts.js)
+    window.BDLayouts.apply({ root, header, namePanel, nameRow, savedLabel,
+      settingsRows: [emojiRow, bgRow, heroRow, musicRow, editRow], palPanel, gridPanel, palItems,
+      reopen: () => showEditor((slot >= 0 && loadLevels()[slot]) || existing, slot) });
+    // 🎨 New / paint starts a new block; coming back picks the block you painted
+    window.BDNewBlock.editor({ palItems, newBlockItem: palItems[NEW_BLOCK], getSel: () => sel, toStudio, toast,
+      kindOf: (k) => kindOf(k), isCat: (k) => inCat(k, "cats") });
 
     // withNotes: also remember the Dialog and Stop notes, for changes that move them
     const pushUndo = (withNotes) => {
@@ -4648,6 +4699,7 @@
       e.preventDefault();
       if (filling) { const c = cellFrom(e); fillFrom(c.x, c.y); return; }
       if (linking) { const c = cellFrom(e); linkTap(c.x, c.y); return; }
+      if (picking) { const c = cellFrom(e); pickFrom(c.x, c.y); return; }
       painting = true;
       pushUndo();
       const c = cellFrom(e);
@@ -4921,7 +4973,8 @@
     // P: functions and fixed values shared between them.
     const S = {};
     const P = {};
-    clear();
+    window.BDStats?.screen(fromEditor ? "test play" : "play");
+    clear(fromEditor ? "test play" : "play");
     window.BDStats?.started(level, fromEditor);
     if (!fromEditor) window.BDPlayCounts?.record(level, "start");
     window.BDMusic.custom(cleanSong(level.song));
@@ -5475,8 +5528,36 @@
     });
 
     reset();
+    if (chain && chain.review) {
+      // The moderator's review picture (blockdash-share.js): the level drawn the
+      // way the game draws it, every effect included, from one end to the other
+      // and top to bottom, then nothing runs.
+      running = false;
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.BDMusic.level(null);
+      const rows = S.grid.length, out = document.createElement("canvas");
+      out.width = S.width * TS;
+      out.height = Math.max(rows, H) * TS;
+      const o = out.getContext("2d");
+      for (let cy = 0; ; cy = Math.min(cy + H, rows - H)) {
+        for (let cx = 0; ; cx = Math.min(cx + VIEW_COLS, S.width - VIEW_COLS)) {
+          S.camX = Math.max(0, cx);
+          S.camY = Math.max(0, cy);
+          render();
+          o.drawImage(canvas, 0, 0, VIEW_COLS * TS, H * TS, S.camX * TS, S.camY * TS, VIEW_COLS * TS, H * TS);
+          if (cx >= S.width - VIEW_COLS) break;
+        }
+        if (cy >= rows - H) break;
+      }
+      chain.review.canvas = out;
+      return;
+    }
     loop(performance.now());
   };
+
+  // what blockdash-share.js needs to build its screens and read level codes
+  window.BDGame = { root, clear, toast, showMenu, showPlay, normalizeLevel, encodeLevel, decodeLevel, encodeArt, decodeArt };
 
   // ---------- go ----------
   window.BDMusic.setUpgrades(loadBag().songs);
