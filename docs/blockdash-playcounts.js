@@ -13,7 +13,7 @@
   // The backend's API key (see its ApiKeyId output). Not a secret: it only
   // lets the backend cap how many calls a day everyone together can make.
   // Empty = calls go without it (fine until the backend starts requiring it).
-  const API_KEY = "";
+  const API_KEY = "KrDoIX03PuWhWrwLXcy55vBpnQAHJZn5gZrll72a";
   const headers = (more) => Object.assign(API_KEY ? { "X-Api-Key": API_KEY } : {}, more);
   const SENT_KEY = "blockdash_counted_v1";
   // Your own attempts and wins, per level: always every one you made. Any the

@@ -13,7 +13,7 @@
 
   // Cloudflare Turnstile's site key (not a secret). Empty = these features are off.
   // Cloudflare's always-passes test key is 1x00000000000000000000AA.
-  const TURNSTILE_SITE_KEY = "";
+  const TURNSTILE_SITE_KEY = "0x4AAAAAAGjIHYCKaDik9Ji4";
   const SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
   const LINK = /https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|ru|xyz|top|info|biz|co|me|ly|gg)\b/i;
 

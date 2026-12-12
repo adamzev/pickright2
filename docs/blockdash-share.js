@@ -24,7 +24,7 @@
     "Bright", "Calm", "Eager", "Fancy", "Frosty", "Kind", "Proud", "Rapid", "Witty", "Zippy"];
   const ANIMALS = ["Fox", "Otter", "Panda", "Tiger", "Koala", "Falcon", "Turtle", "Penguin", "Rabbit", "Badger",
     "Dolphin", "Llama", "Owl", "Hedgehog", "Robin", "Kitten", "Puppy", "Lynx", "Moose", "Gecko",
-    "Parrot", "Seal", "Squirrel", "Axolotl", "Bison", "Heron", "Lemur", "Mole", "Newt", "Yak",
+    "Parrot", "Seal", "Squirrel", "Axolotl", "Bison", "Heron", "Lemur", "Newt", "Yak",
     "Armadillo", "Bee", "Camel", "Chicken", "Cod", "Frog", "Goat", "Horse", "Ocelot",
     "Pufferfish", "Salmon", "Sheep", "Squid", "Tadpole", "Wolf"];
   // These could sound like an insult with some words ("Silly Cow"), so they
@@ -36,6 +36,7 @@
 
   const CREATOR_KEY = "blockdash_creator_v1";
   const SHARED_KEY = "blockdash_shared_v1"; // [{ id, owner, name, pending }]
+  const REPORTED_KEY = "blockdash_reported_v1"; // ids of gallery levels this player reported: once each
   // every grid a level can have
   const GRIDS = ["rows", "arena", "crashArena", "back", "plains", "mini", "box", "vac"];
 
@@ -137,12 +138,13 @@
     rejected: "✗ Not shared",
   };
 
-  const showShare = (lvl) => {
+  // back: where ← Back goes (the menu, or the Level Maker it came from)
+  const showShare = (lvl, back) => {
     const g = G();
     Art().giveBack();
     window.BDStats?.screen("share with everyone");
     g.clear("share with everyone");
-    g.root.appendChild(header("🌍 Share with everyone", g.showMenu));
+    g.root.appendChild(header("🌍 Share with everyone", back || g.showMenu));
 
     const p = el("div", "panel");
     const mine = records().find((r) => r.name === lvl.name);
@@ -160,8 +162,7 @@
     const art = artFor(lvl);
     const nBlocks = Object.keys(art).length;
     p.appendChild(el("p", "hint",
-      "A moderator checks every level before anyone else can play it, so it can take a day or two. " +
-      "Levels with rude words or pictures aren't shared." +
+      "A moderator checks every level before anyone else can play it, so it can take a day or two." +
       (nBlocks ? ` It uses ${nBlocks} of your own block${nBlocks > 1 ? "s" : ""}: their pictures go with it, and get checked too.` : "")));
     if (mine) p.appendChild(el("p", "hint", "The version in the gallery stays until the moderator checks this one."));
 
@@ -191,13 +192,13 @@
         all.push({ id: res.body.id, owner: res.body.ownerKey, name: lvl.name });
       }
       write(SHARED_KEY, all);
-      showShare(lvl);
+      showShare(lvl, back);
       toast("✓ Sent! A moderator will check it.");
     };
     row.append(send, status);
     p.appendChild(row);
     g.root.appendChild(p);
-    g.root.appendChild(mySharedPanel(() => showShare(lvl)));
+    g.root.appendChild(mySharedPanel(() => showShare(lvl, back)));
   };
 
   const toast = (msg) => G().toast(msg);
@@ -291,7 +292,10 @@
       try { level = await open(res.body); } catch (e) { toast("Couldn't open that level"); return; }
       g.showPlay(level, () => { Art().giveBack(); showGallery(); });
     };
+    const reported = () => { const ids = read(REPORTED_KEY, []); return Array.isArray(ids) && ids.includes(lv.id); };
     const report = el("button", "small", "🚩");
+    const markReported = () => { report.textContent = "🚩 ✓"; report.disabled = true; report.title = "You reported this level"; };
+    if (reported()) markReported();
     report.title = "Tell a moderator something's wrong with this level";
     const reportBox = el("div");
     report.onclick = () => {
@@ -305,9 +309,16 @@
         b.onclick = async () => {
           btns.querySelectorAll("button").forEach((x) => { x.disabled = true; });
           const res = await form.send("POST", `/levels/${lv.id}/report`, { reason });
+          const ok = res.status >= 200 && res.status < 300;
           reportBox.innerHTML = "";
-          reportBox.appendChild(el("p", "hint", res.status >= 200 && res.status < 300
-            ? "Thanks! A moderator will look at it." : "Couldn't send that right now. Try again later."));
+          reportBox.appendChild(el("p", "hint", ok ? "Thanks! A moderator will look at it."
+            : res.body.error === "full-today" ? "Lots of reports today. Try again tomorrow."
+            : "Couldn't send that right now. Try again later."));
+          if (ok) {
+            const ids = read(REPORTED_KEY, []);
+            write(REPORTED_KEY, (Array.isArray(ids) ? ids : []).concat(lv.id).slice(-500));
+            markReported();
+          }
         };
         btns.appendChild(b);
       }
@@ -328,10 +339,11 @@
     p.appendChild(b);
     return p;
   };
-  const shareButton = (lvl) => {
+  // lvl: the level, or a function giving it as it is when pressed (the Level Maker's)
+  const shareButton = (lvl, back) => {
     const b = el("button", "small", "🌍 Share");
     b.title = "Share this level with everyone (a moderator checks it first)";
-    b.onclick = () => showShare(lvl);
+    b.onclick = () => showShare(typeof lvl === "function" ? lvl() : lvl, back);
     return b;
   };
 
@@ -343,6 +355,12 @@
     const artObj = art ? await G().decodeArt(art) : {};
     const map = Art().borrow(artObj);
     remap(lvl, map);
+    // The main level as the game draws it: lights, Watcher cones, glowing wires,
+    // the back layer and the rest, which the block diagram below leaves out.
+    // The play screen draws it and stops (blockdash.js showPlay's review).
+    const review = {};
+    G().showPlay(G().normalizeLevel(JSON.parse(JSON.stringify(lvl)), lvl.name), () => {}, true, { review });
+    const played = review.canvas;
     const PAD = 16, LINE = 22;
     const texts = ["Title: " + lvl.name, "Creator: " + (creator || "?")];
     if (lvl.emoji) texts.push("Emoji: " + lvl.emoji);
@@ -354,7 +372,9 @@
     const T = Math.max(8, Math.min(24, Math.floor(1800 / widest)));
     const gridW = Math.max(900, widest * T);
     const blockH = Math.max(0, ...Object.values(artObj).map((b) => (b.h || 16) * 4));
+    const playedH = played ? Math.round(played.height * gridW / played.width) : 0;
     let H = PAD + texts.length * LINE + PAD;
+    if (played) H += LINE + playedH + PAD;
     for (const k of grids) H += LINE + lvl[k].length * T + PAD;
     if (blocks.length) H += LINE + blockH + LINE * 2 + PAD * 2;
     const c = document.createElement("canvas");
@@ -369,6 +389,13 @@
     ctx.fillStyle = "#ffffff";
     for (const t of texts) { ctx.fillText(t, PAD, y); y += LINE; }
     y += PAD;
+    if (played) {
+      ctx.fillStyle = "#9ad06a";
+      ctx.fillText("As played (the main level, drawn by the game)", PAD, y);
+      y += LINE;
+      ctx.drawImage(played, PAD, y, gridW, playedH);
+      y += playedH + PAD;
+    }
     for (const k of grids) {
       ctx.fillStyle = "#9ad06a";
       ctx.fillText(k === "rows" ? "Level" : k, PAD, y);
@@ -402,6 +429,56 @@
     return c.toDataURL("image/png");
   };
 
+  // ---------- 🛡 Moderator's review screen ----------
+  // Not reachable from the game's menus: pickright2-backend's
+  // scripts/review_levels.mjs opens it with levels straight from the
+  // moderation queue ([{ id, title, creator, code, art }]), to look at and play.
+
+  // pics: the pictures already drawn, kept for coming back from ▶ Play
+  const showReview = async (items, pics) => {
+    const g = G();
+    Art().giveBack();
+    if (!pics) {
+      // drawing a picture uses the play screen, so draw them all before the list
+      pics = [];
+      for (const item of items) {
+        try { pics.push(await sheet(item)); } catch (e) { pics.push(e); }
+      }
+    }
+    g.clear("review");
+    document.title = "Block Dash — Moderator review"; // easy to find among other windows
+    const head = el("div", "row");
+    head.appendChild(el("h1", null, "🛡 Levels to review"));
+    g.root.appendChild(head);
+    const p = el("div", "panel");
+    p.appendChild(el("p", "hint", "Look at each picture, play it, then decide in Claude Code. Nothing here changes the queue."));
+    g.root.appendChild(p);
+    items.forEach((item, i) => {
+      const card = el("div", "shop-item");
+      const top = el("div", "row tight");
+      const words = el("div");
+      words.style.flex = "1";
+      words.append(el("div", null, item.title || "Untitled"), el("div", "hint", `by ${item.creator} · ${item.id}`));
+      const play = el("button", "green small", "▶ Play");
+      play.onclick = async () => {
+        let level;
+        try { level = await open(item); } catch (e) { toast("Couldn't open that level: " + e.message); return; }
+        g.showPlay(level, () => showReview(items, pics));
+      };
+      top.append(words, play);
+      card.appendChild(top);
+      const pic = el("img");
+      pic.alt = "every grid, text and block in " + (item.title || "this level");
+      pic.style.cssText = "display:block;max-width:100%;margin-top:8px;border-radius:6px;cursor:zoom-in";
+      pic.onclick = () => { pic.style.maxWidth = pic.style.maxWidth ? "" : "100%"; }; // full size and back
+      card.appendChild(pic);
+      p.appendChild(card);
+      if (pics[i] instanceof Error) card.appendChild(el("p", "hint", "Couldn't draw it: " + pics[i].message));
+      else pic.src = pics[i];
+    });
+    if (!items.length) p.appendChild(el("p", "hint", "Nothing to review."));
+  };
+
   window.BDShare = { on, galleryPanel, shareButton, showGallery, showShare };
-  window.BDReview = { sheet };
+  window.BDReview = { sheet, show: showReview };
 })();

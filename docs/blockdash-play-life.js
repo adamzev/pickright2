@@ -217,6 +217,12 @@ window.BDPlayLife = (S, P, BD) => {
     const out = el("button", "small", fromEditor ? "← Editor" : "← Levels");
     out.onclick = () => { P.stop(); onExit(); };
     row.append(again, out);
+    // a test run of your own level, beaten: a good moment to share it (set by the Level Maker)
+    if (fromEditor && level.onShare) {
+      const share = el("button", "small", "🌍 Share it");
+      share.onclick = () => { P.stop(); level.onShare(); };
+      row.appendChild(share);
+    }
     box.appendChild(row);
     msgSlot.innerHTML = "";
     msgSlot.appendChild(box);

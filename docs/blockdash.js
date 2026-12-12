@@ -3640,9 +3640,19 @@
       const lvl = { name: (nameInput.value || "Untitled").trim(), rows: gridToRows(levelG()), bg,
         notes: cleanNotes(levelG(), notes), arena: arenaRows(), arenaBg, crashArena: crashRows(), crashBg,
         back: (syncLayers(), backRows()), plains: plainsRows(), mini: miniRows(), box: boxRows(), vac: vacRows(), hero, music, song, emoji };
+      // beating it offers 🌍 Share it (blockdash-play-life.js): the saved level, then back here
+      if (window.BDShare && window.BDShare.on()) {
+        lvl.onShare = () => { autosave(); window.BDShare.showShare(loadLevels()[slot], () => showEditor(loadLevels()[slot], slot)); };
+      }
       showPlay(lvl, () => showEditor(lvl, slot), true);
     };
-    nameRow.append(nameInput, testBtn, savedLabel);
+    nameRow.append(nameInput, testBtn);
+    // 🌍 Share (blockdash-share.js): saves first, so it shares exactly what's here
+    if (window.BDShare && window.BDShare.on()) {
+      nameRow.append(window.BDShare.shareButton(() => { autosave(); return loadLevels()[slot]; },
+        () => showEditor(loadLevels()[slot], slot)));
+    }
+    nameRow.append(savedLabel);
     namePanel.appendChild(nameRow);
     // the emoji: one button showing it, which opens a pop-up of choices
     const emojiRow = el("div", "row tight");
@@ -5325,6 +5335,31 @@
     });
 
     reset();
+    if (chain && chain.review) {
+      // The moderator's review picture (blockdash-share.js): the level drawn the
+      // way the game draws it, every effect included, from one end to the other
+      // and top to bottom, then nothing runs.
+      running = false;
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.BDMusic.level(null);
+      const rows = S.grid.length, out = document.createElement("canvas");
+      out.width = S.width * TS;
+      out.height = Math.max(rows, H) * TS;
+      const o = out.getContext("2d");
+      for (let cy = 0; ; cy = Math.min(cy + H, rows - H)) {
+        for (let cx = 0; ; cx = Math.min(cx + VIEW_COLS, S.width - VIEW_COLS)) {
+          S.camX = Math.max(0, cx);
+          S.camY = Math.max(0, cy);
+          render();
+          o.drawImage(canvas, 0, 0, VIEW_COLS * TS, H * TS, S.camX * TS, S.camY * TS, VIEW_COLS * TS, H * TS);
+          if (cx >= S.width - VIEW_COLS) break;
+        }
+        if (cy >= rows - H) break;
+      }
+      chain.review.canvas = out;
+      return;
+    }
     loop(performance.now());
   };
 
