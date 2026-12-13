@@ -89,12 +89,44 @@ function movesFor(S) {
   return out;
 }
 
+// Human mode (opts.human = a window in ticks): a person can't press at the
+// exact tick, so the robot only makes a jump that would still work pressed
+// a bit later. From where it would press, it tries waiting half the window
+// and the whole window first; each version holds jump until it lands (or
+// for 3/4 s), and must not die. So every jump on its route has a window at
+// least that wide. Only for running (not walking) levels: there you choose
+// when, not where.
+function humanOk(player, node, m, window) {
+  const { S } = player;
+  for (const wait of [Math.round(window / 2), window]) {
+    player.restore(node.snap);
+    if (node.held) player.jumpUp();
+    player.setMove(m.d);
+    for (let i = 0; i < wait; i++) {
+      player.step();
+      if (S.state === "win") return true;
+      if (S.state === "dead") return false; // waiting that long already loses
+    }
+    player.jumpDown();
+    let flew = false;
+    for (let i = 0; i < 90; i++) {
+      player.step();
+      if (S.state === "win") break;
+      if (S.state === "dead") return false;
+      if (!S.player.onGround) flew = true;
+      else if (flew) break; // landed
+    }
+  }
+  return true;
+}
+
 /**
  * Try to beat a level.
  * opts.every   ticks between choices (6 = 1/20 s). Smaller finds tighter jumps but is slower.
  * opts.maxTries  give up after this many saved tries.
  * opts.seconds   give up after this long.
  * opts.maxGameSeconds  a single run longer than this is dropped.
+ * opts.human     a window in ticks (18 = 150 ms): only jumps a person could time (see humanOk).
  * Returns { beaten, trace, ticks, tries, furthest, reason }.
  */
 function solve(level, opts = {}) {
@@ -161,7 +193,9 @@ function searchFrom(player, w, start, opts) {
     if (process.env.RDEBUG) { player.restore(node.snap); console.log("pop", node.tick, S.player.x.toFixed(2), S.player.y.toFixed(2), node.held, node.pri.toFixed(2)); }
     player.restore(node.snap);
     const moves = movesFor(S);
+    const walking = !!S.free; // (S changes as each move is tried)
     for (const m of moves) {
+      if (opts.human && m.j && !node.held && !walking && !humanOk(player, node, m, opts.human)) continue;
       player.restore(node.snap);
       if (m.j && !node.held) player.jumpDown();
       if (!m.j && node.held) player.jumpUp();
@@ -176,6 +210,11 @@ function searchFrom(player, w, start, opts) {
         if (S.state === "crash") clickReload(w);
         if (S.state === "mini") { outcome = "mini"; break; }
       }
+      // After a Blink the game holds still while the camera glides over, and
+      // nothing you press matters: play the glide through. (Stopping during
+      // it, every try would look like one already made, and the robot would
+      // give up.)
+      while (!outcome && S.warp && S.state === "run") { player.step(); tick++; }
       if (process.env.RDEBUG && outcome) console.log("  ", outcome, tick, S.player.x.toFixed(2), S.player.y.toFixed(2));
       if (outcome === "dead" && rec && !S.inBoss) { line(node, S.player.x, S.player.y, false); if (rec.deaths.length < 20000) rec.deaths.push([r2(S.player.x), r2(S.player.y)]); }
       if (outcome === "dead" || outcome === "mini") { if (outcome === "mini") reason = "reached a minigame (the robot can't play those yet)"; continue; }
@@ -210,7 +249,9 @@ function clickReload(w) {
 // The moves as a list of button changes: [tick, "jump"|"let go"|"left"|"right"|"stand"|"boost"].
 function traceOf(node, every) {
   const moves = [];
-  for (let n = node; n && n.move; n = n.parent) moves.push({ tick: n.tick - every, m: n.move });
+  // a move starts where the one before it ended (usually `every` ticks, but
+  // longer through a Blink's glide)
+  for (let n = node; n && n.move; n = n.parent) moves.push({ tick: n.parent ? n.parent.tick : n.tick - every, m: n.move });
   moves.reverse();
   const out = [];
   let held = false, dir = 0;

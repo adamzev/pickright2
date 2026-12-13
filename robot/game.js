@@ -107,7 +107,8 @@ function makePlayer(game, rng, w) {
       Object.assign(S, copy);
       rng.seed = snap.seed;
     },
-    stop() { game.stop(); },
+    // and close its page: each game is a whole page, and many runs (robot/endless.js) would fill the memory
+    stop() { game.stop(); w.close(); },
   };
   return p;
 }

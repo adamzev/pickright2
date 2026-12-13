@@ -223,8 +223,9 @@ window.BDPlayPhysics = (S, P, BD) => {
     const webbed = [Math.floor(p0.y + 0.1), Math.floor(p0.y + PLAYER_H - 0.1)].some((y) =>
       [Math.floor(p0.x + 0.1), Math.floor(p0.x + PLAYER_W - 0.1)].some((x) => S.grid[y] && S.grid[y][x] === COBWEB));
     if (webbed) speed *= WEB_SLOW;
-    if (level.endless) {
-      const lap = lapSpeed(S.player.x);
+    if (level.endless || level.lap) {
+      // level.lap: a fixed speed-up, for the robot's Endless segments (robot/endless.js)
+      const lap = level.lap || lapSpeed(S.player.x);
       speed *= lap;
       if (lap > 1) tellOnce("lap" + lap, `⚡ FASTER! Speed +${Math.round((lap - 1) * 100)}%`);
     }

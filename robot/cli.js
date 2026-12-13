@@ -15,6 +15,7 @@
 //   --details          list each level's 3 hardest jumps
 //   --no-difficulty    skip measuring how hard it is (faster)
 //   --save dir         save each level's winning moves (a replay) as JSON in dir
+//   --human 150        play like a person: every jump must still work pressed up to 150 ms late
 //
 // Each win is checked by playing its moves again on a fresh game, from the
 // start, with no rewinding. "✅" only shows when that replay wins too.
@@ -41,6 +42,8 @@ const code = opt("code", null);
 const endless = opt("endless", null);
 const width = +opt("width", 300);
 const saveDir = opt("save", null);
+const humanMs = +opt("human", 0);
+const human = humanMs ? Math.max(1, Math.round(humanMs * 0.12)) : undefined; // ms -> ticks
 const boss = flag("boss");
 const skipDifficulty = flag("no-difficulty");
 const details = flag("details");
@@ -84,7 +87,8 @@ function endlessLevel(seed, w) {
   const lvl = g.T.makeEndless();
   g.window.Math.random = real;
   const rows = lvl.rows.map((r) => r.slice(0, w - 1) + (r === lvl.rows[lvl.rows.length - 2] ? "E" : r[w - 1]));
-  return { name: `Endless seed ${seed} (first ${w} blocks)`, rows, bg: "overworld" };
+  // endless: it speeds up every lap like the real thing; notes: the Up elevators' heights
+  return { name: `Endless seed ${seed} (first ${w} blocks)`, rows, notes: lvl.notes, bg: "overworld", endless: true };
 }
 
 let fails = 0;
@@ -111,12 +115,12 @@ for (const level of levels) {
     continue;
   }
   if (tty) process.stdout.write(`${level.name.padEnd(28)} 🤖 trying…\r`);
-  let r = solve(lvl, { seconds, every, profile, stopAtBoss: !boss });
+  let r = solve(lvl, { seconds, every, profile, stopAtBoss: !boss, human });
   // Before saying no: once more with choices 3x as often and timers always
   // counted, which finds tight jumps and timing tricks the quick pass merges away.
   if (!r.beaten) {
     if (tty) process.stdout.write(`${level.name.padEnd(28)} 🤖 trying again with finer timing…\r`);
-    const fine = solve(lvl, { seconds, every: Math.max(1, Math.round(every / 3)), profile, stopAtBoss: !boss, exactTime: true });
+    const fine = solve(lvl, { seconds, every: Math.max(1, Math.round(every / 3)), profile, stopAtBoss: !boss, exactTime: true, human });
     if (fine.beaten || fine.furthest.x > r.furthest.x) {
       // both passes' tries go on the map
       fine.record.lines.push(...r.record.lines.slice(0, 60000 - fine.record.lines.length));

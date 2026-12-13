@@ -5430,11 +5430,12 @@ window.BDArt = (() => {
       const tx = Math.round(wrapX(W * 1.35, scroll, 0.3, span, 500));
       ctx.fillStyle = "#d8b888"; ctx.fillRect(tx + ts, groundY - ts * 6, ts, ts * 6);
       ctx.fillStyle = "#8a6ad0"; ctx.fillRect(tx, groundY - ts * 6.4, ts * 3, ts * 0.6); ctx.fillRect(tx - ts * 0.5, groundY - ts * 3.4, ts * 2.5, ts * 0.6);
-      // the floor: wooden boards
-      ctx.fillStyle = "#a8743a"; ctx.fillRect(0, groundY, W, H - groundY);
-      ctx.fillStyle = "#8a5a2a";
-      const boff = Math.round(-scroll % (ts * 3));
-      for (let x = boff; x < W; x += ts * 3) ctx.fillRect(x, groundY, px, H - groundY);
+      // under the floor: dark, so a gap in the level's floor looks like a hole
+      // (solid-looking boards here made gaps look safe to stand on)
+      const under = ctx.createLinearGradient(0, groundY, 0, H);
+      under.addColorStop(0, "#3a2414");
+      under.addColorStop(1, "#0e0805");
+      ctx.fillStyle = under; ctx.fillRect(0, groundY, W, H - groundY);
     } else if (kind === "space") {
       // black space: stars, glowing nebula clouds, a ringed planet, little
       // planets, the Earth, and a shooting star now and then
