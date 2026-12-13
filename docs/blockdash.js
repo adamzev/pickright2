@@ -1922,21 +1922,69 @@
   };
 
   // ---------- made-up levels: Endless and the daily level ----------
-  // Built from a seed out of short pieces (flat run, gap, hazard, step,
-  // floating platform). Gaps are at most 3 wide and steps at most 2 high:
-  // a jump covers about 4 blocks across and 2.4 up.
-  const WORLDS = [
-    { bg: "overworld", ground: "g", hazard: "t" },
-    { bg: "nether", ground: "n", hazard: "L" }, // lava is a pit in the floor
-    { bg: "end", ground: "e", hazard: "T" },
-    { bg: "deepCave", ground: "p", hazard: "A" },
+  // Built from a seed out of short pieces. Every biome has its own ground and
+  // hazard, and pieces made from the blocks it's known for (the ones Theo
+  // uses in his own levels there): cat beds and scratching posts in Cat sky,
+  // a Button lift in the Overworld, Blinks in the End, and so on.
+  //
+  // A few pieces make a segment, and every segment ends at a gate: a low
+  // doorway (a block 2 above the floor) you can only run through on the
+  // ground. So whatever came before, you leave a gate in the same spot, on
+  // the floor, at running speed. That's what lets the robot (robot/endless.js)
+  // check each segment on its own: if every segment can be beaten from its
+  // gate to the next, so can any run made of them.
+  //
+  // A jump covers about 4 blocks across and 2.4 up, so plain gaps are at most
+  // 3 wide and steps at most 2 high.
+  const PIT = null; // a biome whose hazard is just a hole
+  // pieces: name -> how often, next to the plain ones (flat, gap, hazard, step, platform, double)
+  const BIOMES = [
+    { bg: "overworld", mega: "megaOverworld", ground: "g", hazard: "t", trap: "t", loot: ["d", "b"],
+      pieces: { slimeLaunch: 0.12, buttonLift: 0.08, skeleton: 0.06 } },
+    { bg: "nether", mega: "megaNether", ground: "n", step: "k", hazard: "L", trap: "F", loot: ["d", "r"],
+      pieces: { brickTower: 0.12, fireStep: 0.1 } },
+    { bg: "mooshroom", mega: "megaMooshroom", ground: "g", step: "s", hazard: "A", trap: "A", loot: ["d", "$"],
+      pieces: { slimeLaunch: 0.08, floatHop: 0.1 } },
+    { bg: "end", mega: "megaEnd", ground: "e", hazard: "T", trap: "T", loot: ["d", "9"],
+      pieces: { blinkWall: 0.12, enderman: 0.08 } },
+    { bg: "endStorage", mega: "megaEndStorage", ground: "e", hazard: "T", trap: "T", loot: ["9", "d"],
+      pieces: { blinkWall: 0.1, floatHop: 0.1 } },
+    { bg: "deepCave", mega: "megaDeepCave", ground: "p", hazard: "A", trap: "A", loot: ["@", "d"],
+      pieces: { tunnel: 0.14 } },
+    { bg: "night", ground: "g", hazard: "t", trap: "t", loot: ["d"],
+      pieces: { skeleton: 0.1, slimeMob: 0.08, tntSoldier: 0.06 } },
+    { bg: "space", ground: IRON, hazard: HARM_VOID, trap: null, loot: ["d", "+"],
+      pieces: { floatHop: 0.16, sidePlatform: 0.08 } },
+    { bg: "catsky", ground: "\u01b7", step: "\u01b8", hazard: PIT, trap: null, loot: [FISH, YARN],
+      pieces: { bedLaunch: 0.14, leafClimb: 0.1, sleepyCat: 0.08 } },
+    { bg: "cathouse", ground: "\u01b8", step: "\u01b9", hazard: PIT, trap: null, loot: [FISH, YARN], deco: ["\u01ba"],
+      pieces: { bedLaunch: 0.1, postClimb: 0.1, cat: 0.1 } },
+    { bg: "castle", ground: CASTLE_WALL, hazard: "t", trap: "t", loot: ["+", "d"],
+      pieces: { flipFloor: 0.12, cobweb: 0.1, sidePlatform: 0.06 } },
+    { bg: "deepdark", ground: SCULK, step: "p", hazard: "A", trap: "A", loot: ["d"],
+      pieces: { sensor: 0.08, tunnel: 0.1 } },
+    { bg: "sift", ground: "\u01f2", step: "\u01f3", hazard: "A", trap: "A", loot: ["d"], deco: [GLOW_PLANT],
+      pieces: { floatHop: 0.1 } },
   ];
-  const ZONE = 200; // Endless changes world every this many blocks
+  const biomeOf = (bg) => BIOMES.find((b) => b.bg === bg || b.mega === bg);
+  // the Daily's worlds before the biomes: kept for anything that remembers them
+  const ZONE = 200; // Endless changes biome every this many blocks
+  const LAP = 800; // and speeds up every this many
   const ENDLESS_W = 4000; // "endless": nobody runs 4000 blocks without dying
   const ENDLESS_HARDEST = 2000; // blocks until the pieces are as hard as they get
-  // +5% speed per lap of the four worlds, up to +20%. Even then a jump goes
-  // about 5 blocks, so a 3-wide gap and its 3 blocks of landing still work.
-  const lapSpeed = (x) => 1 + Math.min(0.2, 0.05 * Math.floor(x / (ZONE * WORLDS.length)));
+  // +5% speed per lap, up to +20%. Even then a jump goes about 5 blocks, so a
+  // 3-wide gap and its 3 blocks of landing still work.
+  const lapSpeed = (x) => 1 + Math.min(0.2, 0.05 * Math.floor(x / LAP));
+  // a gate: 8 blocks of floor, with its low block over the 4th. You can't
+  // jump under it, so 4 blocks after it give the next piece a run-up (with
+  // 2, a tall step right after a gate was too quick to jump onto at full speed)
+  const GATE_W = 8;
+  // How much loot (diamonds and the biome's own) compared with each spot's
+  // own chance. At 1 there were about 4 diamonds every 100 blocks, which
+  // Theo found far too many; 0.35 gives about 1.5.
+  const LOOT = 0.35;
+  // At a gate you see about 18 blocks past it (a wide phone screen a few more)
+  const MOB_AFTER_GATE = 22;
 
   const seeded = (seed) => () => { // mulberry32: same seed, same level
     seed = (seed + 0x6d2b79f5) | 0;
@@ -1945,82 +1993,275 @@
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 
-  // hardAt(x): 0 (gentle) to 1 (hardest) at block x
+  // The biome pieces. Each starts at x on floor ground, builds itself, and
+  // returns where it ends: on 3 blocks of floor, so the next piece can start.
+  const BIOME_PIECES = {
+    // run onto a slime block (or cat bed) and it throws you over a gap too wide to jump
+    slimeLaunch: (k) => k.launch("m"),
+    bedLaunch: (k) => k.launch(CAT_BED),
+    // a wall too tall to jump, with something to climb in front of it
+    leafClimb: (k) => k.climb(CAT_LEAVES),
+    postClimb: (k) => k.climb(k.rand() < 0.5 ? SCRATCH_POST : "\u01c6"),
+    // a stretch with a mob on it (cats are friendly; the rest you stomp or jump)
+    cat: (k) => k.stroll(CAT_MOB),
+    sleepyCat: (k) => k.stroll(SLEEPY_CAT),
+    skeleton: (k) => k.stroll(SKELETON),
+    slimeMob: (k) => k.stroll(SLIME_MOB),
+    tntSoldier: (k) => k.stroll(TNT_SOLDIER),
+    enderman: (k) => k.stroll("N"),
+    // run over the Button and the floor you're on rises 3, up to a ledge;
+    // a Fall block at its end takes you back down
+    buttonLift: ({ x, put, ground, floor, notes }) => {
+      ground(x, 3);
+      for (let i = 3; i < 15; i++) { put(x + i, floor, UP_LIFT_SHORT); notes[noteKey(x + i, floor)] = 3; }
+      put(x + 4, floor - 1, BUTTON); // on the elevator: you're riding it when it goes
+      for (let i = 15; i < 19; i++) for (let y = floor - 3; y <= floor; y++) ground(x + i, 1, y);
+      put(x + 19, floor - 3, ELEVATOR);
+      put(x + 20, floor - 3, ELEVATOR);
+      ground(x + 19, 5);
+      return x + 24;
+    },
+    // press jump at the Blink to teleport past a wall too tall to jump
+    blinkWall: ({ x, put, ground, floor }) => {
+      ground(x, 4);
+      put(x + 2, floor - 1, "I");
+      for (let i = 4; i < 6; i++) for (let y = floor - 7; y <= floor; y++) ground(x + i, 1, y);
+      ground(x + 6, 4);
+      put(x + 7, floor - 1, "I");
+      return x + 10;
+    },
+    // a low ceiling: jump too high and you bump your head
+    tunnel: ({ x, ground, floor, w, loot }) => {
+      ground(x, 10);
+      for (let i = 2; i < 8; i++) ground(x + i, 1, floor - 3);
+      loot(x + 5, floor - 1, w.loot[0]);
+      return x + 10;
+    },
+    // a tower of the biome's step blocks: up two, up two more, and down
+    brickTower: ({ x, ground, floor }) => {
+      ground(x, 2);
+      for (let i = 2; i < 5; i++) for (let y = floor - 2; y <= floor; y++) ground(x + i, 1, y, true);
+      for (let i = 5; i < 8; i++) for (let y = floor - 4; y <= floor; y++) ground(x + i, 1, y, true);
+      ground(x + 8, 3);
+      return x + 11;
+    },
+    // a step with fire on its top: jump the fire
+    fireStep: ({ x, put, ground, floor }) => {
+      ground(x, 2);
+      for (let i = 2; i < 8; i++) for (let y = floor - 1; y <= floor; y++) ground(x + i, 1, y, true);
+      put(x + 5, floor - 2, "F");
+      ground(x + 8, 3);
+      return x + 11;
+    },
+    // floating platforms over a wide hole
+    floatHop: ({ x, ground, floor, w, loot }) => {
+      ground(x, 2);
+      for (let i = 4; i < 6; i++) ground(x + i, 1, floor - 2);
+      for (let i = 8; i < 10; i++) ground(x + i, 1, floor - 1);
+      loot(x + 4, floor - 3, w.loot[0]);
+      ground(x + 12, 3);
+      return x + 15;
+    },
+    // a platform sliding side to side across a hole: ride it or hop it
+    sidePlatform: ({ x, put, ground, floor }) => {
+      ground(x, 2);
+      // 3 wide: with 2, landing on it while it slides took a robot's timing
+      for (let i = 4; i < 7; i++) put(x + i, floor, PLAT_SIDE);
+      ground(x + 9, 3);
+      return x + 12;
+    },
+    // floor that flips you off: jump it like a gap
+    flipFloor: ({ x, put, ground, floor }) => {
+      ground(x, 2);
+      put(x + 2, floor, FLIP);
+      put(x + 3, floor, FLIP);
+      ground(x + 4, 3);
+      return x + 7;
+    },
+    // a cobweb slows you down for a moment
+    cobweb: ({ x, put, ground, floor }) => {
+      ground(x, 7);
+      put(x + 3, floor - 1, COBWEB);
+      return x + 7;
+    },
+    // a sculk sensor: the screen goes dark for a bit
+    sensor: ({ x, put, ground, floor }) => {
+      ground(x, 6);
+      put(x + 2, floor - 1, SCULK_SENSOR);
+      return x + 6;
+    },
+  };
+
+  // hardAt(x): 0 (gentle) to 1 (hardest) at block x. Returns the grid, the
+  // level's notes (Up elevators' heights), where each gate is, and what each
+  // piece was (for the robot's report).
   const buildLevel = (width, worldAt, rand, hardAt = () => 0.3) => {
     const g = Array.from({ length: H }, () => Array(width).fill(AIR));
     const floor = H - 1;
+    const notes = {}, gates = [], pieces = [];
     const put = (x, y, ch) => { if (x >= 0 && x < width && y >= 0 && y < H) g[y][x] = ch; };
-    const ground = (x, n = 1) => { for (let i = 0; i < n; i++) put(x + i, floor, worldAt(x + i).ground); };
+    // loot at (x, y), with this chance times LOOT
+    const loot = (x, y, ch, chance = 1) => { if (rand() < chance * LOOT) put(x, y, ch); };
+    // n blocks of the biome's ground from x (in row y; step: its step blocks, if it has them)
+    const ground = (x, n = 1, y = floor, step = false) => {
+      for (let i = 0; i < n; i++) { const w = worldAt(x + i); put(x + i, y, (step && w.step) || w.ground); }
+    };
     const pick = (n) => Math.floor(rand() * n);
-    // n squares of the world's hazard starting at x (lava is a pit; the rest sit on the floor)
+    // How wide a hazard can be at x. A hole (or lava or void in the floor)
+    // only needs you over ground when you come down: up to 3 is fine. TNT,
+    // spikes and the like sit on the floor, so you must clear their height
+    // the whole way across: the robot measured 2 TNT at 133 ms to time it
+    // at normal speed and 3 TNT at 33-83 ms, too tight for a person (150 ms
+    // is about the limit). And a row of them adds up: land a little late
+    // and the next jump starts late. So 1 wide for the first three laps, 2
+    // after (with a block more floor after it: see spare), checked with the
+    // robot's human mode (robot/endless.js --human 150): at +10% speed 2
+    // wide was still too tight in a row; from +15% the jumps are long enough.
+    const onFloor = (x) => { const h = worldAt(x).hazard; return !(h === PIT || h === "L" || h === HARM_VOID); };
+    const widest = (x) => (!onFloor(x) ? 3 : x < 3 * LAP ? 1 : 2);
+    // a block more floor after a 2-wide floor hazard, to land and get ready
+    const spare = (x, n) => (n >= 2 && onFloor(x) ? 1 : 0);
+    // n squares of the biome's hazard from x (lava and void sit in the floor,
+    // a hole is just a hole, the rest sit on the floor)
     const hazard = (x, n) => {
       const w = worldAt(x);
       for (let i = 0; i < n; i++) {
-        if (w.hazard === "L") put(x + i, floor, "L");
+        if (w.hazard === PIT) continue;
+        if (w.hazard === "L" || w.hazard === HARM_VOID) put(x + i, floor, w.hazard);
         else { ground(x + i); put(x + i, floor - 1, w.hazard); }
       }
     };
+    const kit = {
+      put, ground, floor, notes, rand, pick, loot,
+      // A run-up, the bouncy block, a hole, and a ledge 3 high: a jump only
+      // goes 2.4 high, so only the bounce (twice as high) gets you up. It
+      // lands you 1 to 2 blocks onto the 4-wide ledge, so it isn't fiddly.
+      // (A 6-wide hole instead needed exact timing: you landed just short.)
+      launch: (ch) => {
+        const x = kit.x;
+        ground(x, 3);
+        put(x + 2, floor, ch);
+        for (let i = 7; i < 11; i++) for (let y = floor - 3; y <= floor; y++) ground(x + i, 1, y, true);
+        ground(x + 11, 3);
+        return x + 14;
+      },
+      climb: (ch) => {
+        const x = kit.x;
+        ground(x, 3);
+        for (let y = floor - 5; y < floor; y++) put(x + 2, y, ch);
+        for (let i = 3; i < 7; i++) for (let y = floor - 4; y <= floor; y++) ground(x + i, 1, y, true);
+        ground(x + 7, 4);
+        return x + 11;
+      },
+      // A mob wakes up when it comes on screen. It must not be on screen
+      // before the last gate, or it would already be moving when you got
+      // there, and the gate wouldn't fix where everything is: closer than
+      // MOB_AFTER_GATE, the stretch has no mob.
+      stroll: (mob) => {
+        const x = kit.x, w = kit.w;
+        ground(x, 10);
+        if (x + 7 - kit.gateAt >= MOB_AFTER_GATE) put(x + 7, floor - 1, mob);
+        for (let i = 2; i < 5; i++) loot(x + i, floor - 2, w.loot[pick(w.loot.length)], 0.5);
+        return x + 10;
+      },
+    };
+    const gate = (x) => {
+      ground(x, GATE_W);
+      ground(x + 3, 1, floor - 2);
+      gates.push(x);
+      kit.gateAt = x + 3;
+      return x + GATE_W;
+    };
     ground(0, 10);
     put(2, floor - 1, "P");
-    let x = 10;
-    while (x < width - 14) {
+    let x = 10, left = 0; // pieces until the next gate
+    while (x < width - 40) {
+      if (left === 0) { x = gate(x); left = 3 + pick(3); continue; }
+      left--;
       const d = hardAt(x), w = worldAt(x);
-      // harder: fewer flat breathers, more hazards
-      const weights = [0.22 - 0.14 * d, 0.2, 0.2 + 0.05 * d, 0.2, 0.18, 0.2 * d];
+      // harder: fewer flat breathers, more hazards; then the biome's own pieces
+      const special = Object.entries(w.pieces || {});
+      const weights = [0.22 - 0.14 * d, 0.2, 0.2 + 0.05 * d, 0.2, 0.18, 0.2 * d, ...special.map(([, n]) => n)];
       let r = rand() * weights.reduce((a, b) => a + b), kind = 0;
       while (r > weights[kind]) r -= weights[kind++];
-      if (kind === 0) { // flat, with diamonds to hop for
+      const start = x;
+      const name = kind >= 6 ? special[kind - 6][0] : ["flat", "gap", "hazard", "step", "platform", "double"][kind];
+      if (kind >= 6) {
+        Object.assign(kit, { x, w, d });
+        x = BIOME_PIECES[name](kit);
+      } else if (kind === 0) { // flat, with loot to hop for
         const n = Math.max(3, 4 + pick(4) - Math.round(2 * d));
         ground(x, n);
-        for (let i = 1; i < n - 1; i++) if (rand() < 0.35) put(x + i, floor - 2 - pick(2), "d");
+        for (let i = 1; i < n - 1; i++) loot(x + i, floor - 2 - pick(2), w.loot[pick(w.loot.length)], 0.35);
+        if (w.deco && n >= 4) put(x + 1, floor - 1, w.deco[pick(w.deco.length)]);
         x += n;
       } else if (kind === 1) { // a gap
         const n = 2 + pick(2);
-        if (rand() < 0.5) put(x + 1, floor - 3, "d");
+        loot(x + 1, floor - 3, "d", 0.5);
         ground(x + n, 3);
         x += n + 3;
-      } else if (kind === 2) { // TNT / lava / spikes, wider when it's hard
+      } else if (kind === 2) { // the biome's hazard, wider when it's hard
         ground(x, 2);
-        const n = 1 + pick(d > 0.5 ? 3 : 2);
+        const n = Math.min(widest(x), 1 + pick(d > 0.5 ? 3 : 2)), e = spare(x, n);
         hazard(x + 2, n);
-        if (rand() < 0.5) put(x + 2, floor - 3, "d");
-        ground(x + 2 + n, 3);
-        x += 2 + n + 3;
+        loot(x + 2, floor - 3, "d", 0.5);
+        ground(x + 2 + n, 3 + e);
+        x += 2 + n + 3 + e;
       } else if (kind === 3) { // a step up and back down, maybe with a trap on top
         const h = 1 + pick(2), n = 3 + pick(3);
         ground(x, 2);
-        for (let i = 0; i < n; i++) for (let y = floor; y >= floor - h; y--) put(x + 2 + i, y, worldAt(x + 2 + i).ground);
-        if (d > 0.6 && n >= 4 && rand() < 0.5) {
-          put(x + 2 + (n >> 1), floor - h - 1, w.hazard === "L" ? "F" : w.hazard);
-        } else if (rand() < 0.6) put(x + 2 + (n >> 1), floor - h - 1, "d");
+        for (let i = 0; i < n; i++) for (let y = floor; y >= floor - h; y--) ground(x + 2 + i, 1, y, true);
+        if (d > 0.6 && n >= 4 && w.trap && rand() < 0.5) {
+          // on its last block: run along the top and jump it. (In the middle,
+          // you had to land on two blocks and jump again at once, which the
+          // robot found can't be done at full speed after a double hazard.)
+          put(x + 2 + n - 1, floor - h - 1, w.trap);
+          ground(x + 2 + n, 1);
+          x++; // and a block more floor after it, to land and get ready
+        } else loot(x + 2 + (n >> 1), floor - h - 1, "d", 0.6);
         ground(x + 2 + n, 3);
         x += 2 + n + 3;
       } else if (kind === 4) { // a wide gap with a low platform in the middle: two jumps
         ground(x, 2);
-        for (let i = 4; i < 8; i++) put(x + i, floor - 1, w.ground);
-        put(x + 5, floor - 2, "d");
+        for (let i = 4; i < 8; i++) ground(x + i, 1, floor - 1);
+        loot(x + 5, floor - 2, "d");
         ground(x + 10, 3);
         x += 13;
       } else { // two hazards close together (only once it's getting hard)
         ground(x, 2);
-        const a = 1 + pick(2), b = 1 + pick(2);
+        const a = Math.min(widest(x), 1 + pick(2)), b = Math.min(widest(x), 1 + pick(2));
+        const ea = spare(x, a), eb = spare(x, b);
         hazard(x + 2, a);
-        ground(x + 2 + a, 3);
-        hazard(x + 5 + a, b);
-        ground(x + 5 + a + b, 3);
-        x += 8 + a + b;
+        ground(x + 2 + a, 3 + ea);
+        hazard(x + 5 + a + ea, b);
+        ground(x + 5 + a + ea + b, 3 + eb);
+        x += 8 + a + b + ea + eb;
       }
+      pieces.push({ x: start, to: x, name, bg: w.bg });
     }
+    x = gate(x);
     ground(x, width - x);
-    return g;
+    return { g, notes, gates, pieces };
   };
 
-  const makeEndless = () => {
-    const rand = seeded(Math.floor(Math.random() * 1e9));
-    const worldAt = (x) => WORLDS[Math.floor(x / ZONE) % WORLDS.length];
-    const g = buildLevel(ENDLESS_W, worldAt, rand, (x) => Math.min(1, x / ENDLESS_HARDEST));
-    return { name: "♾️ Endless", rows: g.map((r) => r.join("")), bg: "overworld",
-      zones: WORLDS.map((w) => w.bg), zoneW: ZONE, endless: true };
+  // Endless: the Overworld first, then every other biome in a shuffled order,
+  // then round again in the Mega versions (where there is one), shuffled again.
+  // opts (for the robot): seed, and biomes to use instead (bg keys).
+  const makeEndless = (opts = {}) => {
+    const rand = seeded(opts.seed != null ? opts.seed : Math.floor(Math.random() * 1e9));
+    const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    let order;
+    if (opts.biomes) order = opts.biomes.slice();
+    else {
+      const rest = BIOMES.filter((b) => b.bg !== "overworld").map((b) => b.bg);
+      order = ["overworld", ...shuffle(rest.slice())];
+      order.push(...shuffle(BIOMES.map((b) => b.mega || b.bg)));
+    }
+    const zones = Array.from({ length: Math.ceil(ENDLESS_W / ZONE) }, (_, i) => order[i % order.length]);
+    const worldAt = (x) => biomeOf(zones[Math.min(zones.length - 1, Math.floor(x / ZONE))]);
+    const built = buildLevel(ENDLESS_W, worldAt, rand, (x) => Math.min(1, x / ENDLESS_HARDEST));
+    return { name: "♾️ Endless", rows: built.g.map((r) => r.join("")), notes: built.notes, bg: zones[0],
+      zones, zoneW: ZONE, endless: true, gates: built.gates, pieces: built.pieces };
   };
 
   // ---------- daily challenge ----------
@@ -2097,9 +2338,9 @@
 
   const makeDaily = () => {
     const k = dayKey(), seed = daySeed(k), rand = seeded(seed);
-    const world = WORLDS[seed % WORLDS.length];
+    const world = BIOMES[seed % BIOMES.length];
     const W = 160;
-    const g = buildLevel(W, () => world, rand);
+    const built = buildLevel(W, () => world, rand), g = built.g;
     // two save points, on solid ground near a third and two thirds of the way
     for (const at of [Math.floor(W / 3), Math.floor((2 * W) / 3)]) {
       for (let x = at; x < W - 5; x++) {
@@ -2107,7 +2348,7 @@
       }
     }
     const label = new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" });
-    return { name: `📅 Daily ${label}`, rows: g.map((r) => r.join("")), bg: world.bg, daily: k };
+    return { name: `📅 Daily ${label}`, rows: g.map((r) => r.join("")), notes: built.notes, bg: world.bg, daily: k };
   };
 
   const showEndless = () => showPlay(makeEndless(), () => showMenu());
