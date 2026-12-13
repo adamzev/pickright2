@@ -959,9 +959,11 @@ window.BDPlayDraw = (S, P, BD) => {
       ctx.fillStyle = "rgba(0,0,0,0.35)";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       if (S.deathKind === "boom" || S.deathKind === "megaboom") {
+        // drawn over the darkening, so after the level's camY shift is undone:
+        // shift it here too, or in a tall level it misses the player
         drawExplosion(ctx,
           (S.player.x + PLAYER_W / 2 - S.camX) * TS,
-          (S.player.y + PLAYER_H / 2) * TS,
+          (S.player.y + PLAYER_H / 2 - S.camY) * TS,
           TS * (S.deathKind === "megaboom" ? 6.5 : 3.2), S.deadT);
       }
       ctx.fillStyle = "#ff6b6b";
