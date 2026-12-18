@@ -2086,6 +2086,9 @@
   // own chance. At 1 there were about 4 diamonds every 100 blocks, which
   // Theo found far too many; 0.35 gives about 1.5.
   const LOOT = 0.35;
+  // Endless has fewer diamonds than that (his call, 2026-12-18): this much
+  // of a diamond's usual chance. The Daily keeps the full amount.
+  const ENDLESS_DIAMONDS = 0.5;
   // At a gate you see about 18 blocks past it (a wide phone screen a few more)
   const MOB_AFTER_GATE = 22;
 
@@ -2310,14 +2313,15 @@
   // level's notes (Up elevators' heights), where each gate is, and what each
   // piece was (for the robot's report).
   // x0: where this stretch starts in the whole run (Endless adds stretches as you go)
-  const buildLevel = (width, worldAt, rand, hardAt = () => 0.3, x0 = 0) => {
+  // diamonds: how many diamonds compared with usual (Endless has fewer)
+  const buildLevel = (width, worldAt, rand, hardAt = () => 0.3, x0 = 0, diamonds = 1) => {
     const g = Array.from({ length: H }, () => Array(width).fill(AIR));
     const floor = H - 1;
     // gates: each gate's doorway column; gateRows: the row you run through it in
     const notes = {}, gates = [], gateRows = [], pieces = [];
     const put = (x, y, ch) => { if (x >= 0 && x < width && y >= 0 && y < H) g[y][x] = ch; };
     // loot at (x, y), with this chance times LOOT
-    const loot = (x, y, ch, chance = 1) => { if (rand() < chance * LOOT) put(x, y, ch); };
+    const loot = (x, y, ch, chance = 1) => { if (rand() < chance * LOOT * (ch === "d" ? diamonds : 1)) put(x, y, ch); };
     // n blocks of the biome's ground from x (in row y; step: its step blocks, if it has them)
     const ground = (x, n = 1, y = floor, step = false) => {
       for (let i = 0; i < n; i++) { const w = worldAt(x + i); put(x + i, y, (step && w.step) || w.ground); }
@@ -2403,7 +2407,7 @@
         for (const [a, b, lh] of ledges) for (let i = a; i < b; i++) for (let y = floor - lh; y <= floor; y++) ground(x + i, 1, y, true);
         const top = ledges[ledges.length - 1];
         door = x + top[0] + 3;
-        if (rand() < LOOT * 1.5) put(door - 2, floor - h - 2, worldAt(x).loot[0]);
+        if (rand() < LOOT * 1.5 * (worldAt(x).loot[0] === "d" ? diamonds : 1)) put(door - 2, floor - h - 2, worldAt(x).loot[0]);
         // the drop back down: room to land, however you went off the end
         const land = h >= 4 ? 9 : 6;
         ground(x + top[1], land);
@@ -2518,7 +2522,7 @@
     const zones = Array.from({ length: Math.ceil(ENDLESS_W / ZONE) }, (_, i) => order[i % order.length]);
     const worldAt = (x) => biomeOf(zones[Math.min(zones.length - 1, Math.floor(x / ZONE))]);
     const hard = (x) => Math.min(1, x / ENDLESS_HARDEST);
-    const built = buildLevel(ENDLESS_W, worldAt, rand, hard);
+    const built = buildLevel(ENDLESS_W, worldAt, rand, hard, 0, ENDLESS_DIAMONDS);
     // it should build more as you go. The play screen calls extend when
     // you get near the end: the next stretch, built the same way, from the
     // same seed, going on through the biomes.
@@ -2526,7 +2530,7 @@
     const extend = () => {
       const from = end;
       while (zones.length * ZONE < from + ENDLESS_MORE) zones.push(...shuffle(BIOMES.map((b) => b.mega || b.bg)));
-      const c = buildLevel(ENDLESS_MORE, (x) => worldAt(x + from), rand, (x) => hard(x + from), from);
+      const c = buildLevel(ENDLESS_MORE, (x) => worldAt(x + from), rand, (x) => hard(x + from), from, ENDLESS_DIAMONDS);
       c.g[H - 2][2] = AIR; // its start mark: you're already running
       end += ENDLESS_MORE;
       const notes = {};
@@ -2966,7 +2970,7 @@
     wallet.appendChild(have);
     wallet.appendChild(el("p", "hint",
       `Diamonds pay 10 coins, gold 15, emeralds 20. Megatite pays ${MEGATITE_PAYS} megacoins. ` +
-      "You keep what you picked up when you finish the level."));
+      "You keep what you picked up when you finish an official level or the Daily, and in Endless when your run ends. Levels players make don't pay."));
     const conv = el("div", "row tight");
     const toCoins = el("button", "small", `1 megacoin → ${COINS_PER_MEGACOIN} coins`);
     toCoins.disabled = bag.mega < 1;
@@ -6101,7 +6105,7 @@
       const box = el("div", "overlay-msg");
       box.innerHTML = `<div class="big">${record ? "🏆 NEW RECORD!" : "Game over!"}</div>` +
         `<div>You ran <b>${dist}</b> blocks · best ${Math.max(dist, best)}</div>` +
-        `<div>+${S.score} coins from diamonds · you now have ${b.coins} coins</div>`;
+        `<div class="coin-sum">🪙 +${S.score} coins from diamonds</div>`;
       const row = el("div", "row");
       row.style.justifyContent = "center";
       row.style.marginTop = "10px";

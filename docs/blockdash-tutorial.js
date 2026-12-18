@@ -8,7 +8,7 @@ window.BDTutorial = (() => {
     { title: "Moving and jumping", scene: "jump",
       words: "Press Space to jump over holes!" },
     { title: "Stuff to grab", scene: "diamonds",
-      words: "Grab diamonds 💎 as you go. Each one turns into 10 coins when you finish. " +
+      words: "Grab diamonds 💎 as you go. Each one turns into 10 coins when you finish an official level. " +
         "Look out for rods 🪄, pearls 🔮, eyes 👁 and keys 🔑 too!" },
     { title: "Dangers", scene: "spike",
       words: "Try not to get hit by spikes, lava, mobs and TNT!" },

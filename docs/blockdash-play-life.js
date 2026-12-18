@@ -200,9 +200,14 @@ window.BDPlayLife = (S, P, BD) => {
     setBest(bestKey(level), S.score);
     // re-read first: a shield used on the way has already been saved
     Object.assign(bag, loadBag(), { rods: S.rods, pearls: S.pearls, eyes: S.eyes });
-    const won = S.score + (beatGhost ? GHOST_BONUS : 0);
+    // Diamonds (and megacoins) only pay in the game's own levels: the
+    // official ones, the Daily and the Glitch's. Not in levels players make,
+    // where anyone could fill a level with diamonds (his rule, 2026-12-18).
+    const pays = !!(level.builtin || level.daily || level.glitch);
+    const megasWon = pays ? S.megas : 0;
+    const won = (pays ? S.score : 0) + (beatGhost ? GHOST_BONUS : 0);
     bag.coins += won;
-    bag.mega += S.megas;
+    bag.mega += megasWon;
     saveBag(bag);
     jumpBtn.disabled = true;
     explode(S.player.x + PLAYER_W / 2, S.player.y + PLAYER_H / 2,
@@ -221,7 +226,8 @@ window.BDPlayLife = (S, P, BD) => {
       (daily ? `<div class="big" style="font-size:1.1rem">📅 Daily level done! 🔥 ${daily.streak}-day streak · ${daily.lines.join(" · ")}</div>` : "") +
       `<div>Score: ${S.score} · Best: ${getBest(bestKey(level))}</div>` +
       // he found "you now have" confusing (old or new?): so just what you won
-      `<div class="coin-sum">🪙 +${won} coins${S.megas ? ` · Ⓜ +${S.megas} megacoins` : ""}</div>` +
+      (won || megasWon ? `<div class="coin-sum">🪙 +${won} coins${megasWon ? ` · Ⓜ +${megasWon} megacoins` : ""}</div>` : "") +
+      (!pays && (S.score || S.megas) ? `<div class="pause-small">💎 Diamonds turn into coins in official levels</div>` : "") +
       (hasRods || hasPearls || hasEyes
         ? `<div>In your inventory: ${S.rods} 🪄 · ${S.pearls} 🔮 · ${S.eyes} 👁</div>` : "") +
       (chain && chain.count > 1
