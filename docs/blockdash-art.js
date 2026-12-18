@@ -1676,6 +1676,68 @@ window.BDArt = (() => {
     "..a.a.....a.a...",
     "..a.a.....a.a...",
   ], { a: "#ff9800", b: "#ffe9c9", c: "#000000", d: "#a855e8" });
+  // Flying cat (the drawing: a cat with feathery wings on its back),
+  // made from his walking cat. 16 by 16: a cat's height plus room for the
+  // wings. Wings up, then wings down for the flap.
+  const flyCat = paintMap([
+    "....e.e.e.......",
+    "....wewew.......",
+    "....wwwww.......",
+    "....wwwww.......",
+    "....wwwww.......",
+    "......w.........",
+    "a...........a.a.",
+    "aa.........aaaaa",
+    "aaa........aaaaa",
+    ".aaaaaaaaaabcacb",
+    "..aaaaaaaaaabbba",
+    "..aaaaaaaaaabdba",
+    "..aaaaaaaaa.....",
+    "....a.a.a.a.....",
+    "....a.a.a.a.....",
+    "................",
+  ], { a: "#ff9800", b: "#ffe9c9", c: "#000000", d: "#a855e8", w: "#ffffff", e: "#b8c4d6" });
+  const flyCat2 = paintMap([
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "a...........a.a.",
+    "aa.........aaaaa",
+    "aaeeeeee...aaaaa",
+    ".aawwwwwwaabcacb",
+    "..aawwwwaaaabbba",
+    "..aaaaaaaaaabdba",
+    "..aaaaaaaaa.....",
+    "....a.a.a.a.....",
+    "....a.a.a.a.....",
+    "................",
+  ], { a: "#ff9800", b: "#ffe9c9", c: "#000000", d: "#a855e8", w: "#ffffff", e: "#b8c4d6" });
+  // Mysterious potion: a square-shouldered glass bottle (no circles),
+  // its liquid purple here; in play the liquid keeps changing colour
+  const potionBottle = (liquidColors) => paintMap([
+    "................",
+    "......cccc......",
+    "......cccc......",
+    ".....kkkkkk.....",
+    "......kggk......",
+    "......kggk......",
+    "....kkkggkkk....",
+    "...kgggggggwk...",
+    "...kgllllllwk...",
+    "...klllllllgk...",
+    "...kllLllllgk...",
+    "...kllllLllgk...",
+    "...klllllllgk...",
+    "...kgllllllgk...",
+    "....kkkkkkkk....",
+    "................",
+  ], Object.assign({ c: "#a0703a", k: "#2a2a3a", g: "#cfe8f0", w: "#ffffff" }, liquidColors));
+  const mysteryPotion = potionBottle({ l: "#8a3ad0", L: "#d08aff" });
+  // the Grow potion at the end of the Tiny arena: the same bottle, green
+  const growPotion = potionBottle({ l: "#3ac040", L: "#b8ffb0" });
   // Kitten pet: a small one of his cat
   const petKitten = paintMap([
     "............",
@@ -3067,6 +3129,160 @@ window.BDArt = (() => {
     "kkkkkkkkkkkkkkkk",
   ], { k: "#3a0a0a", r: "#c82020", R: "#a01010", y: "#ff6a3a", Y: "#ff9a5a", W: "#fff0c0" });
 
+
+  // ---- the Beach and the Ice caves ----
+  // Sand: pale yellow with darker grains
+  const sandBlock = paintMap([
+    "yyyyYyyyyyyyyYyy",
+    "yYyyyyyyYyyyyyyy",
+    "yyyyyyyyyyyYyyyy",
+    "yyyYyyyyyyyyyyyY",
+    "yyyyyyyYyyyyyyyy",
+    "Yyyyyyyyyyyyyyyy",
+    "yyyyyyyyyyYyyyyy",
+    "yyyyYyyyyyyyyyyy",
+    "yyyyyyyyyyyyyYyy",
+    "yyYyyyyyYyyyyyyy",
+    "yyyyyyyyyyyyyyyy",
+    "yyyyyYyyyyyyYyyy",
+    "Yyyyyyyyyyyyyyyy",
+    "yyyyyyyyyYyyyyyy",
+    "yyyYyyyyyyyyyyYy",
+    "yyyyyyyYyyyyyyyy",
+  ], { y: "#f2dc9b", Y: "#d8bd72" });
+  // Sandstone: smooth on top, then stripy layers
+  const sandstoneBlock = paintMap([
+    "TTTTTTTTTTTTTTTT",
+    "tttttttttttttttt",
+    "ssssssssssssssss",
+    "ssssssssssssssss",
+    "SSSSSSSSSSSSSSSS",
+    "ssssssssssssssss",
+    "sssssSssssssssss",
+    "ssssssssssssssss",
+    "SSSSSSSSSSSSSSSS",
+    "ssssssssssssssss",
+    "ssssssssssSsssss",
+    "ssssssssssssssss",
+    "SSSSSSSSSSSSSSSS",
+    "ssssssssssssssss",
+    "tttttttttttttttt",
+    "TTTTTTTTTTTTTTTT",
+  ], { T: "#f6e4b0", t: "#e8cf8a", s: "#dcc07a", S: "#c2a35e" });
+  // Magma: dark rock with glowing orange cracks
+  const magmaBlock = paintMap([
+    "kkkkoOokkkkkkkkk",
+    "kkkkkoOkkkkkkokk",
+    "kkkkkkoOkkkkoOkk",
+    "ookkkkkoOoooOokk",
+    "kOokkkkkkkkkkkkk",
+    "kkOokkkkkkkkkkkk",
+    "kkkOoooOkkkkkkoo",
+    "kkkkkkkOokkkkoOk",
+    "kkkkkkkkOkkkoOkk",
+    "kkkkkkkkoOooOkkk",
+    "kkookkkkkkkkkkkk",
+    "kkkOokkkkkkkkkkk",
+    "kkkkOooookkkkOok",
+    "kkkkkkkkOokkOokk",
+    "okkkkkkkkOooOkkk",
+    "Ookkkkkkkkkkkkkk",
+  ], { k: "#3a1a14", o: "#ff7a1a", O: "#ffd23a" });
+  // Cactus: a green post with stripes and little spines
+  const cactusBlock = paintMap([
+    "....wgGGGGgw....",
+    "....gGgGGgGg....",
+    "...wgGgGGgGgw...",
+    "....gGgGGgGg....",
+    "....gGgGGgGg....",
+    "...wgGgGGgGgw...",
+    "....gGgGGgGg....",
+    "....gGgGGgGg....",
+    "...wgGgGGgGgw...",
+    "....gGgGGgGg....",
+    "....gGgGGgGg....",
+    "...wgGgGGgGgw...",
+    "....gGgGGgGg....",
+    "....gGgGGgGg....",
+    "...wgGgGGgGgw...",
+    "....gGgGGgGg....",
+  ], { g: "#1f7a2e", G: "#3fae4a", w: "#f4f0c8" });
+  // Ice: pale blue with white shine streaks
+  const iceBlock = paintMap([
+    "IIIIIIIIIIIIIIII",
+    "IiiiiiiiiiiiiiwI",
+    "IiwwiiiiiiiiiiiI",
+    "IiiwwiiiiiiiiiiI",
+    "IiiiwiiiiiiiiiiI",
+    "IiiiiiiiiiiwiiiI",
+    "IiiiiiiiiiwwiiiI",
+    "IiiiiiiiiwwiiiiI",
+    "IiiiiiiiiiiiiiiI",
+    "IiiwiiiiiiiiiiiI",
+    "IiwwiiiiiiiiiiiI",
+    "IiwiiiiiiiiwwiiI",
+    "IiiiiiiiiiiiwwiI",
+    "IiiiiiiiiiiiiiiI",
+    "IiiiiiiiiiiiiiiI",
+    "IIIIIIIIIIIIIIII",
+  ], { I: "#7ab8e8", i: "#b4dcf8", w: "#f2faff" });
+  // Brittle ice: ice with dark cracks all over
+  const brittleIceBlock = paintMap([
+    "IIIIIIIIIIIIIIII",
+    "IiiiciiiiiiiiiiI",
+    "IiiiicciiiiciiiI",
+    "IiiiiiciiiciiiiI",
+    "IiiiiiicccicciiI",
+    "IciiiiiciiiiiciI",
+    "IicciiiciiiiiiiI",
+    "IiiicccciiiiiiiI",
+    "IiiiiiiciiiiiiiI",
+    "IiiiiiiicciiiiiI",
+    "IiiciiiiiiccciiI",
+    "IiiicciiiiiiiicI",
+    "IiiiiicccciiiiiI",
+    "IiiiiiiiiiciiiiI",
+    "IiiiiiiiiiiciiiI",
+    "IIIIIIIIIIIIIIII",
+  ], { I: "#7ab8e8", i: "#c4e4fa", c: "#3a6a98" });
+  // Icicle: hanging from the cave roof, pointy at the bottom
+  const icicleBlock = paintMap([
+    "wwwwwwwwwwwwwwww",
+    ".iiwi....iiwii..",
+    ".iiwi....iiwii..",
+    "..iw.....iiwi...",
+    "..iw......iw....",
+    "..iw......iw....",
+    "...w......iw....",
+    "...w.......w....",
+    "...........w....",
+    "...........w....",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+  ], { i: "#9ad0f4", w: "#eef8ff" });
+  // Ice crystal: a cluster of sharp blue crystals
+  const iceCrystalBlock = paintMap([
+    "................",
+    ".......w........",
+    "......wcw.......",
+    "......wcw.......",
+    "......cCc...w...",
+    "..w...cCc..wcw..",
+    ".wcw..cCc..wcw..",
+    ".wcw.cCCCc.cCc..",
+    ".cCc.cCCCc.cCc..",
+    ".cCc.cCCCccCCc..",
+    "cCCCccCCCccCCCc.",
+    "cCCCccCCCccCCCc.",
+    "cCCCCcCCCcCCCCc.",
+    "cCCCCCCCCCCCCCcc",
+    "CCCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCCC",
+  ], { w: "#ffffff", c: "#8ae4ff", C: "#2a9ad8" });
   // Cobweb: a white web, see-through between the threads
   const cobweb = paintMap([
     "w..............w",
@@ -3589,6 +3805,27 @@ window.BDArt = (() => {
     ".c..m..k..",
   ], { m: "#ff2bd6", c: "#21e6ff", k: "#111111", w: "#ffffff" });
 
+  // the homepage's mouse pointer: the classic pixel arrow (pickright2.com's
+  // front page shows it bigger; it's here so it can be repainted)
+  const mousePointer = paintMap([
+    "B..........",
+    "BB.........",
+    "BWB........",
+    "BWWB.......",
+    "BWWWB......",
+    "BWWWWB.....",
+    "BWWWWWB....",
+    "BWWWWWWB...",
+    "BWWWWWWWB..",
+    "BWWWWWWWWB.",
+    "BWWWWWBBBBB",
+    "BWWBWWB....",
+    "BWB.BWWB...",
+    "BB..BWWB...",
+    "B....BWWB..",
+    ".....BBB...",
+  ], { B: "#111111", W: "#ffffff" });
+
   // The armor you get for escaping the Galactic Monstrosity, drawn over the
   // player (same size): a starry helmet, chestplate and boots.
   const armorSuit = paintMap([
@@ -3833,6 +4070,9 @@ window.BDArt = (() => {
     "\u01b0": scratchPost,
     "\u01b1": catSleep,
     "\u01b2": catWalk,
+    "\u020b": flyCat,
+    "\u020c": mysteryPotion,
+    "\u020d": growPotion,
     "\u01b3": wallJumpPower,
     "\u01b4": nineLivesPower,
     "\u01b5": fish,
@@ -3899,6 +4139,14 @@ window.BDArt = (() => {
     "\u0200": pistonHead,
     "\u0201": redEnergy,
     "\u0202": cobweb,
+    "\u0203": sandBlock,
+    "\u0204": sandstoneBlock,
+    "\u0205": magmaBlock,
+    "\u0206": cactusBlock,
+    "\u0207": iceBlock,
+    "\u0208": icicleBlock,
+    "\u0209": iceCrystalBlock,
+    "\u020a": brittleIceBlock,
     "\u01fa": signBlock,
     "\u01e0": castleWall,
     "\u01e1": battlements,
@@ -3917,6 +4165,7 @@ window.BDArt = (() => {
     petHorse,
     catWalk2,
     catScared,
+    flyCat2,
     "\u0197": wireRed,
     "\u019d": wireGreen,
     "\u019e": wireBlue,
@@ -3936,6 +4185,7 @@ window.BDArt = (() => {
     swordIron: swordIron,
     swordDiamond: swordDiamond,
     shield: shield,
+    mousePointer: mousePointer,
     coin: coin,
     megacoin: megacoin,
     P: spawnMark,
@@ -4046,6 +4296,10 @@ window.BDArt = (() => {
     { key: "\u01b2", label: "Cat" },
     { key: "catWalk2", label: "Cat (other step)" },
     { key: "catScared", label: "Cat (scared)" },
+    { key: "\u020b", label: "Flying cat" },
+    { key: "flyCat2", label: "Flying cat (wings down)" },
+    { key: "\u020c", label: "Mysterious potion" },
+    { key: "\u020d", label: "Grow potion" },
     { key: "\u01b3", label: "Wall jump power" },
     { key: "\u01b4", label: "Nine lives power" },
     { key: "\u01b5", label: "Fish" },
@@ -4106,6 +4360,14 @@ window.BDArt = (() => {
     { key: "\u0200", label: "Piston head" },
     { key: "\u0201", label: "Red energy block" },
     { key: "\u0202", label: "Cobweb" },
+    { key: "\u0203", label: "Sand" },
+    { key: "\u0204", label: "Sandstone" },
+    { key: "\u0205", label: "Magma" },
+    { key: "\u0206", label: "Cactus" },
+    { key: "\u0207", label: "Ice" },
+    { key: "\u0208", label: "Icicle" },
+    { key: "\u0209", label: "Ice crystal" },
+    { key: "\u020a", label: "Brittle ice" },
     { key: "\u01fa", label: "Sign" },
     { key: "\u01e0", label: "Castle wall" },
     { key: "\u01e1", label: "Battlements" },
@@ -4154,6 +4416,7 @@ window.BDArt = (() => {
     { key: "swordIron", label: "Iron sword" },
     { key: "swordDiamond", label: "Diamond sword" },
     { key: "shield", label: "Shield" },
+    { key: "mousePointer", label: "Mouse pointer" },
     { key: "P", label: "Start" },
     { key: "cloud", label: "Cloud" },
     { key: "explosion1", label: "Boom 1" },
@@ -4625,7 +4888,9 @@ window.BDArt = (() => {
       const h = size * (0.88 + 0.12 * Math.sin(time * 14 + x * 0.3));
       return blit(ctx, sp, x, y + size - h, size, h);
     }
-    if (ch === "E") {
+    // a block a player made from the End portal stays still (like the nether
+    // portal essence): only the real End portal gives off sparkles
+    if (ch === "E" && !CUSTOM[key]) {
       blit(ctx, sp, x, y, size, size);
       // a few sparkles drifting out of the portal
       ctx.fillStyle = "#dcb6ff";
@@ -4683,6 +4948,8 @@ window.BDArt = (() => {
     { key: "castle", label: "🏰 Castle" },
     { key: "deepdark", label: "🌑 Deep Dark" },
     { key: "sift", label: "🌸 The Sift" },
+    { key: "beach", label: "🏖 Beach" },
+    { key: "icecaves", label: "🧊 Ice caves" },
     // mega: bought in the shop, then pickable in the Level Maker
     { key: "megaOverworld", label: "✨ Mega Overworld", mega: true, base: "overworld" },
     { key: "megaNether", label: "✨ Mega Nether", mega: true, base: "nether" },
@@ -5252,6 +5519,29 @@ window.BDArt = (() => {
       }
       jagged(ctx, W, 0, 1, scroll, 0.3, ts, ts * 0.4, ts * 1.2, 11, "#0f2228");
       jagged(ctx, W, groundY, -1, scroll, 0.3, ts, ts * 0.6, ts * 1.6, 23, "#0f2228");
+    } else if (kind === "beach") {
+      // the Beach: a hot blue sky, a big sun, and sand dunes far off
+      ctx.fillStyle = skyGrad(ctx, H, "#3aa0f0", "#bfe8ff");
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = "#fff2a0";
+      ctx.fillRect(W * 0.78, H * 0.1, ts * 1.6, ts * 1.6);
+      ctx.fillStyle = "#ffd84a";
+      ctx.fillRect(W * 0.78 + ts * 0.2, H * 0.1 + ts * 0.2, ts * 1.2, ts * 1.2);
+      jagged(ctx, W, groundY, -1, scroll, 0.15, ts * 2, ts * 1.2, ts * 2.2, 7, "#f0d898");
+      jagged(ctx, W, groundY, -1, scroll, 0.35, ts * 1.5, ts * 0.5, ts * 1.2, 19, "#e2c278");
+    } else if (kind === "icecaves") {
+      // the Ice caves: dark blue, with icy roof and floor and sparkles
+      ctx.fillStyle = skyGrad(ctx, H, "#0c1c3a", "#1e4878");
+      ctx.fillRect(0, 0, W, H);
+      for (let i = 0; i < 30; i++) {
+        const x = wrapX(i * 89, scroll, 0.2, W + 40, 20);
+        const y = (i * 47) % H;
+        const glow = 0.3 + 0.7 * Math.abs(Math.sin(t * 1.1 + i * 2));
+        ctx.fillStyle = `rgba(200, 240, 255, ${(0.5 * glow).toFixed(2)})`;
+        ctx.fillRect(x, y, 3, 3);
+      }
+      jagged(ctx, W, 0, 1, scroll, 0.3, ts, ts * 0.5, ts * 1.6, 13, "#3a78b0");
+      jagged(ctx, W, groundY, -1, scroll, 0.3, ts, ts * 0.6, ts * 1.5, 29, "#3a78b0");
     } else if (kind === "sift") {
       // the Sift: a turquoise sky over pink hills, with floating souls
       ctx.fillStyle = skyGrad(ctx, H, "#2ad0c8", "#a8fff0");

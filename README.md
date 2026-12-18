@@ -66,6 +66,12 @@ Block rules:
 | Boss platform | Boss arena only. Solid only while the boss's climb stage is on. The Level Maker's **💥 Boss arena** button switches from the level to its one-screen arena, where you can place these and most other blocks. While the arena is showing, the Background buttons set the arena's own background, separate from the level's |
 | Boss portal | Use it instead of the End portal. Walking in swaps the level for a one-screen arena: a dragon flies in and is blown up, and the TNT Mech walks out of the smoke (jump skips the intro). You move freely with ◀ ▶. The boss cycles three 9-second attacks: TNT rains down (red marks show where), platforms appear so you can climb up and stomp its head, then its shooter arm fires stars straight at where you are. Five stomps wins the level (fewer with a sword from the Shop); it gets faster after each one. Its spike arm is deadly, and dying restarts the fight, not the level |
 | Bush | Decoration only |
+| Sand / Sandstone | The Beach's ground and stripy stone |
+| Magma | Sits in the floor and burns you like lava |
+| Cactus / Ice crystal | Touch one and you're deleted, like a spike |
+| Ice | The Ice caves' ground (not slippery) |
+| Icicle | Decoration, hanging from the Ice caves' roof |
+| Brittle ice | Holds you for a moment after you stand on it, then breaks |
 | Mega TNT / Mega slime / Mega bush | Mega blocks. Mega TNT goes off when you come within a block of it; Mega slime bounces you much higher; Mega bush is a bush in bloom. Each must be bought in the Shop (30 megacoins) before it can be placed in the Level Maker. Anyone can play a level that uses them |
 | Doors | Two blocks tall. Normal, Nether, End and Mushroom doors swing open as you reach them; the Mechanical door opens from a couple of blocks away; the Upgraded door needs a Key (found in the same level) |
 | Shop | On the menu's Inventory panel. Coin shop: Stone / Iron / Diamond sword (10 / 20 / 40 coins) cut the boss from 5 stomps to 4 / 3 / 2, and a Shield (50 coins) saves you once from a mob hit (blazes, fireballs, end mobs, the boss), then is used up. Megacoin shop: mega blocks (30 megacoins each). Every ordinary block has a glowing mega version; some have a power: gems pay double, rods/pearls/eyes count double, lightning and wither rose last twice as long, mega lava, fire and End TNT get you from a block away, and mega wings add a ⚡ Boost (button or Shift). 1 megacoin converts to 2 coins and back |
@@ -176,3 +182,7 @@ cd docs && python3 -m http.server 8000
 ```
 
 Then open http://localhost:8000.
+
+Or start every server at once with `npm run servers`: the game on port 8765,
+the robot replay viewer on 8766, and the admin pages on 8790 (from
+`../pickright2-backend`; they need `aws login`). Ctrl+C stops them all.

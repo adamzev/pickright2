@@ -274,6 +274,8 @@ window.BDPlayHazards = (S, P, BD) => {
   const updateCritters = (dt) => {
     const p = S.player;
     if (S.hurtT > 0) S.hurtT -= dt;
+    P.tinyStep(dt); // the Mysterious potion and the Tiny arena (blockdash-play-tiny.js)
+    P.flyCatStep(dt); // flying cats, thrown fish and the diamonds they give (blockdash-play-flycat.js)
     const born = [];
     for (const c of S.critters) {
       if (c.gone) continue;

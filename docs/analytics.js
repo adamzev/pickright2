@@ -12,7 +12,9 @@
   // screen sends its own page view (see page below), so the page itself
   // doesn't send one too.
   const blockDash = /blockdash/.test(location.pathname);
-  const pickRight = /^\/(index\.html)?$/.test(location.pathname);
+  // (the game moved off the front page, which is now the homepage: an
+  // ordinary page that sends its own page view)
+  const pickRight = /^\/pickright2\.html$/.test(location.pathname);
 
   let send = () => {};
   if (live) {

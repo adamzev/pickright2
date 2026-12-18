@@ -7,9 +7,9 @@ window.BDPlayPhysics = (S, P, BD) => {
   "use strict";
   const SPACE_FLY_V = 6; // how fast you float up or down in Meteor dodge
   const {
-    AIR, baseOf, BG_CHANGE, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
+    AIR, baseOf, BG_CHANGE, BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
     CAT_BED_BOUNCE, CAT_DOOR, CATNIP, CHEST, CHEST_OPEN, clamp, CLIMB_V, CLIMBABLE, COBWEB,
-    COIN_VALUE, COYOTE, CRASH, dailyNote, DEEP_PORTAL, DOOR_REACH, EFFECT_TIME, ELEV_DOOR,
+    COIN_VALUE, COYOTE, FISH, CRASH, dailyNote, DEEP_PORTAL, DOOR_REACH, EFFECT_TIME, ELEV_DOOR,
     ELEVATOR, FLIP, FLY_THRUST, FLY_UP_V, GLIDE_FALL, GLITCH_END, GLITCH_STONE, GOLD_APPLE,
     GRAVITY, H, HARM_VOID, isDoor, isHiddenTnt, isLava, isSolid, JUMP_BUFFER, JUMP_V, KEY,
     lapSpeed, LEVER, LEVER_ON, MEGA_BASE, MEGA_BLAST, MEGA_BOUNCE_V, MEGATITE_PAYS, MINIGAME,
@@ -341,6 +341,12 @@ window.BDPlayPhysics = (S, P, BD) => {
       if (S.grid[row] && CLIMBABLE.includes(S.grid[row][S.climb])) S.player.vy = -CLIMB_V;
       else { S.climb = null; S.player.vy = -JUMP_V * 0.45; }
     } else S.player.vy += GRAVITY * dt;
+    if (S.flying && S.wingsOff != null && S.player.x >= S.wingsOff) {
+      S.flying = false;
+      S.wingsOff = null;
+      setBoost(false);
+      toast("Wings off!");
+    }
     if (S.flying) {
       if (S.holding) {
         S.player.vy = Math.max(S.player.vy - FLY_THRUST * dt, -FLY_UP_V);
@@ -429,6 +435,24 @@ window.BDPlayPhysics = (S, P, BD) => {
       }
     }
 
+    // Brittle ice: each block you stand on starts cracking, and breaks
+    // BRITTLE_TIME later (whether you're still on it or not)
+    if (S.player.onGround) {
+      const fy = Math.floor(S.player.y + PLAYER_H + 0.05);
+      for (let x = cx0; x <= cx1; x++) {
+        if (S.grid[fy] && S.grid[fy][x] === BRITTLE_ICE && S.cracks[x + "," + fy] === undefined) S.cracks[x + "," + fy] = 0;
+      }
+    }
+    for (const k in S.cracks) {
+      S.cracks[k] += dt;
+      if (S.cracks[k] < BRITTLE_TIME) continue;
+      const [bx, by] = k.split(",").map(Number);
+      delete S.cracks[k];
+      if (S.grid[by][bx] !== BRITTLE_ICE) continue;
+      S.grid[by][bx] = AIR;
+      sparkle(bx + 0.5, by + 0.5, ["#c4e4fa", "#ffffff", "#3a6a98"]);
+    }
+
     S.coyote = S.player.onGround ? COYOTE : Math.max(0, S.coyote - dt);
     if (S.buffer > 0) {
       S.buffer -= dt;
@@ -476,7 +500,7 @@ window.BDPlayPhysics = (S, P, BD) => {
         if (ch === "t" || ch === "T") { boom(); return; }
         if (ch === "8") { boom("megaboom"); return; }
         if (isHiddenTnt(ch)) { boom(); return; }
-        if (ch === "A") { die("poof"); return; }
+        if (ch === "A" || ch === CACTUS || ch === ICE_CRYSTAL) { die("poof"); return; }
         if (ch === HARM_VOID) { die("delete"); return; }
         if (CLIMBABLE.includes(ch) && S.climb == null) { S.climb = x; S.rot = 0; }
         if (ch === WALL_JUMP) {
@@ -574,7 +598,7 @@ window.BDPlayPhysics = (S, P, BD) => {
           S.grid[y][x] = AIR;
           setFree(true);
         }
-        if (ch === "F" || isLava(ch)) {
+        if (ch === "F" || ch === MAGMA || isLava(ch)) {
           die("burn");
           return;
         }
@@ -585,7 +609,7 @@ window.BDPlayPhysics = (S, P, BD) => {
           setBoost(false);
           setFree(false); // like wings, free moving ends at a save point
           S.grid[y][x] = "checkpointOn";
-          S.checkpoint = { x, y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, grid: S.grid.map((r) => r.slice()), bg: S.bgNow, yarn: S.yarnGot };
+          S.checkpoint = { x, y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.grid.map((r) => r.slice()), bg: S.bgNow, yarn: S.yarnGot };
           // glitchy iron still falling goes back where it is, to fall again after a respawn
           for (const f of S.fallers) {
             const fy = Math.floor(f.y);
@@ -597,7 +621,8 @@ window.BDPlayPhysics = (S, P, BD) => {
           S.grid[y][x] = AIR;
           S.score += COIN_VALUE[ch] * megaTimes(x, y);
           scoreEl.textContent = "💎 " + S.score;
-          if (ch === "d") { window.BDBadges.add("diamonds", megaTimes(x, y)); dailyNote("diamond", megaTimes(x, y)); }
+          if (baseOf(ch) === FISH) { S.fish += megaTimes(x, y); P.showFish(); } // and you keep it, for a Flying cat
+          if (ch === "d" && !S.creative) { window.BDBadges.add("diamonds", megaTimes(x, y)); dailyNote("diamond", megaTimes(x, y)); }
           if (petBase) window.BDMusic.sfx(PET_SOUND[petBase]);
         } else if (ch === "@") {
           S.grid[y][x] = AIR;
@@ -656,6 +681,9 @@ window.BDPlayPhysics = (S, P, BD) => {
           S.grid[y][x] = AIR;
           S.flying = true;
           if (megaAt(x, y)) setBoost(true);
+          // Endless and the Daily have no save points: the next gate takes them off
+          const gate = level.gates && level.gates.find((g) => g > x); // each gate's doorway
+          S.wingsOff = gate != null ? gate : null;
         } else if (ch === "E") {
           win();
           return;

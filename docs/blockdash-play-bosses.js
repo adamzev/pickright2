@@ -27,7 +27,7 @@ window.BDPlayBosses = (S, P, BD) => {
     [S.template, S.looks] = strip(g);
     S.width = g[0].length; // the crash arena can be longer than one screen
     S.spawn = findSpawn(S.template);
-    S.checkpoint = { x: S.spawn.x, y: S.spawn.y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, grid: S.template.map((r) => r.slice()) };
+    S.checkpoint = { x: S.spawn.x, y: S.spawn.y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.template.map((r) => r.slice()) };
     S.inBoss = true;
     S.attempts--; // stepping through the portal isn't a new attempt
     reset();

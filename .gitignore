@@ -12,3 +12,6 @@ wheels/
 # Node (for the replay test)
 node_modules/
 robot/replays/
+
+# Minecraft add-on builds
+minecraft/out/

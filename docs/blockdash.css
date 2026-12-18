@@ -40,13 +40,23 @@ body { display: flex; justify-content: center; }
   gap: 12px;
 }
 
+/* Every screen's heading: the homepage title's pixel font (his pick,
+   2026-12-17), in the game's green */
 h1 {
   margin: 0;
-  font-size: 1.6rem;
-  letter-spacing: 2px;
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-weight: 400;
+  font-size: 1.25rem;
+  line-height: 1.4;
   text-transform: uppercase;
   color: var(--grass);
   text-shadow: 3px 3px 0 #1d3a12;
+}
+/* the game's own name on the main menu gets the homepage title's whole look:
+   gold, with a stepped brown 3D shadow */
+h1.game-title {
+  color: #ffd54a;
+  text-shadow: 1px 1px 0 #c98a1a, 2px 2px 0 #a8743d, 3px 3px 0 #8a5a2a, 4px 4px 0 #5a3a17;
 }
 
 h2 {
@@ -124,7 +134,50 @@ button.small { padding: 7px 10px; font-size: 0.75rem; }
 button.wide { width: 100%; text-align: center; }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 
-input[type="text"] {
+/* the game's menu: PLAY | ME | SHOP | MAKE tabs (his pick, 2026-12-18) */
+.menu-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 8px; border-bottom: 4px solid var(--grass); }
+.menu-tabs button { flex: 1 1 120px; margin: 0; font-family: "Press Start 2P", ui-monospace, monospace; font-size: 0.8rem; padding: 14px 10px; }
+.menu-tabs button.on { background: var(--grass); color: #10240a; border-top-color: #8ddc63; border-left-color: #8ddc63; border-bottom-color: var(--grass); border-right-color: var(--grass-dk); }
+/* Play's search box: thin, close to the tabs and the levels */
+/* the menus' search box with the Creative switch on its right */
+.search-row { display: flex; align-items: stretch; gap: 8px; margin-bottom: 10px; }
+.search-row input { flex: 1; min-width: 0; }
+.search-row button { margin: 0; flex: none; }
+/* Play's: thin, close to the tabs and the levels */
+.search-row.menu-search { margin-bottom: 8px; }
+.search-row.menu-search input[type="search"] { padding: 4px 10px; }
+.search-row.menu-search button { padding-top: 4px; padding-bottom: 4px; }
+/* Play: the levels, with Endless, Daily and the players' levels beside them */
+.menu-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; align-items: start; }
+.menu-cols > .panel, .menu-side > .panel { margin-top: 0; }
+.menu-side { display: flex; flex-direction: column; gap: 14px; }
+@media (max-width: 760px) { .menu-cols { grid-template-columns: minmax(0, 1fr); } }
+/* a level's first screen, wide, in the levels list */
+.level-pic { flex: none; width: 180px; aspect-ratio: 3 / 1; overflow: hidden; background: #111118; border: 2px solid #191922; }
+.level-pic img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 20% 70%; }
+.menu-cols .level-card { flex-wrap: nowrap; }
+/* the Level Maker's own levels: one row, the move arrows stacked small on the
+   left, Delete apart at the far end behind a line (his pick, 2026-12-18) */
+.level-card.my-level { flex-wrap: nowrap; gap: 6px; }
+.level-card.my-level .name { min-width: 0; }
+.level-card.my-level button { flex: none; white-space: nowrap; padding-left: 9px; padding-right: 9px; }
+.card-move { display: flex; flex-direction: column; gap: 2px; flex: none; }
+.card-move button { margin: 0; padding: 1px 7px !important; font-size: 0.6rem; min-height: 0; line-height: 1.2; }
+.card-sep { flex: none; align-self: stretch; width: 3px; margin: 0 10px; background: var(--border); }
+@media (max-width: 760px) { .level-card.my-level { flex-wrap: wrap; } .card-sep { display: none; } }
+/* a level that isn't open yet: grey, with what opens it */
+.level-card.locked { opacity: 0.6; }
+.level-card.locked .level-pic img { filter: grayscale(1) brightness(0.7); }
+.lock-note { flex: none; max-width: 150px; font-size: 0.75rem; color: var(--dim); text-align: right; }
+.menu-cols .level-card .name { min-width: 0; }
+@media (max-width: 420px) { .level-pic { width: 96px; } .menu-cols .level-card { flex-wrap: wrap; } .menu-cols .level-card .name { min-width: 5.5em; word-break: normal; } }
+/* Me: how many badges, as a bar */
+.badge-bar { flex: 1; min-width: 120px; height: 16px; background: #15151c; border: 2px solid var(--border); }
+.badge-bar > div { height: 100%; background: var(--gold); }
+
+/* typing boxes, search boxes too: dark, like the rest of the game */
+input[type="text"],
+input[type="search"] {
   font-family: inherit;
   font-size: 0.9rem;
   color: var(--fg);
@@ -136,6 +189,9 @@ input[type="text"] {
   min-width: 0;
   flex: 1;
 }
+
+input[type="search"]::placeholder { color: #8a8fa3; }
+input[type="search"]::-webkit-search-cancel-button { filter: invert(1); }
 
 textarea {
   font-family: inherit;
@@ -298,6 +354,38 @@ button.tool-btn.sel {
 .play-hud .score { color: var(--diamond); }
 .play-hud .att { color: var(--dim); }
 
+/* the play screen's slim bar: name, Level i of n, counters, Pause, Fullscreen */
+.play-bar { flex-wrap: nowrap; gap: 14px; align-items: center; }
+.play-bar h1 { font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.play-bar .play-step { margin: 0; white-space: nowrap; flex: none; }
+.play-bar .play-hud { flex: 0 1 auto; justify-content: flex-start; gap: 14px; white-space: nowrap; min-width: 0; overflow: hidden; }
+.play-bar button { flex: none; margin: 0; }
+.play-wrap > .panel { padding-top: 0; margin-top: 8px; }
+.play-wrap .progress { height: 6px; border: 0; margin: 0; }
+/* the game, with Level Complete and Pause laid over it */
+.play-stage { position: relative; }
+.play-msg { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
+  padding: 12px; margin: 0 !important; background: rgba(13, 13, 24, 0.55); }
+.play-msg:empty { display: none; }
+.play-msg .overlay-msg, .play-pause .overlay-msg { max-width: 560px; width: 100%; box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.5); }
+.coin-sum { margin-top: 4px; color: var(--gold); }
+.play-pause { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center;
+  padding: 12px; background: rgba(13, 13, 24, 0.7); }
+.play-pause[hidden] { display: none; }
+.play-pause .overlay-msg { background: var(--panel); border-color: var(--border); }
+.pause-small { font-size: 0.75rem; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; }
+.pause-help { font-size: 0.8rem; color: var(--dim); margin: 10px 0; }
+.play-pause .play-stats { justify-content: center; margin: 6px 0 10px; }
+/* JUMP: only on touch screens (a mouse clicks the game, a keyboard has SPACE) */
+@media (hover: hover) and (pointer: fine) { #jump-btn { display: none; } }
+/* Fullscreen: the bar and the game fill the screen, the game as big as fits */
+html:fullscreen { zoom: 1 !important; }
+html:fullscreen .play-wrap { position: fixed; inset: 0; z-index: 40; background: var(--bg); padding: 8px 16px;
+  display: flex; flex-direction: column; }
+html:fullscreen .play-wrap > .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 0; background: none; padding: 0; }
+html:fullscreen .play-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+html:fullscreen #play-canvas { width: 100%; height: 100%; object-fit: contain; background: transparent; border: 0; }
+
 /* "Level 2 of 5" while running a chained series */
 .play-step {
   margin-top: 6px;
@@ -391,7 +479,7 @@ button.tool-btn.sel {
 
 @media (max-width: 420px) {
   html, body { font-size: 15px; }
-  h1 { font-size: 1.25rem; }
+  h1 { font-size: 1rem; }
   .palette { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); }
 }
 
@@ -433,6 +521,11 @@ button.tool-btn.sel {
   border: 3px solid #4a4a5a;
 }
 .shop-item canvas { image-rendering: pixelated; flex: none; }
+
+/* a featured level's small picture in 🌍 Levels by players: its first screen */
+.gallery-pic-box { flex: none; width: 128px; aspect-ratio: 16 / 9; background: #111118; }
+.gallery-pic-box:empty::after { content: "…"; display: block; padding: 4px 8px; color: #777; }
+.shop-item canvas.gallery-pic { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: auto; }
 
 /* ---------- badges ---------- */
 .badge-pop {

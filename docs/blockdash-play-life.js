@@ -12,7 +12,7 @@ window.BDPlayLife = (S, P, BD) => {
   } = BD;
   const {
     bag, chain, endRun, fromEditor, hasEyes, hasPearls, hasRods, jumpBtn, level, msgSlot,
-    onExit, petBase, reset, shieldEl, showItems, sword
+    onExit, petBase, reset, shieldEl, showItems, sword, tellOnce
   } = P;
 
   const explode = (cx, cy, colors) => {
@@ -103,11 +103,12 @@ window.BDPlayLife = (S, P, BD) => {
     if (S.state !== "run") return;
     if (byMob && shielded()) return;
     if (S.nineT > 0) return; // a life just saved you: a moment to get clear
-    if (S.nineLives > 0 || S.apples > 0) {
+    if (S.creative || S.nineLives > 0 || S.apples > 0) {
       // Nine lives (or a golden apple): this one doesn't count. Bounce back
       // (or, falling, go back to where you last stood). An apple goes first.
-      const apple = S.apples > 0;
-      if (apple) S.apples--; else S.nineLives--;
+      // Creative mode has endless lives: nothing gets used up.
+      const apple = !S.creative && S.apples > 0;
+      if (S.creative) { /* infinite lives */ } else if (apple) S.apples--; else S.nineLives--;
       S.nineT = NINE_SAFE;
       // back to the last ground you stood on, a little way back, so a pit,
       // lava or a wall can't keep you stuck. A mob's hit just knocks you back.
@@ -116,6 +117,7 @@ window.BDPlayLife = (S, P, BD) => {
       } else { S.knock = -6; S.player.vy = -JUMP_V * 0.6; }
       S.climb = null;
       sparkle(S.player.x + PLAYER_W / 2, S.player.y + PLAYER_H / 2, ["#ff9800", "#ffd54a", "#ffffff"]);
+      if (S.creative) { tellOnce("creativeLife", "🎨 Creative: infinite lives!"); return; }
       toast(apple ? "🍎 The golden apple saved you!"
         : S.nineLives ? `😺 Saved! ${S.nineLives} li${S.nineLives === 1 ? "fe" : "ves"} left` : "😺 Saved! That was your last extra life");
       return;
@@ -141,6 +143,25 @@ window.BDPlayLife = (S, P, BD) => {
     jumpBtn.disabled = true;
   };
 
+  // Creative mode's win: just for fun, so no coins, badges, best score or ghost
+  const creativeWin = () => {
+    S.state = "win";
+    jumpBtn.disabled = true;
+    explode(S.player.x + PLAYER_W / 2, S.player.y + PLAYER_H / 2, ["#4fe0d8", "#b6fffa", "#ffd54a", "#c58bff"]);
+    const box = el("div", "overlay-msg");
+    box.innerHTML = `<div class="big">🎨 Creative: level done!</div><div>Creative mode doesn't give coins or badges.</div>`;
+    const row = el("div", "row");
+    row.style.justifyContent = "center";
+    const again = el("button", "green small", "▶ Play again");
+    again.onclick = () => reset(true);
+    const out = el("button", "small", "← Levels");
+    out.onclick = () => { P.stop(); onExit(); };
+    row.append(again, out);
+    box.appendChild(row);
+    msgSlot.innerHTML = "";
+    msgSlot.appendChild(box);
+  };
+
   const boom = (kind) => {
     if (S.state === "run") window.BDBadges.add("tnt");
     die(kind);
@@ -148,6 +169,7 @@ window.BDPlayLife = (S, P, BD) => {
 
   const win = () => {
     if (S.state !== "run") return;
+    if (S.creative) { creativeWin(); return; }
     const beatGhost = endRun(true);
     window.BDStats?.won(level, S.run && S.run.deaths);
     P.counter?.win();
@@ -178,7 +200,8 @@ window.BDPlayLife = (S, P, BD) => {
     setBest(bestKey(level), S.score);
     // re-read first: a shield used on the way has already been saved
     Object.assign(bag, loadBag(), { rods: S.rods, pearls: S.pearls, eyes: S.eyes });
-    bag.coins += S.score + (beatGhost ? GHOST_BONUS : 0);
+    const won = S.score + (beatGhost ? GHOST_BONUS : 0);
+    bag.coins += won;
     bag.mega += S.megas;
     saveBag(bag);
     jumpBtn.disabled = true;
@@ -197,8 +220,8 @@ window.BDPlayLife = (S, P, BD) => {
       (beatGhost ? `<div class="big" style="font-size:1.1rem">👻 NEW BEST! You beat your ghost! +${GHOST_BONUS} coins</div>` : "") +
       (daily ? `<div class="big" style="font-size:1.1rem">📅 Daily level done! 🔥 ${daily.streak}-day streak · ${daily.lines.join(" · ")}</div>` : "") +
       `<div>Score: ${S.score} · Best: ${getBest(bestKey(level))}</div>` +
-      `<div>+${S.score} coins${S.megas ? ` · +${S.megas} megacoins` : ""} · ` +
-      `you now have ${bag.coins} coins${bag.mega ? ` and ${bag.mega} megacoins` : ""}</div>` +
+      // he found "you now have" confusing (old or new?): so just what you won
+      `<div class="coin-sum">🪙 +${won} coins${S.megas ? ` · Ⓜ +${S.megas} megacoins` : ""}</div>` +
       (hasRods || hasPearls || hasEyes
         ? `<div>In your inventory: ${S.rods} 🪄 · ${S.pearls} 🔮 · ${S.eyes} 👁</div>` : "") +
       (chain && chain.count > 1
@@ -218,7 +241,9 @@ window.BDPlayLife = (S, P, BD) => {
     again.onclick = () => reset(true);
     const out = el("button", "small", fromEditor ? "← Editor" : "← Levels");
     out.onclick = () => { P.stop(); onExit(); };
-    row.append(again, out);
+    // only Next level and Play again (his pick); ← Levels when there's no next
+    // one, and the Level Maker's test play keeps ← Editor. (Pause has ← Levels.)
+    row.append(again, ...(more && !fromEditor ? [] : [out]));
     // a test run of your own level, beaten: a good moment to share it (set by the Level Maker)
     if (fromEditor && level.onShare) {
       const share = el("button", "small", "🌍 Share it");

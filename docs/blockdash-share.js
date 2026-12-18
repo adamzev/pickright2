@@ -6,14 +6,16 @@
 //
 // No accounts. Each shared level comes with a secret "owner key", kept in this
 // browser, which lets it take the level down or send a new version. Players
-// are shown with a made-up name ("Brave Fox 4") they can respin but not type.
+// are shown with a made-up name ("Brave Fox 4"): they pick it from the word
+// lists (or roll one with 🎲) but can't type it.
 //
 // Other players' own blocks come with their level and are only borrowed while
 // it's played (blockdash-art.js borrow / giveBack): never saved, never mixed
 // up with this player's own blocks.
 //
 // Everything here stays hidden until the backend and robot check are set up
-// (window.BDRobot.on()).
+// (window.BDRobot.on()), except on localhost, where it's a preview that sends
+// nothing (window.BDRobot.preview()).
 (() => {
   "use strict";
 
@@ -38,12 +40,12 @@
   const SHARED_KEY = "blockdash_shared_v1"; // [{ id, owner, name, pending }]
   const REPORTED_KEY = "blockdash_reported_v1"; // ids of gallery levels this player reported: once each
   // every grid a level can have
-  const GRIDS = ["rows", "arena", "crashArena", "back", "plains", "mini", "box", "vac"];
+  const GRIDS = ["rows", "arena", "crashArena", "back", "plains", "mini", "box", "vac", "tiny"];
 
   const G = () => window.BDGame;
   const Art = () => window.BDArt;
   const Robot = () => window.BDRobot;
-  const on = () => !!(Robot() && Robot().on());
+  const on = () => !!(Robot() && (Robot().on() || Robot().preview()));
 
   const read = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch (e) { return fallback; } };
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
@@ -130,6 +132,7 @@
     "full-today": "Lots of levels today! Try again tomorrow.",
     "not-yours": "This level was shared from another browser, so it can't be changed from here.",
     "robot-check": "The robot check didn't work. Try again in a moment.",
+    preview: "Preview: nothing was sent. Sharing only works on pickright2.com.",
   };
   const STATUS = {
     pending: "⏳ Waiting for a moderator",
@@ -150,13 +153,36 @@
     const mine = records().find((r) => r.name === lvl.name);
     p.appendChild(el("h2", null, (mine ? "Send a new version of " : "Share ") + lvl.name));
 
+    // The name: three dropdowns (word, animal, number), so a player can pick
+    // their own name, but only from the word lists. 🎲 picks one at random.
     const nameRow = el("div", "row tight");
     nameRow.appendChild(el("span", "hint", "Everyone will see it as made by"));
-    const nameEl = el("b", null, myName());
-    const spin = el("button", "small", "🎲 New name");
-    spin.title = "Pick a different made-up name";
-    spin.onclick = () => { const n = newName(); write(CREATOR_KEY, n); nameEl.textContent = n; };
-    nameRow.append(nameEl, spin);
+    const adjPick = el("select", "music-pick"), animalPick = el("select", "music-pick"), numPick = el("select", "music-pick");
+    adjPick.title = "First word"; animalPick.title = "Animal"; numPick.title = "Number";
+    const fill = (sel, words, now) => {
+      sel.textContent = "";
+      for (const w of words) { const o = el("option", null, w); o.value = w; sel.appendChild(o); }
+      sel.value = words.includes(now) ? now : words[0];
+    };
+    for (const a of ANIMALS.concat(PRAISE_ONLY).sort()) { const o = el("option", null, a); o.value = a; animalPick.appendChild(o); }
+    for (let i = 0; i < 10; i++) { const o = el("option", null, String(i)); o.value = String(i); numPick.appendChild(o); }
+    const showName = (n) => {
+      const [, adj, animal, num] = NAME.exec(n);
+      animalPick.value = animal;
+      // some animals only get the kind words (see PRAISE_ONLY)
+      fill(adjPick, PRAISE_ONLY.includes(animal) ? PRAISE : ADJECTIVES, adj);
+      numPick.value = num;
+    };
+    const keep = () => {
+      showName(adjPick.value + " " + animalPick.value + " " + numPick.value); // fixes the word if the animal changed
+      write(CREATOR_KEY, adjPick.value + " " + animalPick.value + " " + numPick.value);
+    };
+    adjPick.onchange = animalPick.onchange = numPick.onchange = keep;
+    showName(myName());
+    const spin = el("button", "small", "🎲");
+    spin.title = "Pick a name at random";
+    spin.onclick = () => { const n = newName(); write(CREATOR_KEY, n); showName(n); };
+    nameRow.append(adjPick, animalPick, numPick, spin);
     p.appendChild(nameRow);
 
     const art = artFor(lvl);
@@ -216,6 +242,7 @@
       words.append(title, st);
       const down = el("button", "danger small", "Take it down");
       down.onclick = async () => {
+        if (Robot().preview()) { toast(TROUBLE.preview); return; }
         if (!confirm(`Take "${r.name}" out of the gallery? Nobody else will be able to play it.`)) return;
         for (const id of [r.pending, r.id]) if (id) await Robot().call("DELETE", `/levels/${id}`, null, ownerHeader(r));
         write(SHARED_KEY, records().filter((x) => x.id !== r.id));
@@ -272,9 +299,32 @@
     });
   };
 
+  // A featured level's picture: its first screen, drawn by the game. One at a
+  // time: each borrows the level's own blocks while it's drawn.
+  let drawing = Promise.resolve();
+  const picture = (lv, box) => {
+    drawing = drawing.then(async () => {
+      if (!box.isConnected) return; // left the gallery
+      const res = await Robot().call("GET", `/levels/${lv.id}`);
+      if (res.status !== 200 || !box.isConnected) return;
+      try {
+        const lvl = G().decodeLevel(res.body.code);
+        const art = res.body.art ? await G().decodeArt(res.body.art) : {};
+        if (!box.isConnected) return;
+        remap(lvl, Art().borrow(art));
+        const c = G().drawOffPage(G().normalizeLevel(lvl, lv.title), true);
+        if (c) { c.className = "gallery-pic"; box.replaceChildren(c); }
+      } catch (e) { /* no picture: the card still works */ }
+      Art().giveBack();
+    });
+  };
+
   const galleryCard = (lv) => {
     const g = G();
     const card = el("div", "shop-item");
+    // featured ones get a small picture of their start, left of the name
+    const box = lv.status === "featured" ? el("div", "gallery-pic-box") : null;
+    if (box) setTimeout(() => picture(lv, box), 0); // once the card is on the page
     const top = el("div", "row tight");
     const words = el("div");
     words.style.flex = "1";
@@ -311,6 +361,7 @@
           reportBox.innerHTML = "";
           reportBox.appendChild(el("p", "hint", ok ? "Thanks!"
             : res.body.error === "full-today" ? "Lots of reports today. Try again tomorrow."
+            : res.body.error === "preview" ? TROUBLE.preview
             : "Couldn't send that right now. Try again later."));
           if (ok) {
             const ids = read(REPORTED_KEY, []);
@@ -322,7 +373,7 @@
       }
       reportBox.append(btns, check);
     };
-    top.append(words, play, report);
+    top.append(...(box ? [box] : []), words, play, report);
     card.append(top, reportBox);
     return card;
   };

@@ -638,6 +638,9 @@ window.BDPlayDraw = (S, P, BD) => {
     for (let x = startX; x <= endX; x++) {
       for (let y = startY; y <= endY; y++) {
         const ch = S.grid[y][x];
+        // the Tiny arena's giant pixels (blockdash-play-tiny.js); its Grow potion is drawn there too
+        if (ch === BD.TINY_PX || ch === BD.TINY_BG) { P.drawPixel(x, y, (x - S.camX) * TS, y * TS); continue; }
+        if (ch === BD.GROW_POTION) continue;
         if (baseOf(ch) === MINIGAME) {
           drawMiniQuarter(ctx, S.grid, x, y, (x - S.camX) * TS, y * TS, TS);
         } else if (baseOf(ch) === TREE) {
@@ -768,6 +771,8 @@ window.BDPlayDraw = (S, P, BD) => {
         ctx.restore();
       }
     }
+    P.drawFlyCats(); // flying cats, thrown fish and the diamonds they give
+    P.drawPotions(); // Mysterious potions, the drink, and the Tiny arena's Grow potion
     for (const a of S.arrows) {
       const ax = (a.x - S.camX) * TS, ay = a.y * TS;
       ctx.fillStyle = "#8a6a3a";
@@ -845,11 +850,13 @@ window.BDPlayDraw = (S, P, BD) => {
     drawTrail();
     drawPet();
     if (S.state !== "dead") {
-      const k = S.warp ? clamp((S.warp.t / WARP_TIME - 0.7) / 0.3, 0, 1) : 1;
+      const k = (S.warp ? clamp((S.warp.t / WARP_TIME - 0.7) / 0.3, 0, 1) : 1) * (S.shrink || 1); // (shrink: a Mysterious potion)
       if (k > 0) {
         const pw = PLAYER_W * TS * k, ph = PLAYER_H * TS * k;
+        // shrinking keeps your feet where they are
+        const mid = S.shrink < 1 ? (S.player.y + PLAYER_H) * TS - ph / 2 : (S.player.y + PLAYER_H / 2) * TS;
         drawPlayer(ctx, (S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2,
-          (S.player.y + PLAYER_H / 2) * TS - ph / 2, pw, ph, S.rot, hero);
+          mid - ph / 2, pw, ph, S.rot, hero);
         // the armor, worn over your look until it breaks; cat-shaped on the
         // cat and on the Galaxy skin
         if (S.armor > 0) {

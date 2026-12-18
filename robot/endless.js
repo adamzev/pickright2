@@ -2,9 +2,10 @@
 // Robot check for Endless (and the Daily): can every segment be beaten?
 //
 // Endless is built from pieces, a few at a time, with a gate after each
-// segment: a low doorway you can only run through on the floor. Leaving a
-// gate, you're always in the same spot, so each segment can be checked on its
-// own, from just past one gate to the next: if every segment can be beaten,
+// segment: a doorway 2 blocks tall, on the floor or up on a ledge, that you
+// can't jump over. Leaving a gate, you're always in a known spot, so each
+// segment can be checked on its own, from just past one doorway to the next,
+// starting at that doorway's height: if every segment can be beaten,
 // so can any run made of them. That's far quicker than playing 4000 blocks,
 // and a failure points at the piece that broke.
 //
@@ -48,7 +49,7 @@ const human = humanMs ? Math.max(1, Math.round(humanMs * 0.12)) : undefined;
 
 const g = boot();
 const T = g.T;
-const H = 12, FLOOR = H - 1, GATE_W = 8, LAP = 800; // GATE_W and LAP as in blockdash.js
+const LAP = 800; // as in blockdash.js
 const lapAt = (x) => 1 + Math.min(0.2, 0.05 * Math.floor(x / LAP));
 
 // every biome Endless uses, read from a run of the real thing
@@ -56,17 +57,20 @@ const ALL = [...new Set(T.makeEndless({ seed: 1 }).zones)].filter((bg) => !bg.st
 const biomes = args.length ? args : ALL;
 for (const b of biomes) if (!ALL.includes(b)) { console.error(`No biome "${b}". Biomes: ${ALL.join(", ")}`); process.exit(2); }
 
-// The stretch from just past gate a (its low block) to the end of gate b, as a
-// level of its own: start at its left edge, finish at its right.
-function segment(run, a, b) {
-  const x0 = a + 4, x1 = Math.min(run.rows[0].length, b + GATE_W);
-  const rows = run.rows.map((r) => r.slice(x0, x1).split(""));
-  rows[FLOOR - 1][0] = "P";
-  rows[FLOOR - 1][rows[0].length - 1] = "E";
+// The stretch from just past gate s's doorway to gate s + 1's doorway, as a
+// level of its own: start at its left edge, at the height you leave the
+// doorway, and finish in the next doorway.
+// pre: blocks of run-up added before it (copies of its first column), to get
+// there a little later (see TIMED).
+function segment(run, s, pre = 0) {
+  const x0 = run.gates[s] + 1, x1 = run.gates[s + 1] + 1;
+  const rows = run.rows.map((r) => [...Array(pre).fill(r[x0]), ...r.slice(x0, x1).split("")]);
+  rows[run.gateRows[s]][0] = "P";
+  rows[run.gateRows[s + 1]][rows[0].length - 1] = "E";
   const notes = {};
   for (const [k, v] of Object.entries(run.notes || {})) {
     const [x, y] = k.split(",").map(Number);
-    if (x >= x0 && x < x1) notes[`${x - x0},${y}`] = v;
+    if (x >= x0 && x < x1) notes[`${x - x0 + pre},${y}`] = v;
   }
   return { name: `x ${x0}`, rows: rows.map((r) => r.join("")), notes, bg: "overworld", lap: lapAt(x0) };
 }
@@ -75,21 +79,35 @@ function segment(run, a, b) {
 // process of its own (--one), because every game the robot starts keeps a
 // little memory that only goes when the process ends: a few hundred segments
 // in one process would fill it.
+// Moving platforms keep time from the start of the level, not from the
+// gate, so a run can reach one anywhere in its swing (4 squares out and back,
+// 2.8 s: about 21 blocks of running). A segment with one is also tried with
+// these extra run-ups, and must be beaten from every one.
+const TIMED = ["sidePlatform"];
+const RUN_UPS = [0, 4, 8, 12, 16];
+
 function checkRun(bg, seed) {
   const run = T.makeEndless({ seed, biomes: [bg] });
   const gates = run.gates.filter((x) => x < width);
   const out = [];
   for (let s = 0; s + 1 < gates.length; s++) {
     const a = gates[s], b = gates[s + 1];
-    const lvl = segment(run, a, b);
     const pieces = run.pieces.filter((p) => p.x >= a && p.x < b).map((p) => p.name);
-    let r = solve(lvl, { seconds, every, human });
-    if (!r.beaten) r = solve(lvl, { seconds, every: Math.max(1, Math.round(every / 3)), exactTime: true, human });
-    const good = r.beaten && replay(lvl, r.trace, {}).state === "win";
-    const res = { bg, seed, from: a + 4, to: b + GATE_W, pieces, good, furthest: r.furthest ? +(r.furthest.x + a + 4).toFixed(1) : null };
+    const raised = run.gateRows[s + 1] < run.gateRows[0]; // (gate 0 is on the floor)
+    if (raised) pieces.push("raised gate");
+    let lvl, r, good = true;
+    for (const pre of pieces.some((p) => TIMED.includes(p)) ? RUN_UPS : [0]) {
+      lvl = segment(run, s, pre);
+      r = solve(lvl, { seconds, every, human });
+      if (!r.beaten) r = solve(lvl, { seconds, every: Math.max(1, Math.round(every / 3)), exactTime: true, human });
+      good = r.beaten && replay(lvl, r.trace, {}).state === "win";
+      if (r.furthest) r.furthest.x -= pre;
+      if (!good) break;
+    }
+    const res = { bg, seed, from: a + 1, to: b, pieces, good, furthest: r.furthest ? +(r.furthest.x + a + 1).toFixed(1) : null };
     if (!good && saveDir) {
       fs.mkdirSync(saveDir, { recursive: true });
-      fs.writeFileSync(path.join(saveDir, `${bg}-${seed}-${a + 4}.json`), JSON.stringify(lvl) + "\n");
+      fs.writeFileSync(path.join(saveDir, `${bg}-${seed}-${a + 1}.json`), JSON.stringify(lvl) + "\n");
     }
     out.push(res);
   }

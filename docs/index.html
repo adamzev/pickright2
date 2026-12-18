@@ -2,22 +2,71 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#0b0b0e">
-  <title>Pick Right 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#7ec8f0">
+  <title>Block Dash · pickright2.com</title>
   <meta name="description" content="A choose-your-fate adventure. Pick wisely. Help your hero survive whatever comes next!">
   <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" type="image/png" href="icon-192.png" sizes="192x192">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="home.css?v=3">
 </head>
 <body>
-  <main id="app">
-    <div id="screen" class="screen"></div>
-    <div id="controls"></div>
+  <!-- The homepage ("C. Walk-around world"): Block Dash is the main game.
+       The pictures are drawn by home.js from his art (his newest drawings in
+       this browser win over the art pack); the portal PNGs in home/ are what
+       everyone else sees until his blocks are in the art pack. -->
+  <main class="world">
+    <header class="top">
+      <h1 class="title">BLOCK DASH</h1>
+      <p class="tagline">Click a portal to enter.</p>
+    </header>
+
+    <nav class="places" aria-label="Places">
+      <a class="place" href="blockdash.html" style="--glow: #c46bff">
+        <span class="sign">BLOCK DASH</span>
+        <span class="what">Jump into the portal and play</span>
+        <img class="portal" data-portal="nether" src="home/portal-nether.png" width="192" height="240"
+             alt="Nether portal: an obsidian frame around purple portal blocks">
+      </a>
+
+      <a class="place" href="blockdash.html?edit" style="--glow: #5fb8ff">
+        <span class="sign">LEVEL MAKER</span>
+        <span class="what">The workshop: build levels</span>
+        <img class="portal" data-portal="build" src="home/portal-build.png" width="192" height="240"
+             alt="Build portal: a red brick frame around blue portal blocks">
+      </a>
+
+      <a class="place" href="blockdash.html?gallery" style="--glow: #ffffff">
+        <span class="sign">PLAYER LEVELS</span>
+        <span class="what">Play community made levels</span>
+        <img class="portal" data-portal="levels" src="home/portal-levels.png" width="192" height="240"
+             alt="Player levels portal: a stone frame around a window into a level">
+      </a>
+
+      <a class="place" href="pickright2.html" style="--glow: #ffd54a">
+        <span class="sign">PICK RIGHT 2</span>
+        <span class="what">Choose carefully</span>
+        <pre class="portal door" aria-label="A door drawn with letters"> ____________
+|            |
+|            |
+|            |
+|            |
+|          o |
+|            |
+|            |
+|____________|</pre>
+      </a>
+    </nav>
+
+    <div class="ground" aria-hidden="true"></div>
   </main>
-  <script src="analytics.js?v=3"></script>
-  <script src="game-data.js"></script>
-  <script src="game.js?v=3"></script>
+
+  <script src="analytics.js?v=4"></script>
+  <script src="blockdash-artpack.js?v=170"></script>
+  <script src="home.js?v=2"></script>
 </body>
 </html>

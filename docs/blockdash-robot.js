@@ -3,6 +3,10 @@
 // moderator reads what comes in. These features only show once this can
 // work: on the real site, with a robot-check key filled in below.
 //
+// On this computer (localhost) the sharing parts show as a preview: the
+// gallery reads the real levels, and Share and Report open as usual, but
+// nothing is sent (the robot check only works on pickright2.com).
+//
 // Spam protection on this side (the backend checks all of it again):
 //   - a hidden "website" box people never see; bots fill it in
 //   - how long the form was open: people take more than a few seconds
@@ -19,6 +23,9 @@
 
   const backend = () => window.BDBackend || {};
   const on = () => !!(TURNSTILE_SITE_KEY && backend().live && backend().API);
+  // localhost: look at everything, send nothing (see the top)
+  const preview = () => !on() && !!backend().API && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  const NOT_SENT = { status: 0, body: { error: "preview" } };
 
   let loading = null;
   const loadTurnstile = () => {
@@ -38,6 +45,7 @@
 
   // Calls the backend; resolves to { status, body } (status 0: couldn't reach it)
   const call = async (method, path, body, extraHeaders) => {
+    if (preview() && method !== "GET") return NOT_SENT;
     const b = backend();
     try {
       const res = await fetch(b.API + path, {
@@ -88,6 +96,7 @@
       : new Promise((ok) => { waiting.push(ok); setTimeout(() => ok(token), 15000); }));
 
     const send = async (method, path, body, extraHeaders) => {
+      if (preview()) return NOT_SENT;
       const t = await tokenSoon();
       if (!t) return { status: 0, body: { error: "robot-check" } };
       const res = await call(method, path, Object.assign({}, body, { token: t, hp: hp.value, ms: Date.now() - openedAt }), extraHeaders);
@@ -99,7 +108,7 @@
     return { send };
   };
 
-  window.BDRobot = { on, form, call, hasLink: (text) => LINK.test(text) };
+  window.BDRobot = { on, preview, form, call, hasLink: (text) => LINK.test(text) };
 
   // ---- 📬 Feedback ----
   // form(box).send({ kind, text }) resolves to "sent", or a reason it wasn't:
