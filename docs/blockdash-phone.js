@@ -45,6 +45,9 @@
     body.phone-play .phone-pad button { pointer-events: auto; }
   }`;
   let styled = false;
+  // whether the phone layout turned on full screen itself; the play screen's
+  // Fullscreen button's full screen stays on from one level to the next
+  let ownFull = false;
 
   // `els`: the play screen's parts, so this file can lay them out
   const enter = (root, els) => {
@@ -69,13 +72,14 @@
     // full screen hides the browser's own bars; only works from a tap, and not on iPhones
     const doc = document.documentElement;
     if (!forced && doc.requestFullscreen && !document.fullscreenElement) {
-      doc.requestFullscreen().then(() => screen.orientation?.lock?.("landscape")).catch(() => {});
+      doc.requestFullscreen().then(() => { ownFull = true; screen.orientation?.lock?.("landscape"); }).catch(() => {});
     }
   };
 
   const leave = () => {
     document.body.classList.remove("phone-play");
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (ownFull && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    ownFull = false;
   };
 
   window.BDPhone = { viewWidth, enter, leave };
