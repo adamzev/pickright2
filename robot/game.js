@@ -94,6 +94,8 @@ function makePlayer(game, rng, w) {
     jumpUp() { S.holding = false; },
     setMove(dir) { S.moveL = dir < 0; S.moveR = dir > 0; },
     boost() { w.__robotRules(() => game.boost()); },
+    // come back at the last save point, as after dying (R starts over instead)
+    respawn() { w.__robotRules(() => game.reset(false)); },
     // Everything that changes while playing, so a try can be undone.
     snapshot() {
       S.particles = []; // smoke and sparkles: only for looks, and slow to copy

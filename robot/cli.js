@@ -16,6 +16,12 @@
 //   --no-difficulty    skip measuring how hard it is (faster)
 //   --save dir         save each level's winning moves (a replay) as JSON in dir
 //   --human 150        play like a person: every jump must still work pressed up to 150 ms late
+//   --save-seconds 30  how long to search from each save point (see below)
+//   --no-save-points   skip the save point check
+//
+// After a win, the robot also dies at each save point it reached and must
+// beat the rest of the level from there, so a save point can't trap you in a
+// loop of dying (robot/savepoints.js).
 //
 // Each win is checked by playing its moves again on a fresh game, from the
 // start, with no rewinding. "✅" only shows when that replay wins too.
@@ -24,6 +30,7 @@ const path = require("path");
 const { solve, replay } = require("./search");
 const { boot } = require("./game");
 const { difficulty } = require("./difficulty");
+const { savePoints } = require("./savepoints");
 
 const args = process.argv.slice(2);
 const opt = (name, dflt) => {
@@ -47,6 +54,8 @@ const human = humanMs ? Math.max(1, Math.round(humanMs * 0.12)) : undefined; // 
 const boss = flag("boss");
 const skipDifficulty = flag("no-difficulty");
 const details = flag("details");
+const saveSeconds = +opt("save-seconds", 30);
+const skipSavePoints = flag("no-save-points");
 
 const bag = {};
 for (const part of bagText.split(",").filter(Boolean)) { const [k, v] = part.split("="); bag[k] = +v; }
@@ -134,6 +143,11 @@ for (const level of levels) {
     verdict = check.state === "win" ? (r.boss ? "✅ beaten (reached the boss portal)" : "✅ beaten")
       : `⚠️  robot won, but replaying its moves ${check.state === "dead" ? "died" : "didn't finish"} at block ${check.x.toFixed(1)} (game and robot disagree; worth a look)`;
     if (check.state !== "win") fails++;
+    else if (!skipSavePoints) {
+      if (tty) process.stdout.write(`${level.name.padEnd(28)} 🤖 checking save points…\r`);
+      r.savePoints = savePoints(lvl, r.trace, { profile, stopAtBoss: !boss, human, every, seconds: saveSeconds });
+      if (r.savePoints.some((p) => !p.ok)) fails++;
+    }
     else if (!skipDifficulty) {
       if (tty) process.stdout.write(`${level.name.padEnd(28)} 🤖 measuring difficulty…\r`);
       const d = difficulty(lvl, r.trace, { profile, stopAtBoss: !boss });
@@ -150,6 +164,11 @@ for (const level of levels) {
   }
   if (tty) process.stdout.write("\x1b[2K");
   console.log(`${level.name.padEnd(28)} ${verdict}   [${r.tries} tries, ${r.seconds.toFixed(1)} s; robot's run ${(r.ticks / 120).toFixed(1)} s]`);
+  if (r.savePoints && r.savePoints.length) {
+    const bad = r.savePoints.filter((p) => !p.ok);
+    if (!bad.length) console.log(`${"".padEnd(28)}   💾 all ${r.savePoints.length} save point${r.savePoints.length > 1 ? "s" : ""} OK: the robot won again from each one`);
+    for (const p of bad) console.log(`${"".padEnd(28)}   💾 ❌ save point at block ${p.x} (row ${p.y}): coming back there, the robot couldn't win (${p.reason}). It may trap players in a loop of dying.`);
+  }
   if (details && r.difficulty) for (const j of r.difficulty.hardest) {
     console.log(`${"".padEnd(28)}   jump at block ${String(j.x).padEnd(5)} ${(j.ms + " ms").padEnd(7)} window, at ${(j.tick / 120).toFixed(1)} s into the run`);
   }
