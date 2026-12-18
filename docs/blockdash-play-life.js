@@ -234,13 +234,13 @@ window.BDPlayLife = (S, P, BD) => {
     row.style.marginTop = "10px";
     if (more) {
       const next = el("button", "green small", "▶ Next level");
-      next.onclick = () => { P.stop(); chain.playNext(runTotal); };
+      next.onclick = () => { window.BDStats?.tap("level complete", "next level"); P.stop(); chain.playNext(runTotal); };
       row.appendChild(next);
     }
     const again = el("button", more ? "small" : "green small", "▶ Play again");
-    again.onclick = () => reset(true);
+    again.onclick = () => { window.BDStats?.tap("level complete", "play again"); reset(true); };
     const out = el("button", "small", fromEditor ? "← Editor" : "← Levels");
-    out.onclick = () => { P.stop(); onExit(); };
+    out.onclick = () => { window.BDStats?.tap("level complete", fromEditor ? "editor" : "levels"); P.stop(); onExit(); };
     // only Next level and Play again (his pick); ← Levels when there's no next
     // one, and the Level Maker's test play keeps ← Editor. (Pause has ← Levels.)
     row.append(again, ...(more && !fromEditor ? [] : [out]));

@@ -3215,7 +3215,11 @@
       }
       const card = levelCard(lvl, [action], i + 1, true);
       card.insertBefore(levelPic(lvl), card.querySelector(".name"));
-      if (locked) card.classList.add("locked");
+      if (locked) {
+        card.classList.add("locked");
+        // does a locked level make players stop, or play on to open it?
+        card.onclick = () => window.BDStats?.tap("locked level", lvl.name);
+      }
       list.appendChild(card);
     });
     if (window.BDBadges.has("master")) {
@@ -3275,7 +3279,8 @@
   };
 
   const showMenu = () => {
-    if (editMode) window.BDStats?.screen("level maker menu");
+    // each Level Maker tab counts as its own page, like the game menu's tabs
+    if (editMode) window.BDStats?.screen(makerTab === "levels" ? "level maker menu" : "level maker menu: " + makerTab);
     window.BDMusic.level(null);
     // pets and coins from before badges existed still count
     window.BDBadges.coins(loadBag().coins);
@@ -5902,6 +5907,7 @@
     fullBtn.title = "Fullscreen";
     fullBtn.setAttribute("aria-label", "Fullscreen");
     fullBtn.onclick = () => {
+      window.BDStats?.tap("fullscreen", document.fullscreenElement ? "off" : "on");
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
       else document.documentElement.requestFullscreen?.().catch(() => toast("Fullscreen didn't work here"));
       fullBtn.blur();
@@ -5962,14 +5968,15 @@
     pauseCard.appendChild(pauseRow);
     pauseBox.appendChild(pauseCard);
     stage.appendChild(pauseBox);
-    const setPaused = (on) => {
+    const setPaused = (on, how) => {
+      if (on) window.BDStats?.tap("pause", how || "button");
       paused = on;
       pauseBox.hidden = !on;
       S.holding = S.moveL = S.moveR = false;
       pauseBtn.textContent = on ? "▶ Resume" : "⏸ Pause";
       pauseBtn.blur();
     };
-    pauseBtn.onclick = () => setPaused(!paused);
+    pauseBtn.onclick = () => setPaused(!paused, "button");
     resume.onclick = () => setPaused(false);
 
     window.BDPhone?.enter(root, { header, panel, msgSlot, padRow, jumpBtn,
@@ -6406,7 +6413,7 @@
       // P or Esc: pause and go on
       if ((e.key === "p" || e.key === "P" || e.key === "Escape") && !e.repeat && S.state !== "win") {
         e.preventDefault();
-        setPaused(!paused);
+        setPaused(!paused, "key");
         return;
       }
       if (paused) return;

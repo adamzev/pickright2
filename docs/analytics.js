@@ -59,5 +59,8 @@
     started: (level, fromEditor) => send("level_start", { level: levelName(level), testing: !!fromEditor }),
     won: (level, deaths) => send("level_win", { level: levelName(level), deaths: deaths || 0 }),
     died: (level, how, x) => send("level_die", { level: levelName(level), how, at: Math.round(x) }),
+    // a button or other control used: what it was ("pause", "fullscreen",
+    // "level complete", "locked level") and which ("next level", "on", ...)
+    tap: (what, which) => send("ui_tap", { what, which: String(which || "") }),
   };
 })();
