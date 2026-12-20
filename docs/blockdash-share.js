@@ -40,7 +40,7 @@
   const SHARED_KEY = "blockdash_shared_v1"; // [{ id, owner, name, pending }]
   const REPORTED_KEY = "blockdash_reported_v1"; // ids of gallery levels this player reported: once each
   // every grid a level can have
-  const GRIDS = ["rows", "arena", "crashArena", "back", "plains", "mini", "box", "vac", "tiny"];
+  const GRIDS = ["rows", "arena", "crashArena", "back", "plains", "mini", "box", "vac", "sift", "tiny"];
 
   const G = () => window.BDGame;
   const Art = () => window.BDArt;

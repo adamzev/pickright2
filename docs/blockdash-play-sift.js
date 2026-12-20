@@ -38,7 +38,7 @@ window.BDPlaySift = (S, P, BD) => {
     for (const k of WORLD) back[k] = S[k];
     [S.template, S.looks] = strip(siftArenaGrid(level.sift));
     S.grid = S.template.map((r) => r.slice());
-    S.width = ARENA_W;
+    S.width = S.template[0].length; // one screen, or longer if it was built longer
     for (const k of FRESH) S[k] = [];
     S.powered = new Set();
     S.grid.forEach((row, y) => row.forEach((ch, x) => {

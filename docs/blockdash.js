@@ -933,8 +933,12 @@
     g[H - 2][2] = "P";
     return g;
   };
-  const siftArenaGrid = (rows) =>
-    (Array.isArray(rows) && rows.length ? resizeGrid(rowsToGrid(rows.map(String)), ARENA_W) : defaultSiftArena());
+  // The Sift can be longer than one screen (his ask, 2026-12-20): at least ARENA_W, up to a level's 400
+  const siftArenaGrid = (rows) => {
+    if (!Array.isArray(rows) || !rows.length) return defaultSiftArena();
+    const g = rowsToGrid(rows.map(String));
+    return resizeGrid(g, clamp(g[0].length, ARENA_W, 400));
+  };
   // The Tiny arena (Mysterious potion), until someone builds their
   // own: just a grass floor. In play every block of it is giant.
   const defaultTinyArena = () => {
@@ -5434,8 +5438,8 @@
     };
 
     const setWidth = (w) => {
-      if (editing === "arena" || editing === "plains" || editing === "mini" || editing === "box" || editing === "vac" || editing === "sift" || editing === "tiny") { toast("This is always one screen wide"); return; }
-      w = clamp(w, editing === "crash" ? ARENA_W : 20, 400);
+      if (editing === "arena" || editing === "plains" || editing === "mini" || editing === "box" || editing === "vac" || editing === "tiny") { toast("This is always one screen wide"); return; }
+      w = clamp(w, editing === "crash" || editing === "sift" ? ARENA_W : 20, 400);
       if (w === grid[0].length) return;
       pushUndo();
       grid = resizeGrid(grid, w);
