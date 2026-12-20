@@ -103,12 +103,14 @@ window.BDPlayLife = (S, P, BD) => {
     if (S.state !== "run") return;
     if (byMob && shielded()) return;
     if (S.nineT > 0) return; // a life just saved you: a moment to get clear
-    if (S.creative || S.nineLives > 0 || S.apples > 0) {
-      // Nine lives (or a golden apple): this one doesn't count. Bounce back
-      // (or, falling, go back to where you last stood). An apple goes first.
+    if (S.creative || S.hitsLeft > 0 || S.nineLives > 0 || S.apples > 0) {
+      // Nine lives (or a golden apple, or a mode's extra hit): this one
+      // doesn't count. Bounce back (or, falling, go back to where you last
+      // stood). The mode's hits go first (they come back each life), then an apple.
       // Creative mode has endless lives: nothing gets used up.
-      const apple = !S.creative && S.apples > 0;
-      if (S.creative) { /* infinite lives */ } else if (apple) S.apples--; else S.nineLives--;
+      const modeHit = !S.creative && S.hitsLeft > 0;
+      const apple = !S.creative && !modeHit && S.apples > 0;
+      if (S.creative) { /* infinite lives */ } else if (modeHit) { S.hitsLeft--; P.showHits(); } else if (apple) S.apples--; else S.nineLives--;
       S.nineT = NINE_SAFE;
       // back to the last ground you stood on, a little way back, so a pit,
       // lava or a wall can't keep you stuck. A mob's hit just knocks you back.
@@ -118,6 +120,7 @@ window.BDPlayLife = (S, P, BD) => {
       S.climb = null;
       sparkle(S.player.x + PLAYER_W / 2, S.player.y + PLAYER_H / 2, ["#ff9800", "#ffd54a", "#ffffff"]);
       if (S.creative) { tellOnce("creativeLife", "🎨 Creative: infinite lives!"); return; }
+      if (modeHit) { toast(S.hitsLeft ? `💔 Ouch! ${S.hitsLeft + 1} hits left` : "💔 Ouch! Next hit and you're out"); return; }
       toast(apple ? "🍎 The golden apple saved you!"
         : S.nineLives ? `😺 Saved! ${S.nineLives} li${S.nineLives === 1 ? "fe" : "ves"} left` : "😺 Saved! That was your last extra life");
       return;

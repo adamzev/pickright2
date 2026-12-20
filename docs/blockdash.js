@@ -411,6 +411,7 @@
   const SKELETON_SPEED = 1.5, SKELETON_SHOOT = 2, ARROW_SPEED = 8;
   const SOLDIER_SPEED = 1.8, SOLDIER_FUSE = 1.2, SOLDIER_BLAST = 2.2;
   const HEALTH_MAX = 4, HURT_SAFE = 1.2; // your health against them, and the safe moment after a hit
+  const AUTO_SAVE_AFTER = 1.5; // Noob mode: seconds you live past a spot before it's your save point
   const makeCritter = (ch, x, y) => {
     const kind = baseOf(ch);
     const [w, h] = kind === SLIME_MOB ? SLIME_SIZES[3] : kind === SKELETON ? [0.8, 1.8] : CAT_MOBS.includes(kind) ? [1, 0.75] : kind === VACUUM ? [VAC_SIZE, VAC_SIZE] : kind === VILLAGER ? [0.8, 1.8] : [0.8, 1.6];
@@ -2553,6 +2554,53 @@
   };
   const setCreative = (c) => { try { localStorage.setItem(CREATIVE_KEY, JSON.stringify(c)); } catch (e) { /* ignore */ } };
   const TRAIL_KEY = "blockdash_trail";
+
+  // ---------- modes ----------
+  // His five modes (designed 2026-12-20). time: the whole game's speed
+  // (slow motion or fast-forward: jumps land in the same places). run: only
+  // your running speed (jumps and falls stay the same, so jumps go less far).
+  // hits: how many hits you can take before you die. saves: "auto" (saves by
+  // itself once you've lived a moment past a spot), "level" (the level's own),
+  // "one" (one of the level's, picked at random), "none".
+  // Still to decide (his answers to come): hard and pro are fast-forward for
+  // now, and easy uses the level's own save points until he builds easy ones.
+  const MODES = {
+    noob: { name: "Noob", time: 0.5, run: 1, hits: 4, saves: "auto" },
+    easy: { name: "Easy", time: 1, run: 0.5, hits: 2, saves: "level" },
+    normal: { name: "Normal", time: 1, run: 1, hits: 1, saves: "level" },
+    hard: { name: "Hard", time: 1.25, run: 1, hits: 1, saves: "one" },
+    pro: { name: "Pro", time: 1.5, run: 1, hits: 1, saves: "none" },
+  };
+  const MODE_KEY = "blockdash_mode_v1";
+  const modeNow = () => {
+    let m = null;
+    try { m = localStorage.getItem(MODE_KEY); } catch (e) { /* none */ }
+    return MODES[m] ? m : "normal";
+  };
+  const setMode = (m) => { try { localStorage.setItem(MODE_KEY, m); } catch (e) { /* ignore */ } };
+  // the mode picker on the Play tab (where it goes is still his call)
+  const modeRow = () => {
+    const row = el("div", "mode-row");
+    row.appendChild(el("span", "mode-label", "Mode:"));
+    for (const [key, m] of Object.entries(MODES)) {
+      const b = el("button", "small" + (key === modeNow() ? " green" : ""), m.name);
+      b.onclick = () => { setMode(key); window.BDStats?.tap("mode", key); showMenu(); };
+      row.appendChild(b);
+    }
+    return row;
+  };
+  // A level as this mode plays it: hard keeps one of its save points (picked
+  // at random each time you start it), pro has none.
+  const modeLevel = (level, mode) => {
+    const saves = MODES[mode].saves;
+    if (saves !== "one" && saves !== "none") return level;
+    const spots = [];
+    level.rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === "C") spots.push(y + "," + x); });
+    if (!spots.length) return level;
+    const keep = saves === "one" ? spots[Math.floor(Math.random() * spots.length)] : null;
+    const rows = level.rows.map((r, y) => r.replace(/C/g, (c, x) => (y + "," + x === keep ? c : ".")));
+    return Object.assign({}, level, { rows });
+  };
   const DAILY_COINS = 100;
   const dayKey = (d = new Date()) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -3195,6 +3243,7 @@
     const search = searchRow();
     search[0].classList.add("menu-search");
     root.append(...search);
+    root.appendChild(modeRow());
     if (!builtin.length) {
       root.appendChild(el("div", "panel empty-note", "No levels yet — check back soon!"));
       return;
@@ -5804,10 +5853,15 @@
     // offPage: only drawing a picture of the level (drawOffPage): no stats,
     // no counts, no music, and the screen the player is on stays as it is
     const offPage = !!(chain && chain.review && chain.review.offPage);
+    // the mode (see MODES): not for the Level Maker's test play, Endless,
+    // Creative mode or pictures, which always play as normal
+    const mode = fromEditor || offPage || level.endless || (creative().on && !level.daily) ? "normal" : modeNow();
+    const MODE = MODES[mode];
+    level = modeLevel(level, mode);
     if (!offPage) {
       window.BDStats?.screen(fromEditor ? "test play" : "play");
       clear(fromEditor ? "test play" : "play");
-      window.BDStats?.started(level, fromEditor);
+      window.BDStats?.started(level, fromEditor, mode);
       if (!fromEditor) window.BDPlayCounts?.record(level, "start");
       window.BDMusic.custom(cleanSong(level.song));
       window.BDMusic.level(musicOf(level));
@@ -5890,6 +5944,7 @@
     const megaEl = el("span", "score", "Ⓜ 0");
     const hasMega = has("@", megaOf("@"));
     const keysEl = el("span", "score", "🔑 0");
+    const hitsEl = el("span", "score", "");
     const hasKeys = has(KEY, "\u0185");
     const shieldEl = el("span", "score", "🛡 " + bag.shields);
     const armorEl = el("span", "score", "");
@@ -5897,7 +5952,7 @@
     const bossMax = sword ? SWORDS[sword].hits : BOSS_HP;
     hud.append(scoreEl, ...(hasMega ? [megaEl] : []), ...(hasRods ? [rodsEl] : []), ...(hasPearls ? [pearlsEl] : []),
       ...(hasEyes ? [eyesEl] : []), ...(hasKeys ? [keysEl] : []), ...(bag.shields ? [shieldEl] : []),
-      ...(galaxyWon() ? [armorEl] : []), pctEl, attEl);
+      ...(galaxyWon() ? [armorEl] : []), ...(MODE.hits > 1 ? [hitsEl] : []), pctEl, attEl);
 
     if (chain && chain.count > 1) {
       const step = el("div", "play-step");
@@ -5905,6 +5960,7 @@
         (chain.carried ? ` · ${chain.carried} carried over` : "");
       header.appendChild(step);
     }
+    if (mode !== "normal") header.appendChild(el("span", "play-step mode-tag", MODE.name));
     const pauseBtn = el("button", "small", "⏸ Pause");
     pauseBtn.title = "Pause (P or Esc)";
     const fullBtn = el("button", "small", "⛶");
@@ -6006,6 +6062,10 @@
     // Creative mode: switched on in the level list; Endless too, but
     // not the Daily or test play. A Creative Endless run sets no best.
     S.creative = !!creative().on && !level.daily && !fromEditor;
+    // the mode's parts the play files use (see MODES)
+    S.runMul = MODE.run;
+    S.autoSaves = MODE.saves === "auto";
+    P.showHits = () => { hitsEl.textContent = "❤ " + (S.hitsLeft + 1); };
 
     const showItems = () => {
       rodsEl.textContent = "🪄 " + S.rods;
@@ -6129,6 +6189,13 @@
       }
       S.runStep++;
       S.lifeStep++;
+      // Noob: a spot you landed on becomes your save point once you've
+      // lived 1.5 s past it, so coming back there won't kill you straight
+      // away, and it's a little way back from where things went wrong.
+      if (S.autoSave && S.state === "run" && S.lifeStep - S.autoSave.at >= AUTO_SAVE_AFTER / STEP) {
+        S.checkpoint = S.autoSave.cp;
+        S.autoSave = null;
+      }
       if (S.state === "run" && !S.warp) {
         trail.push(S.player.x, S.player.y);
         if (trail.length > PET_LAG * 2) trail.splice(0, 2);
@@ -6252,6 +6319,9 @@
       S.risers = [];
       S.hp = HEALTH_MAX;
       S.hurtT = 0;
+      S.hitsLeft = MODE.hits - 1; // the mode's extra hits, back each time you come back
+      S.autoSave = null;
+      hitsEl.textContent = "❤ " + MODE.hits;
       S.arrows = [];
       S.plats = [];
       S.fallers = [];
@@ -6388,7 +6458,7 @@
       let dt = (now - last) / 1000;
       last = now;
       if (dt > 0.1) dt = 0.1;
-      acc += dt;
+      acc += dt * MODE.time; // slow motion (noob) or fast-forward (hard, pro)
       let guard = 0;
       while (acc >= STEP && guard++ < 30) { update(STEP); afterStep(); acc -= STEP; }
       render();

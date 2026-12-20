@@ -216,6 +216,7 @@ window.BDPlayPhysics = (S, P, BD) => {
     if (S.shieldT > 0) S.shieldT -= dt;
 
     let speed = S.effect === "fast" ? SPEED_FAST : S.effect === "slow" ? SPEED_SLOW : SPEED_BASE;
+    speed *= S.runMul || 1; // Easy mode: half running speed (jumps and falls stay the same)
     const wet = swimming();
     if (wet) speed *= WATER_SLOW;
     // in a cobweb: slow going, every way
@@ -398,7 +399,15 @@ window.BDPlayPhysics = (S, P, BD) => {
             }
             S.lastWall = 0;
             // somewhere to come back to (Nine lives): real ground, not the bottom of a pit
-            if (footRow < S.grid.length && !isLava(S.grid[footRow - 1] ? S.grid[footRow - 1][x] : AIR)) S.safe = { x: S.player.x, y: S.player.y };
+            if (footRow < S.grid.length && !isLava(S.grid[footRow - 1] ? S.grid[footRow - 1][x] : AIR)) {
+              S.safe = { x: S.player.x, y: S.player.y };
+              // Noob mode: a save point here, if you live a moment past it (blockdash.js's afterStep)
+              if (S.autoSaves && !S.autoSave && !S.inBoss && !S.box && !S.sift && !S.tiny && !S.inside && !S.flying && !S.free && !S.warp
+                && (!S.checkpoint || S.player.x > S.checkpoint.x + 3)) {
+                const cx = Math.floor(S.player.x), cy = footRow - 1;
+                S.autoSave = { at: S.lifeStep, cp: { x: cx, y: cy, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.grid.map((r) => r.slice()), bg: S.bgNow, yarn: S.yarnGot } };
+              }
+            }
             S.player.vy = 0;
             S.player.onGround = true;
             S.rot = 0;

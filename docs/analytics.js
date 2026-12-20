@@ -56,7 +56,7 @@
 
   window.BDStats = {
     screen: (name) => page("Block Dash", "blockdash", name),
-    started: (level, fromEditor) => send("level_start", { level: levelName(level), testing: !!fromEditor }),
+    started: (level, fromEditor, mode) => send("level_start", { level: levelName(level), testing: !!fromEditor, mode: mode || "normal" }),
     won: (level, deaths) => send("level_win", { level: levelName(level), deaths: deaths || 0 }),
     died: (level, how, x) => send("level_die", { level: levelName(level), how, at: Math.round(x) }),
     // a button or other control used: what it was ("pause", "fullscreen",

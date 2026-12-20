@@ -388,6 +388,12 @@ html:fullscreen .play-wrap > .panel { flex: 1; min-height: 0; display: flex; fle
 html:fullscreen .play-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
 html:fullscreen #play-canvas { width: 100%; height: 100%; object-fit: contain; background: transparent; border: 0; }
 
+/* the mode picker on the Play tab: noob, easy, normal, hard, pro */
+.mode-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
+.mode-row .mode-label { font-size: 0.8rem; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; margin-right: 4px; }
+.mode-row button { margin: 0; }
+.play-bar .mode-tag { color: var(--diamond); }
+
 /* "Level 2 of 5" while running a chained series */
 .play-step {
   margin-top: 6px;
