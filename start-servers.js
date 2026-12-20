@@ -18,7 +18,7 @@ const BACKEND = process.env.BACKEND_DIR || path.join(ROOT, "..", "pickright2-bac
 const PYTHON = process.platform === "win32" ? "python" : "python3";
 
 const servers = [
-  { name: "game", cmd: PYTHON, args: ["-m", "http.server", "8765"], cwd: path.join(ROOT, "docs"), url: "http://localhost:8765/blockdash.html" },
+  { name: "game", cmd: PYTHON, args: [path.join(ROOT, "serve-nocache.py"), "8765"], cwd: path.join(ROOT, "docs"), url: "http://localhost:8765/blockdash.html" },
   { name: "robot", cmd: process.execPath, args: ["robot/serve.js"], cwd: ROOT, url: "http://localhost:8766/robot/viewer.html" },
   { name: "admin", cmd: PYTHON, args: ["scripts/admin.py"], cwd: BACKEND, url: "http://127.0.0.1:8790/",
     env: { GAME_DIR: path.join(ROOT, "docs") } },
