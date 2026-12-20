@@ -3183,6 +3183,9 @@
     const box = el("div", "level-pic");
     const key = JSON.stringify(lvl); // the whole level: an edited one gets a new picture
     const put = (c) => { if (c) { const img = el("img"); img.src = c; img.alt = ""; box.replaceChildren(img); } };
+    // his own picture for an official level (Level Pictures, blockdash-levelpics.js)
+    const own = window.BDLevelPics?.url(lvl);
+    if (own) { put(own); return box; }
     if (levelPics.has(key)) { put(levelPics.get(key)); return box; }
     picQueue = picQueue.then(() => new Promise((done) => setTimeout(() => {
       try {
@@ -3230,9 +3233,12 @@
       // the Music page starts with the Music Maker (New song, your songs)
       const song = el("button", "", "🎼 Music Maker");
       song.onclick = () => showMusic();
-      row.append(maker, art, song);
+      const pics = el("button", "", "🖼 Level Pictures");
+      pics.onclick = () => window.BDLevelPics.studio();
+      row.append(maker, art, song, pics);
       p.appendChild(row);
       p.appendChild(el("p", "hint", "Build levels in the Level Maker. Draw your own blocks, players and pets in the Art Studio. " +
+        "Make the official levels' pictures in Level Pictures. " +
         "Make your own songs in the Music Maker, then pick them for your levels."));
       root.appendChild(p);
       return;
@@ -6611,7 +6617,8 @@
   };
 
   // what blockdash-share.js needs to build its screens and read level codes
-  window.BDGame = { root, clear, toast, showMenu, showPlay, drawOffPage, normalizeLevel, encodeLevel, decodeLevel, encodeArt, decodeArt };
+  window.BDGame = { root, clear, toast, showMenu, showPlay, drawOffPage, normalizeLevel, encodeLevel, decodeLevel, encodeArt, decodeArt,
+    el, builtinLevels, ART_COLORS };
 
   // ---------- go ----------
   window.BDMusic.setUpgrades(loadBag().songs);
