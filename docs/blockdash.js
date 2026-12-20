@@ -5454,18 +5454,23 @@
 
     // below: grow at the bottom (Deeper) instead of the top; nothing moves then
     const setHeight = (h, below) => {
+      // the level, its background layer and the Sift can be taller; the arenas can't
       // (the Sift is a dimension, not an arena: his word for it)
-      if (editing !== "level" && editing !== "back") { toast(editing === "sift" ? "The Sift is always one screen tall" : "Arenas are always one screen tall"); return; }
+      const sift = editing === "sift";
+      if (editing !== "level" && editing !== "back" && !sift) { toast("Arenas are always one screen tall"); return; }
       h = clamp(h, H, MAX_H);
       const add = h - grid.length;
-      if (!add) { toast(h === H ? "Levels can't be lower than one screen" : `Levels can be up to ${MAX_H} tall`); return; }
+      const what = sift ? "The Sift" : "Levels";
+      if (!add) { toast(h === H ? `${what} can't be lower than one screen` : `${what} can be up to ${MAX_H} tall`); return; }
       if (below && add > 0) {
         pushUndo(true);
         const more = (g) => [...g, ...Array.from({ length: add }, () => Array(g[0].length).fill(AIR))];
         grid = more(grid);
-        // the background layer grows underneath too, so it stays lined up
-        const other = editing === "level" ? "back" : "level";
-        parked[other] = more(parked[other]);
+        // the background layer grows underneath too, so it stays lined up (not for the Sift: it has none)
+        if (!sift) {
+          const other = editing === "level" ? "back" : "level";
+          parked[other] = more(parked[other]);
+        }
         autosave();
         render();
         return;
@@ -5478,6 +5483,8 @@
       grid = add > 0
         ? [...Array.from({ length: add }, () => Array(w).fill(AIR)), ...grid]
         : grid.slice(-add);
+      // the level's notes belong to the level, not the Sift
+      if (sift) { autosave(); render(); return; }
       // notes are keyed by square, and every square just moved down (or up)
       const moved = {};
       for (const [k, v] of Object.entries(notes)) {
