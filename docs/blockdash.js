@@ -290,7 +290,7 @@
   // ender bullets until you escape through an End portal, which wins the level.
   const CRASH = "\u018b";
   const GLITCH_END = "\u01ef";
-  // The Sift: the Deep Dark portal takes you to the level's Sift arena; its
+  // The Sift: the Deep Dark portal takes you to the level's Sift dimension; its
   // Sift portal brings you back, just past the Deep Dark portal. Souls float
   // around in there, and a mob a soul touches gets corrupted (blockdash-play-sift.js).
   const DEEP_PORTAL = "\u01f0", SIFT_PORTAL = "\u01f1", SOUL = "\u01f6";
@@ -4652,7 +4652,7 @@
     // the level's background layer: blocks placed while it's on go behind
     const layerBtn = el("button", "small", "🖼 Background: off");
     layerBtn.onclick = () => {
-      if (editing !== "level" && editing !== "back") { toast("Background blocks are for the level, not the arenas"); return; }
+      if (editing !== "level" && editing !== "back") { toast(editing === "sift" ? "Background blocks are for the level, not the Sift" : "Background blocks are for the level, not the arenas"); return; }
       syncLayers();
       setEditing(editing === "back" ? "level" : "back");
     };
@@ -5450,7 +5450,8 @@
 
     // below: grow at the bottom (Deeper) instead of the top; nothing moves then
     const setHeight = (h, below) => {
-      if (editing !== "level" && editing !== "back") { toast("Arenas are always one screen tall"); return; }
+      // (the Sift is a dimension, not an arena: his word for it)
+      if (editing !== "level" && editing !== "back") { toast(editing === "sift" ? "The Sift is always one screen tall" : "Arenas are always one screen tall"); return; }
       h = clamp(h, H, MAX_H);
       const add = h - grid.length;
       if (!add) { toast(h === H ? "Levels can't be lower than one screen" : `Levels can be up to ${MAX_H} tall`); return; }

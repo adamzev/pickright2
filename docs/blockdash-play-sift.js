@@ -1,6 +1,6 @@
 // The Sift (Adam's son's design, after Minecraft's new dimension).
 //
-// A Deep Dark portal in the level takes you into the level's Sift arena; its
+// A Deep Dark portal in the level takes you into the level's Sift dimension; its
 // Sift portal brings you back, just past the Deep Dark portal, and you keep
 // going. Souls float around (anywhere they're placed), and a mob or creature a
 // soul touches gets corrupted: it glows purple and moves faster for good.
