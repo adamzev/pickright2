@@ -101,8 +101,9 @@ window.BDPlayLife = (S, P, BD) => {
 
   const die = (kind = "boom", byMob = false) => {
     if (S.state !== "run") return;
-    if (byMob && shielded()) return;
     if (S.nineT > 0) return; // a life just saved you: a moment to get clear
+    // the mode's free hits go before a bought shield or armor, which are used up for good
+    if (byMob && (S.shieldT > 0 || (!(S.hitsLeft > 0) && shielded()))) return;
     if (S.creative || S.hitsLeft > 0 || S.nineLives > 0 || S.apples > 0) {
       // Nine lives (or a golden apple, or a mode's extra hit): this one
       // doesn't count. Bounce back (or, falling, go back to where you last

@@ -737,12 +737,14 @@
   const GHOST_KEEP = 30; // levels
   const GHOST_BONUS = 10; // coins for beating it
 
-  // keyed by the level's blocks too, so an edited level starts a fresh ghost
-  const ghostKey = (lvl) => {
+  // keyed by the level's blocks too, so an edited level starts a fresh ghost.
+  // Each mode has its own ghost. Normal's key has no mode in it, so ghosts
+  // from before there were modes still work.
+  const ghostKey = (lvl, mode) => {
     const str = lvl.name + "|" + lvl.rows.join("/");
     let h = 0;
     for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
-    return (h >>> 0).toString(36);
+    return (h >>> 0).toString(36) + (mode === "normal" ? "" : "-" + mode);
   };
   const loadGhosts = () => {
     try { return JSON.parse(localStorage.getItem(GHOST_KEY) || "{}") || {}; } catch (e) { return {}; }
@@ -5928,6 +5930,7 @@
     // Creative mode or pictures, which always play as normal
     const mode = fromEditor || offPage || level.endless || (creative().on && !level.daily) ? "normal" : modeNow();
     const MODE = MODES[mode];
+    const gKey = ghostKey(level, mode); // before Hard picks its save point, so it's the same every time
     level = modeLevel(level, mode);
     if (!offPage) {
       window.BDStats?.screen(fromEditor ? "test play" : "play");
@@ -6186,7 +6189,6 @@
     // ----- runs, for the ghost -----
     // A run starts at the level's start and lasts through save-point respawns
     // and the boss fight. It's replayed by game step, so pauses replay too.
-    const gKey = ghostKey(level);
     S.best = loadGhosts()[gKey] || null;
     Object.assign(S, {
       run: null, runStep: 0, lifeStep: 0,
