@@ -4399,7 +4399,7 @@
     nameInput.value = name;
     nameInput.placeholder = "Level name";
     // Saves on every change, so a kid never loses work to a forgotten button.
-    let syncTinyTab = () => {}; // (shows the 🧪 Tiny arena tab when there's a potion: set up with the tabs)
+    let syncPlaceTabs = () => {}; // (shows a place's tab once its block is in the level: set up with the tabs)
     // A new level (or a copy) only gets a slot in My levels once it's changed.
     const savedLabel = el("span", "hint", slot >= 0 ? "✓ Saved" : "");
     const autosave = () => {
@@ -4407,7 +4407,7 @@
       const all = loadLevels();
       const lvl = levelData({ name: (name || "").trim() || "Untitled", rows: gridToRows(levelG()), bg, notes,
         ...placeRows(), arenaBg, crashBg, back: backRows(), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num });
-      syncTinyTab();
+      syncPlaceTabs();
       if (slot >= 0 && slot < all.length) all[slot] = lvl;
       else { all.push(lvl); slot = all.length - 1; }
       savedLabel.textContent = saveLevels(all) ? "✓ Saved" : "⚠ Not saved";
@@ -4600,11 +4600,39 @@
     const levelTab = el("button", "small green", "🗺 Level");
     // one tab for each boss arena, place and dimension (PLACES)
     const placeTabs = Object.fromEntries(PLACES.map((p) => [p.key, el("button", "small", `${p.emoji} ${p.name}`)]));
-    // the Tiny arena's tab only shows once the level has a Mysterious potion
-    const tinyTab = placeTabs.tiny;
-    syncTinyTab = () => {
-      const has = gridOf("level").some((r) => r.some((ch) => baseOf(ch) === POTION));
-      tinyTab.style.display = has || editing === "tiny" ? "" : "none";
+    // His rule: a place's tab only shows up once you put the block that takes
+    // you there in the level (a Box, a Deep Dark portal…), grouped into his
+    // Boss fights, Places and Dimensions. One already built whose block is gone
+    // stays, marked, so nothing he made is lost. (No dropdown: he didn't like it.)
+    const GROUPS = [["boss", "Boss fights:", "boss fight"], ["place", "Places:", "place"], ["dimension", "Dimensions:", "dimension"]];
+    const groupEls = Object.fromEntries(GROUPS.map(([g, label]) => {
+      const box = el("span", "place-group");
+      box.appendChild(el("span", "hint", label));
+      for (const p of PLACES.filter((q) => q.group === g)) box.appendChild(placeTabs[p.key]);
+      return [g, box];
+    }));
+    let shownBefore = null; // null until the first look, so opening a level doesn't announce anything
+    syncPlaceTabs = () => {
+      const used = new Set();
+      for (const r of gridOf("level")) for (const ch of r) used.add(baseOf(ch));
+      const shown = new Set();
+      for (const p of PLACES) {
+        const tab = placeTabs[p.key];
+        const linked = p.portals.some((c) => used.has(c));
+        const show = linked || drawn[p.key] || editing === p.key;
+        tab.style.display = show ? "" : "none";
+        tab.textContent = `${p.emoji} ${p.name}` + (linked ? "" : " (no way in yet)");
+        tab.title = linked ? "" : `Put a ${TILES[p.portals[0]].name} in the level to get here`;
+        if (!show) continue;
+        shown.add(p.key);
+        if (shownBefore && !shownBefore.has(p.key)) {
+          const word = GROUPS.find(([g]) => g === p.group)[2];
+          toast(`${p.emoji} New ${word}: ${p.name}! Click its tab to build it`);
+          tab.animate([{ transform: "scale(1.25)", background: "#ffd54a" }, { transform: "scale(1)" }], { duration: 700 });
+        }
+      }
+      for (const [g, box] of Object.entries(groupEls)) box.style.display = PLACES.some((p) => p.group === g && shown.has(p.key)) ? "" : "none";
+      shownBefore = shown;
     };
     const editHint = el("span", "hint", "");
     let showArenaInTab = () => {}; // set up with the tabs below
@@ -4639,7 +4667,7 @@
       syncLayers();
       setEditing(editing === "back" ? "level" : "back");
     };
-    editRow.append(levelTab, ...Object.values(placeTabs), layerBtn, editHint);
+    editRow.append(levelTab, layerBtn, ...Object.values(groupEls), editHint);
     namePanel.appendChild(editRow);
 
     // Background and Arenas each show just what's picked, on one button that
@@ -4668,11 +4696,9 @@
       return sync;
     };
     const syncBgPick = popOut(bgRow, bgBtns);
-    // the background layer button stays out beside the pop-up, where he wanted it
-    const editItems = [levelTab, ...Object.values(placeTabs)];
-    syncTinyTab();
-    const syncEditPick = popOut(editRow, editItems);
-    showArenaInTab = () => setTimeout(() => { syncBgPick(); syncEditPick(); }, 0); // after the buttons update
+    // the background layer button stays out beside Level, where he wanted it
+    syncPlaceTabs();
+    showArenaInTab = () => setTimeout(() => { syncBgPick(); syncPlaceTabs(); }, 0); // after the buttons update
     root.appendChild(namePanel);
 
     // palette
