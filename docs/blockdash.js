@@ -3408,7 +3408,8 @@
     }
     if (!editMode) { showGameMenu(); return; }
     clear("level maker menu");
-    const levels = loadLevels();
+    window.BDSync.editing(null); // no level is open in this tab
+    const levels = window.BDSync.withIds(); // each has an id: the buttons go by it, as the list can change
     const builtin = builtinLevels();
 
     const head = el("div", "row");
@@ -3474,7 +3475,7 @@
         const play = el("button", "green small", i ? "▶ Play" : "▶ Start");
         play.onclick = () => playSeries(builtin, i, 0, () => showMenu());
         const copy = el("button", "small", "✏ Copy & edit");
-        copy.onclick = () => { makerTab = "levels"; showEditor({ name: lvl.name + " copy", rows: lvl.rows, bg: lvl.bg, notes: lvl.notes, hero: lvl.hero, music: lvl.music, song: lvl.song, emoji: lvl.emoji, num: lvl.num, ...placesData(lvl) }, -1); };
+        copy.onclick = () => { makerTab = "levels"; showEditor({ name: lvl.name + " copy", rows: lvl.rows, bg: lvl.bg, notes: lvl.notes, hero: lvl.hero, music: lvl.music, song: lvl.song, emoji: lvl.emoji, num: lvl.num, ...placesData(lvl) }, null); };
         const card = levelCard(lvl, [play, copy], i + 1);
         card.insertBefore(levelPic(lvl), card.querySelector(".name"));
         list.appendChild(card);
@@ -3503,9 +3504,9 @@
       // swapping two neighbours is how the play order (and the pack order) is set
       const move = (i, dir) => {
         const all = loadLevels();
-        const j = i + dir;
-        if (j < 0 || j >= all.length) return;
-        [all[i], all[j]] = [all[j], all[i]];
+        const from = all.findIndex((l) => l.sid === levels[i].sid), j = from + dir;
+        if (from < 0 || j < 0 || j >= all.length) { showMenu(); return; }
+        [all[from], all[j]] = [all[j], all[from]];
         saveLevels(all);
         showMenu();
       };
@@ -3521,7 +3522,22 @@
         const play = el("button", "green small", i ? "▶ Play" : "▶ Start");
         play.onclick = () => playSeries(levels, i, 0, () => showMenu());
         const edit = el("button", "small", "✏ Edit");
-        edit.onclick = () => showEditor(lvl, i);
+        edit.onclick = async () => {
+          if (window.BDSync.connected()) {
+            // only the computer a level belongs to can edit it, so check (blockdash-sync.js)
+            edit.disabled = true;
+            const can = await window.BDSync.mayEdit(lvl.sid);
+            edit.disabled = false;
+            if (can === "moved") { toast("That level lives on another computer now"); showMenu(); return; }
+            if (!edit.isConnected) return; // you went somewhere else meanwhile
+            if (can === "offline") {
+              if (confirm("Can't reach the internet, so this level can't be edited right now. Edit a copy instead?")) showEditor(window.BDSync.copyOf(lvl), null);
+              return;
+            }
+          }
+          const now = savedLevel(lvl.sid);
+          if (now) showEditor(now, now.sid); else showMenu();
+        };
         const share = el("button", "small", "⧉ Code");
         share.onclick = () => showShare(lvl);
         const file = el("button", "small", "⬇ File");
@@ -3532,10 +3548,8 @@
         const del = el("button", "danger small", "🗑 Delete");
         del.onclick = () => {
           if (!confirm(`Delete "${lvl.name}"?`)) return;
-          const all = loadLevels();
-          window.BDSync.deleted(all[i]);
-          all.splice(i, 1);
-          saveLevels(all);
+          window.BDSync.deleted(lvl.sid);
+          saveLevels(loadLevels().filter((l) => l.sid !== lvl.sid));
           showMenu();
         };
         const order = levels.length > 1 ? [up, down] : [];
@@ -3565,7 +3579,7 @@
 
     const newBtn = el("button", "green wide", "+ New Level");
     newBtn.style.marginTop = "10px";
-    newBtn.onclick = () => showEditor(null, -1);
+    newBtn.onclick = () => showEditor(null, null);
     panel.appendChild(newBtn);
     // ☁ how syncing is going, if this computer syncs (blockdash-sync.js)
     if (makerTab === "levels") {
@@ -3573,6 +3587,9 @@
       if (synced) panel.appendChild(synced);
     }
     put("levels", panel);
+    // a section for each of your other computers' levels
+    const others = makerTab === "levels" && window.BDSync.others();
+    if (others) put("levels", others);
     if (official) put("official", official);
 
     // ---- share codes ----
@@ -4350,7 +4367,10 @@
     return true;
   };
 
-  const showEditor = (existing, index) => {
+  const savedLevel = (sid) => loadLevels().find((l) => l.sid === sid);
+  // sid: which of My levels this is (its id), or null for a new one
+  const showEditor = (existing, sid) => {
+    window.BDSync.editing(sid);
     window.BDStats?.screen("level maker");
     clear("level maker");
 
@@ -4407,7 +4427,6 @@
     let signText = "", signDir = "N";
     let faceDir = "R"; // which way a Piston or Red energy block faces
     let darkness = "1"; // how dark a Sculk sensor makes it
-    let slot = index;
     let sel = "g";
     let mode = "draw"; // draw | pan
     const undoStack = [];
@@ -4431,16 +4450,18 @@
     nameInput.placeholder = "Level name";
     // Saves on every change, so a kid never loses work to a forgotten button.
     let syncPlaceTabs = () => {}; // (shows a place's tab once its block is in the level: set up with the tabs)
-    // A new level (or a copy) only gets a slot in My levels once it's changed.
-    const savedLabel = el("span", "hint", slot >= 0 ? "✓ Saved" : "");
+    // A new level (or a copy) only goes in My levels once it's changed.
+    const savedLabel = el("span", "hint", sid ? "✓ Saved" : "");
     const autosave = () => {
       syncLayers();
       const all = loadLevels();
       const lvl = levelData({ name: (name || "").trim() || "Untitled", rows: gridToRows(levelG()), bg, notes,
         ...placeRows(), arenaBg, crashBg, back: backRows(), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num });
       syncPlaceTabs();
-      if (slot >= 0 && slot < all.length) all[slot] = window.BDSync.keepId(all[slot], lvl);
-      else { all.push(lvl); slot = all.length - 1; }
+      if (!sid) { sid = window.BDSync.newId(); window.BDSync.editing(sid); }
+      lvl.sid = sid;
+      const at = all.findIndex((l) => l.sid === sid); // never by its place: another tab can change the list
+      if (at >= 0) all[at] = lvl; else all.push(lvl);
       savedLabel.textContent = saveLevels(all) ? "✓ Saved" : "⚠ Not saved";
       window.BDSync.changed();
       window.BDBadges.earn("builder");
@@ -4453,15 +4474,15 @@
         back: (syncLayers(), backRows()), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num };
       // beating it offers 🌍 Share it (blockdash-play-life.js): the saved level, then back here
       if (window.BDShare && window.BDShare.on()) {
-        lvl.onShare = () => { autosave(); window.BDShare.showShare(loadLevels()[slot], () => showEditor(loadLevels()[slot], slot)); };
+        lvl.onShare = () => { autosave(); window.BDShare.showShare(savedLevel(sid), () => showEditor(savedLevel(sid), sid)); };
       }
-      showPlay(lvl, () => showEditor(lvl, slot), true);
+      showPlay(lvl, () => showEditor(lvl, sid), true);
     };
     nameRow.append(nameInput, testBtn);
     // 🌍 Share (blockdash-share.js): saves first, so it shares exactly what's here
     if (window.BDShare && window.BDShare.on()) {
-      nameRow.append(window.BDShare.shareButton(() => { autosave(); return loadLevels()[slot]; },
-        () => showEditor(loadLevels()[slot], slot)));
+      nameRow.append(window.BDShare.shareButton(() => { autosave(); return savedLevel(sid); },
+        () => showEditor(savedLevel(sid), sid)));
     }
     nameRow.append(savedLabel);
     namePanel.appendChild(nameRow);
@@ -4608,18 +4629,18 @@
     musicRow.appendChild(musicPick);
     const makerBtn = el("button", "small", "🎼 Music Maker");
     makerBtn.onclick = () => {
-      autosave(); // so the level is saved and has a slot to come back to
-      const s = slot;
+      autosave(); // so the level is saved, to come back to
       openMusicMaker(song, (made) => {
         const all = loadLevels();
-        if (made !== undefined && all[s]) {
-          const lvl = Object.assign({}, all[s], { song: made || undefined });
+        const at = all.findIndex((l) => l.sid === sid);
+        if (made !== undefined && at >= 0) {
+          const lvl = Object.assign({}, all[at], { song: made || undefined });
           if (made) lvl.music = "custom";
           else if (lvl.music === "custom") delete lvl.music;
-          all[s] = window.BDSync.keepId(all[s], levelData(lvl));
+          all[at] = Object.assign(levelData(lvl), { sid });
           saveLevels(all);
         }
-        showEditor(loadLevels()[s], s);
+        showEditor(savedLevel(sid), sid);
       });
     };
     musicRow.appendChild(makerBtn);
@@ -4758,8 +4779,7 @@
     tray.style.borderTop = "3px solid #2a2a35";
     const toStudio = (k) => {
       // every change is already saved, so it's safe to leave and come back
-      const s = slot;
-      showArtStudio(k, () => (s >= 0 ? showEditor(loadLevels()[s], s) : showEditor(null, -1)));
+      showArtStudio(k, () => (sid ? showEditor(savedLevel(sid), sid) : showEditor(null, null)));
     };
     const drawMine = () => {
       if (!palItems[MINE]) return; // (the More blocks button is now the 🎨 More tab)
@@ -5462,7 +5482,7 @@
     // the layout he picked: Default, Side by side or Hotbar (blockdash-layouts.js)
     window.BDLayouts.apply({ root, header, namePanel, nameRow, savedLabel,
       settingsRows: [emojiRow, bgRow, heroRow, musicRow, editRow], palPanel, gridPanel, palItems,
-      reopen: () => showEditor((slot >= 0 && loadLevels()[slot]) || existing, slot) });
+      reopen: () => showEditor((sid && savedLevel(sid)) || existing, sid) });
     // 🎨 New / paint starts a new block; coming back picks the block you painted
     window.BDNewBlock.editor({ palItems, newBlockItem: palItems[NEW_BLOCK], getSel: () => sel, toStudio, toast,
       kindOf: (k) => kindOf(k), isCat: (k) => inCat(k, "cats") });

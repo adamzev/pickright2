@@ -1,5 +1,9 @@
-// ☁ Sync: your own levels, the same on all your computers
+// ☁ Sync: your own levels, from all your computers
 // (pickright2-backend's /sync). Not the same as 🌍 Share: these stay private.
+//
+// Every level belongs to one computer, and only that one can change it. The
+// other computers show it in a section with that computer's name, where you
+// can play it, or move it here. After a move, this computer owns it.
 //
 // Nobody types a password. This browser makes its own secret key and asks to
 // join; the backend's scripts/sync_computers.py lets it in, going by the three
@@ -9,32 +13,28 @@
 // ask, asking gives nothing. The phrase below only keeps the panel out of
 // other players' way. (It also shows on localhost, and with ?sync.)
 //
-// What goes along: every level in My levels, with the player's own blocks and
-// painted backgrounds it uses. Not repaints of the game's own blocks, coins or
-// scores, or the order of the list.
+// What goes along: the player's own blocks and painted backgrounds a level
+// uses. Not repaints of the game's own blocks, coins or scores.
 //
-// Nothing is ever overwritten by accident:
-//   - each level has an id (`sid`), and the backend counts its saves. A save
-//     says which one it started from, and is refused if there's a newer one.
-//   - changed on two computers? Both are kept.
-//   - two different levels with one name? Scores and 🌍 Share go by name, so
-//     one gets its computer's name on the end: "My Level 3 (Laptop)".
-//   - a level only goes away here if it was deleted on another computer and
-//     hasn't been changed here since.
+// Nothing is lost by accident:
+//   - the backend counts each level's changes, and refuses a save that started
+//     from an old one or comes from a computer that doesn't own the level.
+//   - ✏ Edit asks first whether this computer still owns the level (mayEdit).
+//     No internet? Then you can edit a copy.
+//   - changed here, but moved away before that was sent? The changes stay
+//     here as "Name (copy)".
+//   - a block that comes with a level never repaints one of this computer's.
 //   - computers can have different versions of the game (localhost often does).
 //     The game drops blocks it doesn't know, so a level this version doesn't
-//     fully understand is never put in, or sent, until the game is updated.
-//   - levels from other computers are only put in while the Level Maker's menu
-//     is showing, never while a level is open.
+//     fully understand can't be played, moved or sent until it's updated.
 (() => {
   "use strict";
 
-  const LEVELS_KEY = "blockdash_levels_v1"; // blockdash.js owns it; read here to notice changes
-  const SHARED_KEY = "blockdash_shared_v1"; // blockdash-share.js: this browser's shared levels, by name
-  // { code, pc, words, ok, seen: { sid: { v, h } }, gone: { sid: v } }
+  // { code, pc, words, ok, seen: { sid: { v, h } }, trying: { sid: h }, gone: { sid: 1 } }
   //   code: this browser's own secret key     pc: what the player calls this computer
   //   words: shown while it waits to be let in     ok: it was let in
-  //   seen: the version this computer last had in step, and what it looked like
+  //   seen: each level's version in the cloud, and what it looked like here then
+  //   trying: what was last sent, in case the answer never came
   //   gone: deleted here, still to be deleted in the cloud
   const SYNC_KEY = "blockdash_sync_v1";
   const PHRASE = "kitten 999"; // typed in a search box, opens the panel
@@ -54,29 +54,68 @@
     let s = null;
     try { s = JSON.parse(localStorage.getItem(SYNC_KEY)); } catch (e) { /* start over */ }
     s = s && typeof s === "object" ? s : {};
-    return { code: String(s.code || ""), pc: cleanPc(s.pc), words: String(s.words || ""), ok: !!s.ok, seen: s.seen || {}, gone: s.gone || {} };
+    return { code: String(s.code || ""), pc: cleanPc(s.pc), words: String(s.words || ""), ok: !!s.ok,
+      seen: s.seen || {}, trying: s.trying || {}, gone: s.gone || {} };
   };
-  const change = (code, f) => { // skipped if the code changed meanwhile
+  const change = (code, f) => { // skipped if the key changed meanwhile
     const s = state();
     if (s.code !== code) return;
     f(s);
     try { localStorage.setItem(SYNC_KEY, JSON.stringify(s)); } catch (e) { /* it's worked out again next time */ }
   };
-  const rawLevels = () => localStorage.getItem(LEVELS_KEY) || "";
   const connected = () => state().ok;
-  const possible = () => !!(backend().API && window.crypto && crypto.subtle);
+  const possible = () => !!(backend().API && window.crypto && crypto.subtle && navigator.locks);
   const visible = () => possible() && (state().code || local || new URLSearchParams(location.search).has("sync"));
+
+  // ---- each level's own id ----
+  // The game finds a saved level by its id (`sid`), never by its place in the
+  // list: another tab, or a sync, can change the list at any moment.
+
+  const newId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  // My levels, each with an id of its own
+  const withIds = () => {
+    const levels = G().loadLevels();
+    const used = new Set();
+    let named = false;
+    for (const l of levels) {
+      if (!/^[a-f0-9]{16}$/.test(l.sid || "") || used.has(l.sid)) { l.sid = newId(); named = true; }
+      used.add(l.sid);
+    }
+    if (named) G().saveLevels(levels);
+    return levels;
+  };
+
+  // Which levels are open in a Level Maker, in any tab: a sync leaves those
+  // alone. (A lock lets go by itself when its tab is closed.)
+  const LOCK = "blockdash-edit-";
+  let editingSid = null, letGo = null;
+  const editing = (sid) => {
+    if (sid === editingSid) return;
+    if (letGo) letGo();
+    letGo = null;
+    editingSid = sid;
+    if (!sid || !navigator.locks) return;
+    const held = new Promise((done) => { letGo = done; });
+    navigator.locks.request(LOCK + sid, { mode: "shared" }, () => held).catch(() => {});
+  };
+  const openNow = async () => {
+    const { held } = await navigator.locks.query();
+    const open = new Set(held.filter((l) => l.name.startsWith(LOCK)).map((l) => l.name.slice(LOCK.length)));
+    return { has: (sid) => sid === editingSid || open.has(sid) };
+  };
 
   // ---- talking to the backend ----
 
   const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  const call = async (code, method, path, body) => {
+  // patient: keep trying for a few seconds. Otherwise one quick try.
+  const call = async (code, method, path, body, patient = true) => {
     for (let tries = 0; ; tries++) {
       let status = 0, answer = {};
       try {
         const res = await fetch(backend().API + path, {
           method,
           cache: "no-store",
+          signal: AbortSignal.timeout(patient ? 20000 : 5000),
           headers: backend().headers(Object.assign({ "X-Owner-Key": code }, body ? { "Content-Type": "application/json" } : {})),
           body: body ? JSON.stringify(body) : undefined,
         });
@@ -85,9 +124,9 @@
       } catch (e) { /* offline */ }
       // Too fast for the backend, or it's busy: try again. (API Gateway's own
       // "too fast" answer can't be read from a web page, so it looks like 0.)
-      // Sending a save twice is safe: the second one is refused as out of date.
+      // Sending a change twice is safe: the second one is refused as out of date.
       const busy = status === 0 ? navigator.onLine !== false : status >= 500 || (status === 429 && !answer.error);
-      if (!busy || tries >= 4) return { status, body: answer };
+      if (!busy || !patient || tries >= 4) return { status, body: answer };
       await wait(700 * (tries + 1));
     }
   };
@@ -101,49 +140,75 @@
   };
 
   // ---- a level as it's sent ----
+  // The game's own level code, plus what a code leaves out:
+  //   si: its statId     sk: the blocks in it that ship with this version of the game
 
   const sorted = (x) => (Array.isArray(x) ? x.map(sorted)
     : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, sorted(x[k])])) : x);
   const isPrivateUse = (k) => k >= "\ue000" && k < "\uf900";
+  const plainOf = (code) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(code), (c) => c.charCodeAt(0))));
+  const codeOf = (plain) => {
+    let s = "";
+    for (const b of new TextEncoder().encode(JSON.stringify(plain))) s += String.fromCharCode(b);
+    return btoa(s);
+  };
+  // The level's blocks: every grid (a list of rows; tg is a list of squares),
+  // the player look, and the Tiny arena's mini blocks.
+  const isGrid = (k, v) => k !== "tg" && Array.isArray(v) && v.every((row) => typeof row === "string");
+  const BGS = ["b", "ab", "cb"];
+  const blocksIn = (plain) => {
+    const used = new Set(plain.h ? [plain.h] : []);
+    for (const [k, v] of Object.entries(plain)) if (isGrid(k, v)) for (const row of v) for (const ch of row) used.add(ch);
+    for (const ch of Object.values(plain.tm || {})) used.add(ch);
+    for (const k of BGS) if (plain[k]) used.add(plain[k]);
+    // notes hold words, so only characters that can't be typed count there
+    for (const v of Object.values(plain.x || {})) for (const ch of String(v)) if (isPrivateUse(ch)) used.add(ch);
+    return used;
+  };
+  // the same level with some of its blocks under other characters
+  const rekey = (plain, map) => {
+    const to = (ch) => map[ch] || ch;
+    const out = {};
+    for (const [k, v] of Object.entries(plain)) {
+      out[k] = isGrid(k, v) ? v.map((row) => [...row].map(to).join(""))
+        : k === "h" || BGS.includes(k) ? to(v)
+        : k === "tm" && v ? Object.fromEntries(Object.entries(v).map(([at, ch]) => [at, to(ch)]))
+        : k === "x" && v ? Object.fromEntries(Object.entries(v).map(([at, w]) => [at,
+          typeof w === "string" ? [...w].map((ch) => (isPrivateUse(ch) ? to(ch) : ch)).join("") : w]))
+        : v;
+    }
+    return out;
+  };
+  // a level in the game's own shape
+  const levelOf = (plain) => {
+    const { si, ...rest } = plain;
+    return Object.assign(G().decodeLevel(codeOf(rest)), si ? { statId: si } : {});
+  };
 
   // { code, art, hash }: hash is the same whenever the level and its blocks are
-  const plainOf = (code) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(code), (c) => c.charCodeAt(0))));
   const pack = async (lvl) => {
-    const code = G().encodeLevel(lvl);
-    const plain = plainOf(code);
-    const text = JSON.stringify(sorted(plain));
-    const squares = JSON.stringify([plain.r, plain.a, plain.c, plain.k, plain.pl, plain.mg, plain.bx, plain.vc, plain.sf, plain.ty, plain.h]);
+    const plain = plainOf(G().encodeLevel(lvl));
+    // a painted background that was deleted: the game shows the usual one
+    const known = new Set(Art().BACKGROUNDS.map((b) => b.key));
+    for (const k of BGS) if (Art().isMine(plain[k]) && !known.has(plain[k])) delete plain[k];
+    const used = blocksIn(plain);
     const art = {};
+    let ships = "";
     for (const b of Art().customBlocks()) {
-      // the oldest blocks are kept under ordinary letters, which words have too
-      if (b.shipped || !(isPrivateUse(b.key) ? text : squares).includes(b.key)) continue;
+      if (!used.has(b.key)) continue;
+      if (b.shipped) { ships += b.key; continue; }
       const px = Art().getPixels(b.key);
       if (px) art[b.key] = Object.assign(px, { name: b.label, base: b.base });
     }
-    const all = new TextEncoder().encode(text + JSON.stringify(sorted(art)));
+    if (lvl.statId) plain.si = lvl.statId;
+    if (ships) plain.sk = [...ships].sort().join("");
+    const all = new TextEncoder().encode(JSON.stringify([sorted(plain), sorted(art)]));
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", all));
     return {
-      code,
+      code: codeOf(plain),
       art: Object.keys(art).length ? await G().encodeArt(art) : "",
       hash: [...digest].map((b) => b.toString(16).padStart(2, "0")).join(""),
     };
-  };
-  const newId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
-
-  // ---- putting a level from the cloud in ----
-
-  const swapKeys = (x, map) => (typeof x === "string" ? [...x].map((c) => map[c] || c).join("")
-    : Array.isArray(x) ? x.map((y) => swapKeys(y, map))
-    : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, swapKeys(v, map)])) : x);
-  const samePicture = (a, b) => !!a && a.w === b.w && a.h === b.h && a.px.every((c, i) => c === b.px[i]);
-
-  // the same level with some of its blocks under other characters
-  const rekey = (lvl, map) => {
-    // the oldest blocks' letters are in ordinary words too, so leave words alone
-    const { name, song, notes, music, emoji, bg, arenaBg, crashBg, ...grids } = lvl;
-    const safe = Object.fromEntries(Object.entries(map).filter(([k]) => isPrivateUse(k)));
-    const bgs = Object.fromEntries(Object.entries({ bg, arenaBg, crashBg }).map(([k, v]) => [k, map[v] || v]));
-    return { ...swapKeys(grids, map), ...bgs, name, song, music, emoji, notes: swapKeys(notes, safe) };
   };
 
   // ---- does this version of the game know everything in a level? ----
@@ -159,49 +224,67 @@
     }
     return JSON.stringify(sorted(out));
   };
-  // A level from the cloud: open it the way the game would, with its blocks
-  // borrowed for a moment, and see whether the same level comes out.
-  const understands = (code, lvl, art) => {
-    const map = Art().borrow(art);
+  // someone's blocks for a moment (blockdash-art.js), backgrounds too
+  const borrow = (art) => { const map = Art().borrow(art); Art().applyPack({}, false); return map; };
+  const giveBack = () => { Art().giveBack(); Art().applyPack({}, false); };
+  // Opens a level from the cloud the way the game would, its blocks borrowed,
+  // and looks whether the same level comes out. Gives the level, ready to play
+  // (then giveBack), or null when this version doesn't know all of it.
+  const openBorrowed = ({ plain, art }) => {
     try {
-      Art().applyPack({}, false); // its painted backgrounds count as backgrounds too
-      if (Object.entries(art).some(([k, b]) => !map[k] || Art().baseOf(map[k]) !== b.base)) return false;
-      const back = Object.fromEntries(Object.entries(map).map(([k, v]) => [v, k]));
-      const now = plainOf(G().encodeLevel(G().normalizeLevel(rekey(lvl, map))));
-      return tidy(swapKeys(now, back)) === tidy(plainOf(code));
-    } catch (e) {
-      return false;
-    } finally {
-      Art().giveBack();
-      Art().applyPack({}, false);
-    }
+      const { si, sk, ...rest } = plain;
+      const map = borrow(art);
+      if ([...(sk || "")].every((k) => map[k] || Art().baseOf(k))
+        && Object.entries(art).every(([k, b]) => map[k] && Art().baseOf(map[k]) === b.base)) {
+        const lvl = G().normalizeLevel(levelOf(rekey(rest, map)), "Untitled");
+        const back = Object.fromEntries(Object.entries(map).map(([k, v]) => [v, k]));
+        if (tidy(rekey(plainOf(G().encodeLevel(lvl)), back)) === tidy(rest)) return lvl;
+      }
+    } catch (e) { /* not one it can open */ }
+    giveBack();
+    return null;
   };
+  const understands = (got) => { const ok = !!openBorrowed(got); giveBack(); return ok; };
   // A level saved here by a newer version (the game was switched back to an
   // older one): are there parts or blocks in it this version would drop?
+  const FINE = ["sid", "statId", "notes", "back"];
   const isNewer = (raw) => {
     try {
       const has = (v) => v != null && v !== "" && (typeof v !== "object" || Object.keys(v).length > 0);
       const now = G().normalizeLevel(raw);
       const usual = { bg: "overworld", arenaBg: raw.bg || "overworld", crashBg: "end" };
-      return Object.keys(raw).some((k) => k !== "sid" && k !== "statId" && has(raw[k]) && raw[k] !== usual[k] && k !== "notes" && k !== "back"
-        && (!has(now[k]) || (Array.isArray(raw[k]) && raw[k].some((row) => typeof row === "string" && [...row].some((ch) => !now[k].join("").includes(ch))))));
+      return Object.keys(raw).some((k) => {
+        const v = raw[k];
+        if (FINE.includes(k) || !has(v) || v === usual[k]) return false;
+        if (k in usual && Art().isMine(v)) return false; // a painted background that was deleted
+        if (!has(now[k])) return true;
+        if (!Array.isArray(v) || k === "tinyGems") return false;
+        const kept = new Set(now[k].join(""));
+        return v.some((row) => typeof row === "string" && [...row].some((ch) => !kept.has(ch)));
+      });
     } catch (e) { return true; }
   };
 
-  // Its blocks become this computer's own. A block that's already here but
-  // looks different is only repainted when `newer` says this is a newer
-  // version of a level nobody changed here; otherwise the one from the cloud
-  // comes in beside it, under a character of its own.
-  const putIn = ({ lvl, art, newer }) => {
+  // ---- putting a level from the cloud in ----
+
+  const samePicture = (a, b) => !!a && a.w === b.w && a.h === b.h && a.px.every((c, i) => c === b.px[i]);
+
+  // Its blocks become this computer's own. If a block here has the same
+  // character but isn't exactly the same, the new one gets another character:
+  // a drawing here is never painted over.
+  const putIn = ({ plain, art }) => {
     const mine = new Map(Art().customBlocks().map((b) => [b.key, b]));
     const add = {}, map = {};
     for (const [key, look] of Object.entries(art)) {
       if (!Art().isMine(key)) continue;
+      const fits = (b) => b.label === look.name && b.base === look.base && samePicture(Art().getPixels(b.key), look);
       const b = mine.get(key);
-      const same = b && b.label === look.name && b.base === look.base;
-      if (same && samePicture(Art().getPixels(key), look)) continue;
+      if (b && fits(b)) continue;
+      // it may have come here before, under another character
+      const twin = b && [...mine.values()].find(fits);
+      if (twin) { map[key] = twin.key; continue; }
       let k = key;
-      if (b && !(newer && same && !b.shipped)) {
+      if (b) {
         do k = String.fromCharCode(0xe000 + Math.floor(Math.random() * 6400));
         while (mine.has(k) || k in add || k in art);
         map[key] = k;
@@ -213,175 +296,208 @@
       const kept = Art().customArt();
       if (Object.keys(add).some((k) => !kept[k] || !samePicture(kept[k], add[k]))) throw new Stop("This browser is full: some blocks didn't fit");
     }
-    if (Object.keys(map).length) {
-      lvl = rekey(lvl, map);
-    }
-    return G().normalizeLevel(lvl, "Untitled");
+    const { sk, ...rest } = plain;
+    return G().normalizeLevel(levelOf(rekey(rest, map)), "Untitled");
   };
 
-  // a name none of `taken` has: "Name (Laptop)", then "Name (Laptop 2)"...
-  const freeName = (name, pc, taken) => {
+  // a name none of `taken` has: "Name (copy)", then "Name (copy 2)"...
+  // (scores and 🌍 Share go by name, so two levels here shouldn't have the same one)
+  const freeName = (name, word, taken) => {
     for (let n = 1; ; n++) {
-      const end = pc ? (n > 1 ? `${pc} ${n}` : pc) : String(n + 1);
+      const end = n > 1 ? `${word} ${n}`.trim() : word || "2";
       if (!taken.has(`${name} (${end})`)) return `${name} (${end})`;
     }
-  };
-  // a level got a new name on another computer: "Send a new version" still finds it
-  const renameShared = (from, to) => {
-    try {
-      const all = JSON.parse(localStorage.getItem(SHARED_KEY) || "[]");
-      const r = all.find((x) => x && x.name === from);
-      if (r) { r.name = to; localStorage.setItem(SHARED_KEY, JSON.stringify(all)); }
-    } catch (e) { /* it can still be shared as a new one */ }
   };
 
   // ---- one sync ----
 
-  // menuShowing(): is the Level Maker's menu still on screen? Only then can
-  // levels be added, replaced or taken away. Resolves to how many changed here.
+  let cloud = null; // the last answer to GET /sync, for the other computers' sections
+  const nameOf = (pc) => labels().get(pc) || "another computer";
+  // two computers called "Laptop" show as "Laptop" and "Laptop 2"
+  const labels = () => {
+    const out = new Map(), taken = new Set();
+    for (const c of (cloud ? cloud.computers : [])) {
+      const name = cleanPc(c.name) || "Computer";
+      let label = name;
+      for (let n = 2; taken.has(label); n++) label = `${name} ${n}`;
+      taken.add(label);
+      out.set(c.id, label);
+    }
+    return out;
+  };
+  const fetchLevel = async (code, sid) => {
+    const got = must(await call(code, "GET", `/sync/${sid}`));
+    return Object.assign(got, { plain: plainOf(got.code), art: got.art ? await G().decodeArt(got.art) : {} });
+  };
+  // puts levels from the cloud, that this computer owns, in My levels
+  const bringIn = async (code, gots) => {
+    // nothing waits between here and the last change(), so nothing can come in between
+    const all = G().loadLevels(), put = [];
+    for (const got of gots) {
+      if (state().code !== code || state().gone[got.id] || all.some((l) => l.sid === got.id)) continue;
+      const lvl = Object.assign(putIn(got), { sid: got.id });
+      const name = lvl.name, taken = new Set(all.map((l) => l.name));
+      if (taken.has(name)) lvl.name = freeName(name, got.was ? nameOf(got.was) : "", taken);
+      all.push(lvl);
+      put.push({ got, lvl, name });
+    }
+    if (!put.length) return 0;
+    if (!G().saveLevels(all)) throw new Stop("This browser is full: some levels didn't fit");
+    change(code, (s) => { for (const { got } of put) s.seen[got.id] = { v: got.v, h: "" }; });
+    for (const { got, lvl, name } of put) {
+      // as it looked before a new name was given here: that still has to be sent
+      const { hash } = await pack(Object.assign({}, lvl, { name }));
+      change(code, (s) => { if (s.seen[got.id] && s.seen[got.id].v === got.v) s.seen[got.id].h = hash; });
+      if (lvl.name !== name) again = true;
+    }
+    return put.length;
+  };
+
+  // Sends what changed here, and lets go of levels that were moved away.
+  // Resolves to how many levels came or went in My levels.
   const syncOnce = async (code, menuShowing) => {
-    const cloud = new Map(must(await call(code, "GET", "/sync")).levels.map((r) => [r.id, r]));
-    const start = rawLevels();
-    const levels = G().loadLevels();
+    const got = must(await call(code, "GET", "/sync"));
+    cloud = got;
+    const { me } = got, there = new Map(got.levels.map((r) => [r.id, r]));
+    const levels = withIds();
     const packs = [];
     for (const l of levels) packs.push(await pack(l));
-
-    // every level needs an id before it's sent. One that's already in the
-    // cloud, exactly the same, takes that one's: no doubles the first time.
-    const used = new Set();
-    let named = false;
-    levels.forEach((l) => { if (l.sid && used.has(l.sid)) { delete l.sid; named = true; } used.add(l.sid); });
-    levels.forEach((l, i) => {
-      if (l.sid) return;
-      const twin = [...cloud.values()].find((r) => !r.gone && !used.has(r.id) && r.hash === packs[i].hash);
-      l.sid = twin ? twin.id : newId();
-      used.add(l.sid);
-      named = true;
-    });
-    if (rawLevels() !== start) return 0; // changed while we looked: next time
     if (state().code !== code) return 0;
-    if (named && !G().saveLevels(levels)) return 0;
-    const before = rawLevels();
 
-    const { seen, gone, pc } = state();
-    const sends = [], brings = [], drops = [];
-    let tooNew = 0;
+    const { seen, trying } = state();
+    const sends = [], claims = [], leave = [], split = [];
+    let tooNew = 0, trouble = null;
     levels.forEach((l, i) => {
       if (isNewer(l)) { tooNew++; return; }
-      const r = cloud.get(l.sid), was = seen[l.sid], p = packs[i];
-      const changed = !was || was.h !== p.hash;
-      const saw = (v) => change(code, (s) => { s.seen[l.sid] = { v, h: p.hash }; });
-      if (!r) sends.push({ sid: l.sid, p, base: 0 });
-      else if (was && r.v === was.v) { if (changed) sends.push({ sid: l.sid, p, base: r.v }); }
-      else if (r.gone) { if (changed) sends.push({ sid: l.sid, p, base: r.v }); else drops.push(l.sid); }
-      else if (r.hash === p.hash) saw(r.v);
-      else brings.push({ sid: l.sid, both: changed });
-    });
-    for (const [sid, v] of Object.entries(gone)) {
-      const r = cloud.get(sid);
-      if (r && !r.gone && r.v === v && !used.has(sid)) {
-        const res = await call(code, "POST", `/sync/${sid}`, { base: v, gone: true });
-        if (res.status === 409) continue; // just changed on another computer: it comes back here
-        must(res);
-        r.gone = true;
+      const { sid } = l, r = there.get(sid), p = packs[i], text = JSON.stringify(l);
+      let was = seen[sid];
+      if (!r) { sends.push({ sid, p, base: 0 }); return; }
+      if (r.pc !== me) {
+        // this browser left and joined again as a new computer: still its level
+        if (!was && r.hash === p.hash && !r.gone) claims.push({ sid, p, base: r.v });
+        else if (was && was.h === p.hash) leave.push({ sid, text });
+        else split.push(sid);
+        return;
       }
-      change(code, (s) => { delete s.gone[sid]; delete s.seen[sid]; });
-    }
-    for (const r of cloud.values()) if (!r.gone && !used.has(r.id)) brings.push({ sid: r.id, isNew: true });
+      // the last thing sent did arrive; only the answer got lost
+      if (trying[sid] && r.hash === trying[sid] && (!was || was.v !== r.v)) was = { v: r.v, h: r.hash };
+      if (was && was.v === r.v ? was.h === p.hash : r.hash === p.hash && !r.gone) {
+        change(code, (s) => { s.seen[sid] = { v: r.v, h: p.hash }; });
+      } else if (r.gone || (was && was.v === r.v)) sends.push({ sid, p, base: r.v });
+      else split.push(sid); // can't tell which is newer: keep both
+    });
 
-    let trouble = null;
+    const sent = new Map();
     for (const { sid, p, base } of sends) {
-      const res = await call(code, "POST", `/sync/${sid}`, { base, hash: p.hash, code: p.code, art: p.art, from: pc });
-      if (res.status === 409) continue; // another computer was quicker: sorted out next time
+      change(code, (s) => { s.trying[sid] = p.hash; });
+      const res = await call(code, "POST", `/sync/${sid}`, { base, hash: p.hash, code: p.code, art: p.art });
+      if (res.status === 409) { again = true; continue; } // it was moved this very moment, or the answer got lost
       // one level that can't go doesn't hold up the rest
       if (res.status === 400) { trouble = res.body.error === "too-big" ? "One level is too big to sync" : "One level couldn't be synced"; continue; }
       const { v } = must(res);
+      sent.set(sid, v);
+      change(code, (s) => { s.seen[sid] = { v, h: p.hash }; delete s.trying[sid]; });
+    }
+    for (const { sid, p, base } of claims) {
+      const res = await call(code, "POST", `/sync/${sid}`, { base, move: true });
+      if (res.status === 409) { again = true; continue; }
+      const { v } = must(res);
+      there.get(sid).pc = me;
       change(code, (s) => { s.seen[sid] = { v, h: p.hash }; });
     }
+    // deleted here, maybe while it was being sent just now
+    for (const sid of Object.keys(state().gone)) {
+      const r = there.get(sid);
+      const v = sent.get(sid) || (r && r.pc === me && !r.gone && r.v);
+      if (v) {
+        const res = await call(code, "POST", `/sync/${sid}`, { base: v, gone: true });
+        if (res.status === 409) { again = true; continue; }
+        must(res);
+        if (r) r.gone = true;
+      }
+      change(code, (s) => { delete s.gone[sid]; delete s.seen[sid]; delete s.trying[sid]; });
+    }
 
-    if (!menuShowing()) return 0;
-    for (const b of brings) {
-      const got = must(await call(code, "GET", `/sync/${b.sid}`));
-      if (got.gone) { b.skip = true; continue; }
-      try {
-        b.lvl = G().decodeLevel(got.code);
-        b.art = got.art ? await G().decodeArt(got.art) : {};
-        if (!understands(got.code, b.lvl, b.art)) { b.skip = true; tooNew++; continue; }
-        b.v = got.v;
-        b.from = cleanPc(got.from);
-      } catch (e) { b.skip = true; trouble = "One level couldn't be opened"; }
-    }
-    const ready = brings.filter((b) => !b.skip);
-    if (ready.length || drops.length) {
-      // from here to saveLevels nothing waits, so nothing can change in between
-      if (!menuShowing() || rawLevels() !== before || state().code !== code) return 0;
-      const next = G().loadLevels().filter((l) => !drops.includes(l.sid));
-      const taken = (sid) => new Set(next.filter((l) => l.sid !== sid).map((l) => l.name));
-      for (const b of ready) {
-        const lvl = putIn({ lvl: b.lvl, art: b.art, newer: !b.isNew && !b.both });
-        lvl.sid = b.sid;
-        b.name = lvl.name; // its name in the cloud
-        if (taken(b.sid).has(lvl.name)) lvl.name = freeName(lvl.name, b.from, taken());
-        const at = next.findIndex((l) => l.sid === b.sid);
-        if (at < 0) { next.push(lvl); continue; }
-        if (b.both) {
-          const mine = Object.assign({}, next[at], { sid: newId() });
-          next[at] = lvl;
-          if (taken().has(mine.name)) mine.name = freeName(mine.name, pc, taken());
-          next.splice(at + 1, 0, mine);
-        } else {
-          if (next[at].name !== lvl.name) renameShared(next[at].name, lvl.name);
-          next[at] = lvl;
+    // ---- what comes and goes in My levels ----
+    let moved = 0;
+    if (leave.length || split.length) {
+      const open = await openNow();
+      const now = G().loadLevels(); // from here to saveLevels nothing waits
+      const taken = new Set([...now.map((l) => l.name), ...got.levels.map((r) => r.title)]);
+      const next = now.filter((l) => {
+        if (open.has(l.sid)) return true; // when it's closed
+        if (leave.some((x) => x.sid === l.sid && x.text === JSON.stringify(l))) { moved++; return false; }
+        if (split.includes(l.sid)) {
+          l.sid = newId();
+          l.name = freeName(l.name, "copy", taken);
+          taken.add(l.name);
+          moved++;
+          again = true;
         }
-      }
-      if (!G().saveLevels(next)) throw new Stop("This browser is full: some levels didn't fit");
-      for (const sid of drops) change(code, (s) => { delete s.seen[sid]; });
-      // as they are here now (a block may have been given another character)
-      const now = G().loadLevels();
-      for (const b of ready) {
-        const l = now.find((x) => x.sid === b.sid);
-        // with its name in the cloud: a new name given here still has to be sent
-        const { hash } = await pack(Object.assign({}, l, { name: b.name }));
-        if (l.name !== b.name || b.both) again = true;
-        change(code, (s) => { s.seen[b.sid] = { v: b.v, h: hash }; });
-      }
+        return true;
+      });
+      if (moved && !G().saveLevels(next)) throw new Stop("This browser is full: some levels didn't fit");
+      if (moved) change(code, (s) => { for (const sid of Object.keys(s.seen)) if (!next.some((l) => l.sid === sid)) delete s.seen[sid]; });
     }
+    // This computer's levels that aren't here: a move whose answer got lost,
+    // or this browser lost its levels. Not while playing, which may be using
+    // borrowed blocks.
+    const here = new Set(G().loadLevels().map((l) => l.sid));
+    const missing = [...there.values()].filter((r) => r.pc === me && !r.gone && !here.has(r.id));
+    if (missing.length && menuShowing()) {
+      const gots = [];
+      for (const r of missing) {
+        const lvl = await fetchLevel(code, r.id).catch((e) => { if (e instanceof Stop) throw e; return null; });
+        if (!lvl || lvl.pc !== me || lvl.gone) continue;
+        if (!menuShowing()) break;
+        if (understands(lvl)) gots.push(lvl); else tooNew++;
+      }
+      if (menuShowing()) moved += await bringIn(code, gots);
+    }
+    // after the changes above, so the sections are right
+    if (sends.length || claims.length) cloud.levels = [...there.values()];
     if (!trouble && tooNew) trouble = `${tooNew} level${tooNew > 1 ? "s need" : " needs"} a newer version of the game than this computer has. The rest are synced`;
-    if (trouble) throw Object.assign(new Stop(trouble), { changed: ready.length + drops.length });
-    return ready.length + drops.length;
+    if (trouble) throw Object.assign(new Stop(trouble), { moved });
+    return moved;
   };
 
   // ---- when it runs ----
 
-  let running = null, again = false, lastRun = 0, lastRaw = null, message = "", timer = null;
+  let running = null, again = false, tries = 0, lastRun = 0, lastRaw = null, message = "", timer = null;
   let line = null; // where the menu shows how it's going
+  const rawLevels = () => JSON.stringify(G().loadLevels());
+  const menuShowing = () => !!(line && line.isConnected);
   const say = (text) => { message = text; if (line) line.textContent = text; };
+  // one at a time, in all this browser's tabs together
+  const alone = (f) => navigator.locks.request("blockdash-sync", f);
 
+  // Resolves to true if everything is in step
   const run = () => {
     if (running) return running;
     const { code } = state();
-    if (!connected() || !possible()) return Promise.resolve();
-    const myLine = line;
-    const menuShowing = () => !!(myLine && myLine.isConnected);
+    if (!connected() || !possible()) return Promise.resolve(false);
     say("☁ Syncing…");
     running = (async () => {
-      let changed = 0;
+      let moved = 0, ok = false;
+      again = false;
       try {
-        changed = await syncOnce(code, menuShowing);
+        moved = await alone(() => syncOnce(code, menuShowing));
+        ok = !again;
         say("☁ Synced");
       } catch (e) {
-        changed = e.changed || 0;
+        moved = e.moved || 0;
         if (!(e instanceof Stop)) console.error(e);
         say("⚠ " + (e instanceof Stop ? e.message : "Syncing didn't work. Your levels are safe on this computer"));
       }
       running = null;
-      lastRun = again ? 0 : Date.now(); // names or copies made here go out right away
-      again = false;
+      lastRun = Date.now();
       lastRaw = rawLevels();
-      if (changed && menuShowing()) {
-        G().toast(`☁ ${changed} level${changed > 1 ? "s" : ""} updated from your other computer`);
-        G().showMenu();
-      } else if (line && line !== myLine && line.isConnected) auto(); // the menu came back while this ran
+      tries = again ? tries + 1 : 0;
+      if (again && tries < 4) { say("☁ Syncing…"); setTimeout(run, 500 * tries); }
+      if (menuShowing()) {
+        if (moved) G().showMenu(); else fillSections();
+      }
+      return ok;
     })();
     return running;
   };
@@ -402,12 +518,49 @@
   });
 
   // 🗑 Delete was pressed on this level
-  const deleted = (lvl) => {
-    const s = state();
-    if (s.ok && lvl && s.seen[lvl.sid]) change(s.code, (x) => { x.gone[lvl.sid] = s.seen[lvl.sid].v; });
+  const deleted = (sid) => { if (connected()) change(state().code, (s) => { s.gone[sid] = 1; }); };
+
+  // ✏ Edit was pressed on one of My levels. Resolves to:
+  //   "yes", "moved" (another computer has it now), or "offline" (can't tell)
+  const mayEdit = async (sid) => {
+    const { code } = state();
+    const { status, body } = await call(code, "GET", `/sync/${sid}?brief=1`, null, false);
+    if (status === 404 || status === 403) return "yes"; // never sent yet, or this computer doesn't sync any more
+    if (status !== 200) return "offline";
+    if (body.pc === body.me) return "yes";
+    await run();
+    // still here? Then it's this browser's own from before it joined again, now claimed
+    const after = await call(code, "GET", `/sync/${sid}?brief=1`, null, false);
+    return after.status === 200 && after.body.pc === after.body.me ? "yes" : "moved";
   };
-  // the Level Maker makes a level afresh each time it saves: keep its id
-  const keepId = (was, lvl) => (was && was.sid ? Object.assign(lvl, { sid: was.sid }) : lvl);
+  // the level to open instead, when it can't tell
+  const copyOf = (lvl) => {
+    const { sid, statId, ...rest } = lvl;
+    return Object.assign(rest, { name: freeName(lvl.name, "copy", new Set(G().loadLevels().map((l) => l.name))) });
+  };
+
+  // ⬅ Move here: this computer owns it from now on. Throws a Stop with what went wrong.
+  const OLD = "This level needs a newer version of the game. Update the game on this computer first";
+  const moveHere = async (sid) => {
+    const { code } = state();
+    return alone(async () => {
+      await syncOnce(code, menuShowing).catch((e) => { if (!(e instanceof Stop) || !("moved" in e)) throw e; });
+      if (G().loadLevels().some((l) => l.sid === sid)) throw new Stop("That level is open in another tab here. Close it first");
+      const got = await fetchLevel(code, sid);
+      if (got.gone) throw new Stop("That level was deleted");
+      if (!understands(got)) throw Object.assign(new Stop(OLD), { old: true });
+      if (got.pc !== got.me) {
+        const res = await call(code, "POST", `/sync/${sid}`, { base: got.v, move: true });
+        if (res.status === 409) throw new Stop("That level was just changed or moved. Try again");
+        got.v = must(res).v;
+        got.was = got.pc;
+      }
+      const r = cloud.levels.find((x) => x.id === sid);
+      if (r) Object.assign(r, { pc: got.me, v: got.v });
+      await bringIn(code, [got]);
+      return G().loadLevels().find((l) => l.sid === sid);
+    });
+  };
 
   // ---- on screen ----
 
@@ -424,32 +577,105 @@
     setTimeout(auto, 0); // once it's on the page
     return line;
   };
-  // asks to join, or asks again whether it's in yet. Resolves to an error to show, or "".
+
+  // a section for each other computer, under My levels
+  let sections = null;
+  const opened = new Set(); // which ones are unfolded
+  const tooOld = new Set(); // "sid v" this version of the game can't open
+  const others = () => {
+    if (!possible() || !connected()) return null;
+    sections = el("div");
+    fillSections();
+    return sections;
+  };
+  const fillSections = () => {
+    if (!sections || !cloud) return;
+    sections.textContent = "";
+    for (const [pc, name] of labels()) {
+      const theirs = cloud.levels.filter((r) => r.pc === pc && pc !== cloud.me && !r.gone);
+      if (!theirs.length) continue;
+      const box = el("details", "panel");
+      box.open = opened.has(pc);
+      box.ontoggle = () => { if (box.open) opened.add(pc); else opened.delete(pc); };
+      const top = el("summary", null, `💻 ${name} (${theirs.length})`);
+      top.style.cursor = "pointer";
+      const list = el("div", "row");
+      list.style.cssText = "flex-direction:column;align-items:stretch;margin-top:8px";
+      for (const r of theirs.sort((a, b) => a.title.localeCompare(b.title))) list.appendChild(card(r, name));
+      box.append(top, el("p", "hint", `These levels live on ${name}. Move one here to edit it.`), list);
+      sections.appendChild(box);
+    }
+  };
+  const card = (r, name) => {
+    const c = el("div", "level-card");
+    const title = el("div", "name", r.title || "Untitled");
+    const note = el("span", "meta", "");
+    title.appendChild(note);
+    const play = el("button", "green small", "▶ Play");
+    const move = el("button", "small", "⬅ Move here");
+    move.title = `Move it from ${name} to this computer, so you can edit it here`;
+    const old = () => {
+      tooOld.add(r.id + " " + r.v);
+      play.disabled = move.disabled = true;
+      note.textContent = OLD;
+    };
+    const busy = async (text, f) => {
+      play.disabled = move.disabled = true;
+      note.textContent = text;
+      try { await f(); } catch (e) {
+        if (!(e instanceof Stop)) console.error(e);
+        play.disabled = move.disabled = false;
+        note.textContent = e instanceof Stop ? e.message : "That didn't work. Try again";
+        if (e.old) old();
+      }
+    };
+    play.onclick = () => busy("Opening…", async () => {
+      const got = await fetchLevel(state().code, r.id);
+      if (!c.isConnected) return;
+      const lvl = openBorrowed(got);
+      if (!lvl) throw Object.assign(new Stop(OLD), { old: true });
+      G().showPlay(lvl, () => { giveBack(); G().showMenu(); });
+    });
+    move.onclick = () => busy("Moving…", async () => {
+      await moveHere(r.id);
+      lastRun = 0; // a new name goes out right away
+      if (!c.isConnected) return;
+      G().toast("☁ It's yours to edit now! Look in My levels");
+      G().showMenu();
+    });
+    c.append(title, play, move);
+    if (tooOld.has(r.id + " " + r.v)) old();
+    return c;
+  };
+
+  // Asks to join, or asks again whether it's in yet. Resolves to an error to show, or "".
   const ask = async (code, pc) => {
+    const before = state().code; // "" the first time
     try {
       const { words, in: ok } = must(await call(code, "POST", "/sync", { from: pc }));
-      if (state().code && state().code !== code) return "";
-      const s = Object.assign(state(), { code, pc, words, ok });
-      localStorage.setItem(SYNC_KEY, JSON.stringify(s));
+      if (state().code !== before) return ""; // "Never mind" was pressed meanwhile
+      localStorage.setItem(SYNC_KEY, JSON.stringify(Object.assign(state(), { code, pc, words, ok })));
       if (ok) lastRun = 0;
       return "";
     } catch (e) { return e instanceof Stop ? e.message : "This browser is full"; }
   };
   // while the panel shows, look now and then whether it was let in
   const watch = (p, note, times = LOOK_TIMES) => {
-    const { code, pc } = state();
+    const { code, pc, words } = state();
     setTimeout(async () => {
       if (!p.isConnected || state().code !== code) return;
       note.textContent = await ask(code, pc);
-      if (!p.isConnected) return;
-      if (connected()) { G().toast("☁ This computer is in!"); G().showMenu(); } else if (times > 1) watch(p, note, times - 1);
+      if (!p.isConnected || state().code !== code) return;
+      if (connected()) { G().toast("☁ This computer is in!"); G().showMenu(); }
+      else if (state().words !== words) G().showMenu(); // the old ask ran out: these are the new words
+      else if (times > 1) watch(p, note, times - 1);
     }, times === LOOK_TIMES ? 0 : LOOK_EVERY);
   };
   // on the 🔗 Level code tab (null for everyone who has no use for it)
   const panel = () => {
     if (!visible()) return null;
     const p = el("div", "panel");
-    p.appendChild(el("h2", null, "☁ My levels on every computer"));
+    p.appendChild(el("h2", null, "☁ My levels from every computer"));
     const row = el("div", "row");
     const { code, pc, words } = state();
     const stop = (label, sure) => {
@@ -458,6 +684,7 @@
         if (sure && !confirm(sure)) return;
         localStorage.removeItem(SYNC_KEY);
         message = "";
+        cloud = null;
         G().showMenu();
       };
       return b;
@@ -467,7 +694,7 @@
       p.appendChild(statusLine());
       const now = el("button", "green small", "☁ Sync now");
       now.onclick = run;
-      row.append(now, stop("Stop syncing here", "Stop syncing on this computer? Your levels stay here, but you'll have to ask again to start syncing."));
+      row.append(now, stop("Stop syncing here", "Stop syncing on this computer? Your levels stay here, but you'll have to ask again to start syncing, and your other computers will see this one's levels as they are now."));
     } else if (code) {
       p.appendChild(el("p", "hint", "Almost there! Tell the grown-up who runs the game these words:"));
       p.appendChild(el("h1", null, words));
@@ -506,5 +733,5 @@
     return true;
   };
 
-  window.BDSync = { typed, panel, statusLine, changed, deleted, keepId, run };
+  window.BDSync = { typed, panel, statusLine, others, newId, withIds, editing, mayEdit, copyOf, connected, changed, deleted, run };
 })();
