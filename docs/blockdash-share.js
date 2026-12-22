@@ -40,7 +40,8 @@
   const SHARED_KEY = "blockdash_shared_v1"; // [{ id, owner, name, pending }]
   const REPORTED_KEY = "blockdash_reported_v1"; // ids of gallery levels this player reported: once each
   // every grid a level can have
-  const GRIDS = ["rows", "arena", "crashArena", "back", "plains", "mini", "box", "vac", "sift", "tiny"];
+  // the level, its background layer, and every boss arena, place and dimension (PLACES in blockdash.js)
+  const gridsOf = () => ["rows", "back", ...window.BDGame.PLACES.map((p) => p.field)];
 
   const G = () => window.BDGame;
   const Art = () => window.BDArt;
@@ -73,7 +74,7 @@
 
   const usedKeys = (lvl) => {
     const keys = new Set();
-    for (const g of GRIDS) for (const row of lvl[g] || []) for (const ch of String(row)) keys.add(ch);
+    for (const g of gridsOf()) for (const row of lvl[g] || []) for (const ch of String(row)) keys.add(ch);
     if (lvl.hero) keys.add(lvl.hero);
     return keys;
   };
@@ -90,7 +91,7 @@
   };
   const remap = (lvl, map) => {
     if (!Object.keys(map).length) return;
-    for (const g of GRIDS) {
+    for (const g of gridsOf()) {
       if (Array.isArray(lvl[g])) lvl[g] = lvl[g].map((row) => [...String(row)].map((c) => map[c] || c).join(""));
     }
     if (lvl.hero && map[lvl.hero]) lvl.hero = map[lvl.hero];
@@ -414,7 +415,7 @@
     const texts = ["Title: " + lvl.name, "Creator: " + (creator || "?")];
     if (lvl.emoji) texts.push("Emoji: " + lvl.emoji);
     for (const [at, v] of Object.entries(lvl.notes || {})) if (typeof v === "string") texts.push(`Note at ${at}: ${v}`);
-    const grids = GRIDS.filter((k) => Array.isArray(lvl[k]) && lvl[k].length);
+    const grids = gridsOf().filter((k) => Array.isArray(lvl[k]) && lvl[k].length);
     const blocks = Object.entries(artObj).map(([k, b]) => ({ k: map[k] || k, b }));
     const widest = Math.max(...grids.map((k) => Math.max(...lvl[k].map((r) => [...r].length))));
     // small levels drawn big, big ones small enough to fit

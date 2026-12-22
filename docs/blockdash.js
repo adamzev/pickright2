@@ -470,7 +470,7 @@
   // The boss arena is drawn in the same editor as the level, with a slightly
   // different set of blocks: no portals, save points or note-carrying blocks
   // in the arena, and Boss platforms only there.
-  const LEVEL_ONLY = "KOMGECHR" + CRASH;
+  const LEVEL_ONLY = "KOMGECHR" + CRASH + CODE0;
   // the fake crash's arena: like the boss arena, but End portals (the way
   // out) instead of Boss platforms
   const CRASH_HIDE = LEVEL_ONLY.replace("E", "") + "J";
@@ -996,6 +996,44 @@
     (Array.isArray(rows) && rows.length ? resizeGrid(rowsToGrid(rows.map(String)), ARENA_W) : defaultVacInside());
   const miniArenaGrid = (rows) =>
     (Array.isArray(rows) && rows.length ? resizeGrid(rowsToGrid(rows.map(String)), ARENA_W) : defaultMiniArena());
+
+  // ----- Boss fights, places and dimensions -----
+  // Everywhere a level can send you, in one list (his three groups). Saving,
+  // sharing, copying and the Level Maker all go through this list, so a new
+  // one is one more entry here.
+  //   key: the Level Maker's name for it    field: where the level keeps its blocks
+  //   share: its letters in a share code   portals: the blocks that take you there
+  //   build: its grid from saved rows (or the starting one)
+  //   hide: blocks the palette hides while you build it
+  //   bgField: where its own background is kept (none: bgNote says why it can't change)
+  //   long / tall: whether it can be longer / taller than one screen
+  const PLACES = [
+    { key: "arena", group: "boss", emoji: "💥", name: "Boss arena", field: "arena", share: "a", portals: ["G"],
+      build: (rows, bg) => arenaGrid(rows, bg), hide: () => LEVEL_ONLY, bgField: "arenaBg" },
+    { key: "crash", group: "boss", emoji: "🌌", name: "Crash arena", field: "crashArena", share: "c", portals: [CRASH],
+      build: (rows) => crashArenaGrid(rows), hide: () => CRASH_HIDE, bgField: "crashBg", long: true },
+    { key: "plains", group: "boss", emoji: "🌾", name: "Plains arena", field: "plains", share: "pl", portals: [ZOMBIE_TRAP],
+      build: (rows) => plainsGrid(rows), hide: () => PLAINS_HIDE, bgNote: "The plains always have the Overworld sky" },
+    { key: "mini", group: "dimension", emoji: "🕹️", name: "Mini game arena", field: "mini", share: "mg", portals: [MINIGAME],
+      build: (rows) => miniArenaGrid(rows), hide: () => PLAINS_HIDE, bgNote: "The mini game picks its own sky: night for lasers, space for meteors" },
+    { key: "box", group: "place", emoji: "📦", name: "Box arena", field: "box", share: "bx", portals: [BOX],
+      build: (rows) => boxArenaGrid(rows), hide: () => PLAINS_HIDE + BOX, bgNote: "The Box arena is always inside a cardboard box" },
+    { key: "vac", group: "place", emoji: "🌀", name: "Inside the vacuum", field: "vac", share: "vc", portals: [VACUUM],
+      build: (rows) => vacInsideGrid(rows), hide: () => PLAINS_HIDE + BOX + VACUUM + "P", bgNote: "Inside the vacuum always looks like inside the vacuum" },
+    { key: "sift", group: "dimension", emoji: "🌸", name: "The Sift", field: "sift", share: "sf", portals: [DEEP_PORTAL],
+      build: (rows) => siftArenaGrid(rows), hide: () => PLAINS_HIDE + BOX + DEEP_PORTAL, bgNote: "The Sift always has its turquoise sky", long: true, tall: true },
+    { key: "tiny", group: "place", emoji: "🧪", name: "Tiny arena", field: "tiny", share: "ty", portals: [POTION],
+      build: (rows) => tinyArenaGrid(rows), hide: () => PLAINS_HIDE + BOX + POTION, bgNote: "The Tiny arena's sky is the giant world itself" },
+  ];
+  const placeOf = (key) => PLACES.find((p) => p.key === key);
+  const drawnRows = (rows) => Array.isArray(rows) && rows.length > 0;
+  // the parts of a level that aren't its own blocks (for copying a level)
+  const placesData = (l) => {
+    const o = {};
+    for (const p of PLACES) if (drawnRows(l[p.field])) o[p.field] = l[p.field];
+    for (const k of ["arenaBg", "crashBg", "back", "tinyCracks", "tinyGems", "tinyMinis"]) if (l[k] !== undefined) o[k] = l[k];
+    return o;
+  };
   // ----- 🎼 Music Maker -----
   // Songs are built from premade pieces, like a level from blocks: a row of
   // boxes, one bar each, and every box gets a tune piece (moved up or down if
@@ -1538,17 +1576,11 @@
     if (STAT_ID.test(l.statId || "")) o.statId = l.statId;
     const notes = cleanNotes(l.rows, l.notes);
     if (Object.keys(notes).length) o.notes = notes;
-    if (Array.isArray(l.arena) && l.arena.length) o.arena = l.arena;
+    // only the places drawn by hand are kept (the rest use their starting grid)
+    for (const p of PLACES) if (drawnRows(l[p.field])) o[p.field] = l[p.field];
     if (arenaBgOf(l) !== bgOf(l)) o.arenaBg = l.arenaBg;
-    if (Array.isArray(l.crashArena) && l.crashArena.length) o.crashArena = l.crashArena;
     if (crashBgOf(l) !== "end") o.crashBg = l.crashBg;
     if (Array.isArray(l.back) && l.back.some((r) => /[^.]/.test(r))) o.back = l.back;
-    if (Array.isArray(l.plains) && l.plains.length) o.plains = l.plains;
-    if (Array.isArray(l.mini) && l.mini.length) o.mini = l.mini;
-    if (Array.isArray(l.box) && l.box.length) o.box = l.box;
-    if (Array.isArray(l.vac) && l.vac.length) o.vac = l.vac;
-    if (Array.isArray(l.sift) && l.sift.length) o.sift = l.sift;
-    if (Array.isArray(l.tiny) && l.tiny.length) o.tiny = l.tiny;
     if (Object.keys(cleanCracks(l.tinyCracks)).length) o.tinyCracks = cleanCracks(l.tinyCracks);
     if (cleanGems(l.tinyGems).length) o.tinyGems = cleanGems(l.tinyGems);
     if (Object.keys(cleanMinis(l.tinyMinis)).length) o.tinyMinis = cleanMinis(l.tinyMinis);
@@ -1583,16 +1615,9 @@
       ...(cleanEmoji(o.emoji) ? { emoji: cleanEmoji(o.emoji) } : {}),
       ...(cleanNum(o.num) ? { num: cleanNum(o.num) } : {}),
       notes: cleanNotes(clean, o.notes),
-      // only levels whose arena was drawn by hand carry one
-      ...(Array.isArray(o.arena) && o.arena.length ? { arena: gridToRows(arenaGrid(o.arena)) } : {}),
-      ...(Array.isArray(o.crashArena) && o.crashArena.length ? { crashArena: gridToRows(crashArenaGrid(o.crashArena)) } : {}),
+      // only the boss arenas, places and dimensions drawn by hand are kept
+      ...Object.fromEntries(PLACES.filter((p) => drawnRows(o[p.field])).map((p) => [p.field, gridToRows(p.build(o[p.field]))])),
       ...(crashBgOf(o) !== "end" ? { crashBg: o.crashBg } : {}),
-      ...(Array.isArray(o.plains) && o.plains.length ? { plains: gridToRows(plainsGrid(o.plains)) } : {}),
-      ...(Array.isArray(o.mini) && o.mini.length ? { mini: gridToRows(miniArenaGrid(o.mini)) } : {}),
-      ...(Array.isArray(o.box) && o.box.length ? { box: gridToRows(boxArenaGrid(o.box)) } : {}),
-      ...(Array.isArray(o.vac) && o.vac.length ? { vac: gridToRows(vacInsideGrid(o.vac)) } : {}),
-      ...(Array.isArray(o.sift) && o.sift.length ? { sift: gridToRows(siftArenaGrid(o.sift)) } : {}),
-      ...(Array.isArray(o.tiny) && o.tiny.length ? { tiny: gridToRows(tinyArenaGrid(o.tiny)) } : {}),
       ...(Object.keys(cleanCracks(o.tinyCracks)).length ? { tinyCracks: cleanCracks(o.tinyCracks) } : {}),
       ...(cleanGems(o.tinyGems).length ? { tinyGems: cleanGems(o.tinyGems) } : {}),
       ...(Object.keys(cleanMinis(o.tinyMinis)).length ? { tinyMinis: cleanMinis(o.tinyMinis) } : {}),
@@ -1654,7 +1679,7 @@
   // ---------- share codes ----------
 
   const encodeLevel = (lvl) => {
-    const json = JSON.stringify({ n: lvl.name, r: lvl.rows, b: bgOf(lvl), x: cleanNotes(lvl.rows, lvl.notes), a: lvl.arena, ab: lvl.arenaBg, c: lvl.crashArena, cb: lvl.crashBg, k: lvl.back, pl: lvl.plains, mg: lvl.mini, bx: lvl.box, vc: lvl.vac, sf: lvl.sift, ty: lvl.tiny, tc: lvl.tinyCracks, tg: lvl.tinyGems, tm: lvl.tinyMinis, h: lvl.hero, m: musicOf(lvl) || undefined, sg: cleanSong(lvl.song) || undefined, em: cleanEmoji(lvl.emoji) || undefined, nm: cleanNum(lvl.num) || undefined });
+    const json = JSON.stringify({ n: lvl.name, r: lvl.rows, b: bgOf(lvl), x: cleanNotes(lvl.rows, lvl.notes), ...Object.fromEntries(PLACES.map((p) => [p.share, lvl[p.field]])), ab: lvl.arenaBg, cb: lvl.crashBg, k: lvl.back, tc: lvl.tinyCracks, tg: lvl.tinyGems, tm: lvl.tinyMinis, h: lvl.hero, m: musicOf(lvl) || undefined, sg: cleanSong(lvl.song) || undefined, em: cleanEmoji(lvl.emoji) || undefined, nm: cleanNum(lvl.num) || undefined });
     const bytes = new TextEncoder().encode(json);
     let s = "";
     for (const b of bytes) s += String.fromCharCode(b);
@@ -1666,7 +1691,7 @@
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
     const o = JSON.parse(new TextDecoder().decode(bytes));
     if (!o || !Array.isArray(o.r) || !o.r.length) throw new Error("bad code");
-    return { name: String(o.n || "Imported level"), rows: o.r.map(String), bg: o.b, notes: o.x, arena: o.a, arenaBg: o.ab, crashArena: o.c, crashBg: o.cb, back: o.k, plains: o.pl, mini: o.mg, box: o.bx, vac: o.vc, sift: o.sf, tiny: o.ty, tinyCracks: o.tc, tinyGems: o.tg, tinyMinis: o.tm, hero: o.h, music: o.m, song: o.sg, emoji: o.em, num: o.nm };
+    return { name: String(o.n || "Imported level"), rows: o.r.map(String), bg: o.b, notes: o.x, ...Object.fromEntries(PLACES.map((p) => [p.field, o[p.share]])), arenaBg: o.ab, crashBg: o.cb, back: o.k, tinyCracks: o.tc, tinyGems: o.tg, tinyMinis: o.tm, hero: o.h, music: o.m, song: o.sg, emoji: o.em, num: o.nm };
   };
 
   // Art codes are much bigger than level codes, so each drawing is stored as
@@ -3428,7 +3453,7 @@
         const play = el("button", "green small", i ? "▶ Play" : "▶ Start");
         play.onclick = () => playSeries(builtin, i, 0, () => showMenu());
         const copy = el("button", "small", "✏ Copy & edit");
-        copy.onclick = () => { makerTab = "levels"; showEditor({ name: lvl.name + " copy", rows: lvl.rows, bg: lvl.bg, notes: lvl.notes, arena: lvl.arena, arenaBg: lvl.arenaBg, hero: lvl.hero, music: lvl.music, song: lvl.song, emoji: lvl.emoji, num: lvl.num, plains: lvl.plains, mini: lvl.mini, box: lvl.box, vac: lvl.vac, sift: lvl.sift, tiny: lvl.tiny, tinyCracks: lvl.tinyCracks, tinyGems: lvl.tinyGems, tinyMinis: lvl.tinyMinis }, -1); };
+        copy.onclick = () => { makerTab = "levels"; showEditor({ name: lvl.name + " copy", rows: lvl.rows, bg: lvl.bg, notes: lvl.notes, hero: lvl.hero, music: lvl.music, song: lvl.song, emoji: lvl.emoji, num: lvl.num, ...placesData(lvl) }, -1); };
         const card = levelCard(lvl, [play, copy], i + 1);
         card.insertBefore(levelPic(lvl), card.querySelector(".name"));
         list.appendChild(card);
@@ -4320,40 +4345,21 @@
     let crashBg = existing ? crashBgOf(existing) : "end";
     const shownBg = () => (editing === "arena" ? arenaBg || bg : editing === "crash" ? crashBg : editing === "sift" ? "sift" : bg);
     const parked = {
-      arena: arenaGrid(existing && existing.arena, arenaBg || bg),
-      crash: crashArenaGrid(existing && existing.crashArena),
-      plains: plainsGrid(existing && existing.plains),
-      mini: miniArenaGrid(existing && existing.mini),
-      box: boxArenaGrid(existing && existing.box),
-      vac: vacInsideGrid(existing && existing.vac),
-      sift: siftArenaGrid(existing && existing.sift),
-      tiny: tinyArenaGrid(existing && existing.tiny),
+      // each boss arena, place and dimension (PLACES)
+      ...Object.fromEntries(PLACES.map((p) => [p.key, p.build(existing && existing[p.field], arenaBg || bg)])),
       // the level's background layer, always the level's size (see syncLayers)
       back: fitLayer(existing && existing.back ? rowsToGrid(existing.back) : [[AIR]], grid[0].length, grid.length),
     };
-    // until it's opened, the level uses the default arena (and crash arena)
-    let arenaDrawn = !!(existing && existing.arena);
-    let crashDrawn = !!(existing && existing.crashArena);
-    let plainsDrawn = !!(existing && existing.plains);
-    let miniDrawn = !!(existing && existing.mini);
-    let boxDrawn = !!(existing && existing.box);
-    let vacDrawn = !!(existing && existing.vac);
-    let siftDrawn = !!(existing && existing.sift);
-    let tinyDrawn = !!(existing && existing.tiny);
+    // until one is opened, the level uses its starting grid (nothing is saved for it)
+    const drawn = Object.fromEntries(PLACES.map((p) => [p.key, !!(existing && drawnRows(existing[p.field]))]));
     // the Tiny arena's cracks and tiny diamonds (carved with the ⛏ Crack pen)
     const tinyCracks = cleanCracks(existing && existing.tinyCracks);
     let tinyGems = cleanGems(existing && existing.tinyGems);
     const tinyMinis = cleanMinis(existing && existing.tinyMinis); // mini blocks, placed with the Crack pen's 🧱 Mini block
     const gridOf = (m) => (editing === m ? grid : parked[m]);
     const levelG = () => gridOf("level");
-    const arenaRows = () => (arenaDrawn ? gridToRows(gridOf("arena")) : undefined);
-    const crashRows = () => (crashDrawn ? gridToRows(gridOf("crash")) : undefined);
-    const plainsRows = () => (plainsDrawn ? gridToRows(gridOf("plains")) : undefined);
-    const miniRows = () => (miniDrawn ? gridToRows(gridOf("mini")) : undefined);
-    const boxRows = () => (boxDrawn ? gridToRows(gridOf("box")) : undefined);
-    const vacRows = () => (vacDrawn ? gridToRows(gridOf("vac")) : undefined);
-    const siftRows = () => (siftDrawn ? gridToRows(gridOf("sift")) : undefined);
-    const tinyRows = () => (tinyDrawn ? gridToRows(gridOf("tiny")) : undefined);
+    // every drawn place's rows, by the level's field names
+    const placeRows = () => Object.fromEntries(PLACES.map((p) => [p.field, drawn[p.key] ? gridToRows(gridOf(p.key)) : undefined]));
     const backRows = () => layerRows(gridOf("back"));
     // The level and its background layer stay the same size: whichever one
     // you're editing leads (Higher, Longer and so on), the other follows.
@@ -4400,8 +4406,7 @@
       syncLayers();
       const all = loadLevels();
       const lvl = levelData({ name: (name || "").trim() || "Untitled", rows: gridToRows(levelG()), bg, notes,
-        arena: arenaRows(), arenaBg, crashArena: crashRows(), crashBg, back: backRows(), plains: plainsRows(), mini: miniRows(), box: boxRows(), vac: vacRows(), sift: siftRows(),
-        tiny: tinyRows(), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num });
+        ...placeRows(), arenaBg, crashBg, back: backRows(), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num });
       syncTinyTab();
       if (slot >= 0 && slot < all.length) all[slot] = lvl;
       else { all.push(lvl); slot = all.length - 1; }
@@ -4412,9 +4417,8 @@
     const testBtn = el("button", "", "▶ Test");
     testBtn.onclick = () => {
       const lvl = { name: (nameInput.value || "Untitled").trim(), rows: gridToRows(levelG()), bg,
-        notes: cleanNotes(levelG(), notes), arena: arenaRows(), arenaBg, crashArena: crashRows(), crashBg,
-        back: (syncLayers(), backRows()), plains: plainsRows(), mini: miniRows(), box: boxRows(), vac: vacRows(), sift: siftRows(),
-        tiny: tinyRows(), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num };
+        notes: cleanNotes(levelG(), notes), ...placeRows(), arenaBg, crashBg,
+        back: (syncLayers(), backRows()), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num };
       // beating it offers 🌍 Share it (blockdash-play-life.js): the saved level, then back here
       if (window.BDShare && window.BDShare.on()) {
         lvl.onShare = () => { autosave(); window.BDShare.showShare(loadLevels()[slot], () => showEditor(loadLevels()[slot], slot)); };
@@ -4489,13 +4493,10 @@
           return;
         }
         // the buttons set the background of whichever one is being edited
+        const place = placeOf(editing);
+        if (place && place.bgNote) { toast(place.bgNote); return; }
         if (editing === "arena") arenaBg = b.key;
         else if (editing === "crash") crashBg = b.key;
-        else if (editing === "plains") { toast("The plains always have the Overworld sky"); return; }
-        else if (editing === "mini") { toast("The mini game picks its own sky: night for lasers, space for meteors"); return; }
-        else if (editing === "box") { toast("The Box arena is always inside a cardboard box"); return; }
-        else if (editing === "vac") { toast("Inside the vacuum always looks like inside the vacuum"); return; }
-        else if (editing === "sift") { toast("The Sift always has its turquoise sky"); return; }
         else bg = b.key;
         showBg();
         autosave();
@@ -4597,15 +4598,10 @@
     editRow.style.marginTop = "8px";
     editRow.appendChild(el("span", "hint", "Editing:"));
     const levelTab = el("button", "small green", "🗺 Level");
-    const arenaTab = el("button", "small", "💥 Boss arena");
-    const crashTab = el("button", "small", "🌌 Crash arena");
-    const plainsTab = el("button", "small", "🌾 Plains arena");
-    const miniTab = el("button", "small", "🕹️ Mini game arena");
-    const boxTab = el("button", "small", "📦 Box arena");
-    const vacTab = el("button", "small", "🌀 Inside the vacuum");
-    const siftTab = el("button", "small", "🌸 The Sift");
+    // one tab for each boss arena, place and dimension (PLACES)
+    const placeTabs = Object.fromEntries(PLACES.map((p) => [p.key, el("button", "small", `${p.emoji} ${p.name}`)]));
     // the Tiny arena's tab only shows once the level has a Mysterious potion
-    const tinyTab = el("button", "small", "🧪 Tiny arena");
+    const tinyTab = placeTabs.tiny;
     syncTinyTab = () => {
       const has = gridOf("level").some((r) => r.some((ch) => baseOf(ch) === POTION));
       tinyTab.style.display = has || editing === "tiny" ? "" : "none";
@@ -4618,14 +4614,7 @@
       grid = parked[m];
       delete parked[m];
       editing = m;
-      if (m === "arena") arenaDrawn = true;
-      if (m === "crash") crashDrawn = true;
-      if (m === "plains") plainsDrawn = true;
-      if (m === "mini") miniDrawn = true;
-      if (m === "box") boxDrawn = true;
-      if (m === "vac") vacDrawn = true;
-      if (m === "sift") siftDrawn = true;
-      if (m === "tiny") tinyDrawn = true;
+      if (m in drawn) drawn[m] = true;
       if (m !== "tiny" && crackOn) setCrack(false);
       crackBtn.style.display = m === "tiny" ? "" : "none";
       if (linking) { linking = false; linkSel = null; linkBtn.classList.remove("green"); }
@@ -4633,14 +4622,7 @@
       levelTab.classList.toggle("green", m === "level" || m === "back");
       layerBtn.classList.toggle("green", m === "back");
       layerBtn.textContent = m === "back" ? "🖼 Background: on" : "🖼 Background: off";
-      arenaTab.classList.toggle("green", m === "arena");
-      crashTab.classList.toggle("green", m === "crash");
-      plainsTab.classList.toggle("green", m === "plains");
-      miniTab.classList.toggle("green", m === "mini");
-      boxTab.classList.toggle("green", m === "box");
-      vacTab.classList.toggle("green", m === "vac");
-      siftTab.classList.toggle("green", m === "sift");
-      tinyTab.classList.toggle("green", m === "tiny");
+      for (const [k, tab] of Object.entries(placeTabs)) tab.classList.toggle("green", m === k);
       showArenaInTab();
       showBg();
       refreshPalette();
@@ -4649,14 +4631,7 @@
       render();
     };
     levelTab.onclick = () => setEditing("level");
-    arenaTab.onclick = () => setEditing("arena");
-    crashTab.onclick = () => setEditing("crash");
-    plainsTab.onclick = () => setEditing("plains");
-    miniTab.onclick = () => setEditing("mini");
-    boxTab.onclick = () => setEditing("box");
-    vacTab.onclick = () => setEditing("vac");
-    siftTab.onclick = () => setEditing("sift");
-    tinyTab.onclick = () => setEditing("tiny");
+    for (const [k, tab] of Object.entries(placeTabs)) tab.onclick = () => setEditing(k);
     // the level's background layer: blocks placed while it's on go behind
     const layerBtn = el("button", "small", "🖼 Background: off");
     layerBtn.onclick = () => {
@@ -4664,7 +4639,7 @@
       syncLayers();
       setEditing(editing === "back" ? "level" : "back");
     };
-    editRow.append(levelTab, arenaTab, crashTab, plainsTab, miniTab, boxTab, vacTab, siftTab, tinyTab, layerBtn, editHint);
+    editRow.append(levelTab, ...Object.values(placeTabs), layerBtn, editHint);
     namePanel.appendChild(editRow);
 
     // Background and Arenas each show just what's picked, on one button that
@@ -4694,7 +4669,7 @@
     };
     const syncBgPick = popOut(bgRow, bgBtns);
     // the background layer button stays out beside the pop-up, where he wanted it
-    const editItems = [levelTab, arenaTab, crashTab, plainsTab, miniTab, boxTab, vacTab, siftTab, tinyTab];
+    const editItems = [levelTab, ...Object.values(placeTabs)];
     syncTinyTab();
     const syncEditPick = popOut(editRow, editItems);
     showArenaInTab = () => setTimeout(() => { syncBgPick(); syncEditPick(); }, 0); // after the buttons update
@@ -4707,12 +4682,7 @@
     const palItems = {};
     // The player's own blocks share one palette button, so the palette stays
     // the same size however many they make; a tray under it picks which one.
-    const hiddenNow = () => (editing === "arena" ? LEVEL_ONLY : editing === "crash" ? CRASH_HIDE
-      : editing === "plains" || editing === "mini" ? PLAINS_HIDE
-      : editing === "box" ? PLAINS_HIDE + BOX
-      : editing === "vac" ? PLAINS_HIDE + BOX + VACUUM + "P"
-      : editing === "sift" ? PLAINS_HIDE + BOX + DEEP_PORTAL
-      : editing === "tiny" ? PLAINS_HIDE + BOX + POTION
+    const hiddenNow = () => (placeOf(editing) ? placeOf(editing).hide()
       : editing === "back" ? BACK_HIDE + ARENA_ONLY : ARENA_ONLY);
     // player looks aren't blocks; they're picked with Player look above
     const myBlocks = Art.customBlocks().filter((b) => b.base !== "player" && b.base !== Art.BG_BASE && !PET_SOUND[b.base])
@@ -5442,8 +5412,9 @@
     };
 
     const setWidth = (w) => {
-      if (editing === "arena" || editing === "plains" || editing === "mini" || editing === "box" || editing === "vac" || editing === "tiny") { toast("This is always one screen wide"); return; }
-      w = clamp(w, editing === "crash" || editing === "sift" ? ARENA_W : 20, 400);
+      const place = placeOf(editing);
+      if (place && !place.long) { toast("This is always one screen wide"); return; }
+      w = clamp(w, place ? ARENA_W : 20, 400);
       if (w === grid[0].length) return;
       pushUndo();
       grid = resizeGrid(grid, w);
@@ -5461,7 +5432,7 @@
       // the level, its background layer and the Sift can be taller; the arenas can't
       // (the Sift is a dimension, not an arena: his word for it)
       const sift = editing === "sift";
-      if (editing !== "level" && editing !== "back" && !sift) { toast("Arenas are always one screen tall"); return; }
+      if (placeOf(editing) && !placeOf(editing).tall) { toast("Arenas are always one screen tall"); return; }
       h = clamp(h, H, MAX_H);
       const add = h - grid.length;
       const what = sift ? "The Sift" : "Levels";
@@ -6638,7 +6609,7 @@
 
   // what blockdash-share.js needs to build its screens and read level codes
   window.BDGame = { root, clear, toast, showMenu, showPlay, drawOffPage, normalizeLevel, encodeLevel, decodeLevel, encodeArt, decodeArt,
-    el, builtinLevels, ART_COLORS };
+    el, builtinLevels, ART_COLORS, PLACES };
 
   // ---------- go ----------
   window.BDMusic.setUpgrades(loadBag().songs);
