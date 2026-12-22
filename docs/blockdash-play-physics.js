@@ -603,6 +603,7 @@ window.BDPlayPhysics = (S, P, BD) => {
         }
         if (ch === CRASH) {
           S.grid[y][x] = AIR;
+          S.crashFrom = { x, y }; // which crash arena: a level can have several
           P.fakeCrash();
           return;
         }
@@ -705,6 +706,8 @@ window.BDPlayPhysics = (S, P, BD) => {
           const gate = level.gates && level.gates.find((g) => g > x); // each gate's doorway
           S.wingsOff = gate != null ? gate : null;
         } else if (ch === "E") {
+          // out of a crash arena with another boss still ahead: back to the level
+          if (S.crash && S.bossBack) { P.backFromBoss(); return; }
           win();
           return;
         } else if (ch === DEEP_PORTAL && !S.sift) {
@@ -727,7 +730,7 @@ window.BDPlayPhysics = (S, P, BD) => {
               : `The boss portal needs ${S.framesLeft} more eyes`);
             continue;
           }
-          enterBoss();
+          enterBoss(x, y); // (this portal's own fight: a level can have several)
           return;
         }
       }

@@ -1025,7 +1025,26 @@
     { key: "tiny", group: "place", emoji: "🧪", name: "Tiny arena", field: "tiny", share: "ty", portals: [POTION],
       build: (rows) => tinyArenaGrid(rows), hide: () => PLAINS_HIDE + BOX + POTION, bgNote: "The Tiny arena's sky is the giant world itself" },
   ];
+  // A level can have more than one of each boss fight (his design): every
+  // Boss portal, Fake crash and Zombie trap you put in gets its own arena.
+  // Fight 1 keeps the old names (arena, crashArena, plains), so old levels and
+  // codes still work; fights 2 and up are arena2, crashArena2… The block
+  // remembers its fight number in a note (none = fight 1). They share fight
+  // 1's background.
+  const MAX_FIGHTS = 4;
+  for (const base of PLACES.filter((p) => p.group === "boss")) {
+    base.fight = 1;
+    base.base = base.key;
+    for (let n = 2; n <= MAX_FIGHTS; n++) {
+      PLACES.push({ ...base, key: base.key + n, field: base.field + n, share: base.share + n, name: `${base.name} ${n}`, fight: n });
+    }
+  }
   const placeOf = (key) => PLACES.find((p) => p.key === key);
+  const kindOf = (key) => (placeOf(key) && placeOf(key).base) || key; // "arena2" → "arena"
+  const FIGHT_BLOCKS = ["G", CRASH, ZOMBIE_TRAP];
+  // the fight a boss block at x,y leads to, and where that fight's blocks are kept
+  const fightAt = (notes, x, y) => clamp(Math.round(+(notes && notes[x + "," + y]) || 1), 1, MAX_FIGHTS);
+  const fightField = (kind, n) => (placeOf(n > 1 ? kind + n : kind) || placeOf(kind)).field;
   const drawnRows = (rows) => Array.isArray(rows) && rows.length > 0;
   // the parts of a level that aren't its own blocks (for copying a level)
   const placesData = (l) => {
@@ -1506,6 +1525,7 @@
       else if (ch === SIGN && window.BDSigns.valid(v)) out[k] = window.BDSigns.make(v[0], v.slice(2));
       else if ((ch === PISTON || ch === RED_ENERGY) && window.BDPistons.valid(v)) out[k] = v;
       else if (ch === SCULK_SENSOR && ["1", "2", "3"].includes(String(v))) out[k] = String(v);
+      else if (FIGHT_BLOCKS.includes(ch) && Number.isInteger(+v) && +v >= 2 && +v <= MAX_FIGHTS) out[k] = +v; // which boss fight
       else if (ch === TELEPORT && typeof v === "string" && /^\d+,\d+$/.test(v)) {
         // a linked Auto teleport: its partner's square, kept while the partner is still a teleport
         const [px, py] = v.split(",").map(Number);
@@ -4343,7 +4363,7 @@
     window.BDMusic.custom(song);
     window.BDMusic.level(music); // so you hear the level's song while building it
     let crashBg = existing ? crashBgOf(existing) : "end";
-    const shownBg = () => (editing === "arena" ? arenaBg || bg : editing === "crash" ? crashBg : editing === "sift" ? "sift" : bg);
+    const shownBg = () => (kindOf(editing) === "arena" ? arenaBg || bg : kindOf(editing) === "crash" ? crashBg : editing === "sift" ? "sift" : bg);
     const parked = {
       // each boss arena, place and dimension (PLACES)
       ...Object.fromEntries(PLACES.map((p) => [p.key, p.build(existing && existing[p.field], arenaBg || bg)])),
@@ -4495,8 +4515,8 @@
         // the buttons set the background of whichever one is being edited
         const place = placeOf(editing);
         if (place && place.bgNote) { toast(place.bgNote); return; }
-        if (editing === "arena") arenaBg = b.key;
-        else if (editing === "crash") crashBg = b.key;
+        if (kindOf(editing) === "arena") arenaBg = b.key; // (every TNT Mech fight shares it)
+        else if (kindOf(editing) === "crash") crashBg = b.key;
         else bg = b.key;
         showBg();
         autosave();
@@ -4613,12 +4633,17 @@
     }));
     let shownBefore = null; // null until the first look, so opening a level doesn't announce anything
     syncPlaceTabs = () => {
+      // the blocks in the level, and each boss block's fight as "block#n"
       const used = new Set();
-      for (const r of gridOf("level")) for (const ch of r) used.add(baseOf(ch));
+      gridOf("level").forEach((r, y) => r.forEach((c, x) => {
+        const ch = baseOf(c);
+        used.add(ch);
+        if (FIGHT_BLOCKS.includes(ch)) used.add(ch + "#" + fightAt(notes, x, y));
+      }));
       const shown = new Set();
       for (const p of PLACES) {
         const tab = placeTabs[p.key];
-        const linked = p.portals.some((c) => used.has(c));
+        const linked = p.portals.some((c) => used.has(p.fight ? c + "#" + p.fight : c));
         const show = linked || drawn[p.key] || editing === p.key;
         tab.style.display = show ? "" : "none";
         tab.textContent = `${p.emoji} ${p.name}` + (linked ? "" : " (no way in yet)");
@@ -5030,7 +5055,8 @@
       for (const [ch, item] of Object.entries(palItems)) item.style.display = hide.includes(ch) || (ch.length === 1 && hide.includes(baseOf(ch))) ? "none" : "";
       if (hide.includes(baseOf(sel))) palItems.g.onclick();
       else showTray();
-      editHint.textContent = editing === "arena"
+      const kind = kindOf(editing);
+      editHint.textContent = kind === "arena"
         ? "This is where the boss fight happens (reached through a Boss portal). The faded boss shows where it stands. " +
           "Boss platforms only appear during CLIMB UP; everything else is always there. " +
           "The Background buttons above now change the arena's background, not the level's."
@@ -5054,10 +5080,10 @@
         : editing === "mini"
           ? "🕹️ This is where a Mini game block sends you. Put the Start where you begin; player 2 (or the computer) " +
             "starts at the faded spot on the other side. One screen wide. (☄️ Meteor dodge doesn't use it: that one's out in empty space, flying.)"
-        : editing === "plains"
+        : kind === "plains"
           ? "🌾 This is where a Zombie trap sends you. The faded portal shows where the zombie drops in; " +
             "put the Start where you want to land. The plains are always one screen, with the Overworld sky."
-        : editing === "crash"
+        : kind === "crash"
           ? "This is where a Fake crash block sends you. The faded Galactic Monstrosity shows where it floats " +
             "(up and down); put End portals in front of it as the way out. " +
             "The Background buttons above now change this arena's background."
@@ -5515,6 +5541,17 @@
       // re-tapping a Stop or Dialog block with a new setting updates it
       if (cur === ch && (want === undefined || notes[noteKey(cx, cy)] === want)) return false;
       if (want !== undefined) notes[noteKey(cx, cy)] = want;
+      // A new boss block gets its own fight: the lowest number no other one of
+      // its kind is using (his rule: a second Boss portal is a second boss fight)
+      if (FIGHT_BLOCKS.includes(kind) && baseOf(cur) !== kind && editing === "level") {
+        const taken = new Set();
+        grid.forEach((row, y) => row.forEach((c, x) => { if (baseOf(c) === kind && (x !== cx || y !== cy)) taken.add(fightAt(notes, x, y)); }));
+        let n = 1;
+        while (taken.has(n)) n++;
+        if (n > MAX_FIGHTS) { toast(`A level can have up to ${MAX_FIGHTS} of these boss fights`); return false; }
+        if (n > 1) notes[noteKey(cx, cy)] = n;
+        else delete notes[noteKey(cx, cy)];
+      }
       if (kind === "P") {
         for (let y = 0; y < grid.length; y++) {
           for (let x = 0; x < w; x++) if (baseOf(grid[y][x]) === "P") grid[y][x] = AIR;
@@ -5716,7 +5753,7 @@
           ctx.strokeRect(crackAt.x * TS + 1.5, crackAt.y * TS + 1.5, TS - 3, TS - 3);
         }
       }
-      if (editing === "arena") {
+      if (kindOf(editing) === "arena") {
         ctx.save();
         ctx.globalAlpha = 0.45;
         Art.drawSprite(ctx, "boss", BOSS_X * TS, BOSS_TOP * TS, 24 * BOSS_PX * TS, 32 * BOSS_PX * TS);
@@ -5735,13 +5772,13 @@
         ctx.globalAlpha = 0.45;
         Art.drawPlayer(ctx, (w - 1 - st.x + 0.15) * TS, (st.y + 0.1) * TS, TS * 0.7, TS * 0.9, 0, "playerGalaxy");
         ctx.restore();
-      } else if (editing === "plains") {
+      } else if (kindOf(editing) === "plains") {
         ctx.save();
         ctx.globalAlpha = 0.45;
         drawTile(ctx, TELEPORT, (PLAINS_PORTAL.x - 0.7) * TS, (PLAINS_PORTAL.y - 0.7) * TS, TS * 2.4, 0, false);
         Art.drawSprite(ctx, "zombie", (PLAINS_PORTAL.x + 0.1) * TS, (H - 1 - MOB_H) * TS, MOB_W * TS, MOB_H * TS);
         ctx.restore();
-      } else if (editing === "crash") {
+      } else if (kindOf(editing) === "crash") {
         ctx.save();
         ctx.globalAlpha = 0.45;
         Art.drawSprite(ctx, "galaxyMonster", (w - GALAXY_W) * TS, 2.5 * TS, GALAXY_W * TS, GALAXY_H * TS);
@@ -5772,6 +5809,21 @@
           const ly = big ? y * TS + TS * 0.15 : mid ? y * TS + TS * 0.36 : y * TS;
           ctx.strokeText(label, lx, ly);
           ctx.fillText(label, lx, ly);
+        }
+      }
+      // which boss fight each boss block leads to, once a level has two of a kind
+      if (editing === "level") {
+        const count = {};
+        for (const row of grid) for (const c of row) if (FIGHT_BLOCKS.includes(baseOf(c))) count[baseOf(c)] = (count[baseOf(c)] || 0) + 1;
+        ctx.textAlign = "center";
+        for (let y = 0; y < grid.length; y++) {
+          for (let x = 0; x < w; x++) {
+            const ch = baseOf(grid[y][x]);
+            if (!(count[ch] > 1)) continue;
+            const label = "#" + fightAt(notes, x, y);
+            ctx.strokeText(label, (x + 0.5) * TS, y * TS + TS * 0.36);
+            ctx.fillText(label, (x + 0.5) * TS, y * TS + TS * 0.36);
+          }
         }
       }
 
@@ -5819,7 +5871,7 @@
 
   // blockdash.js's own names that the play files (blockdash-play-*.js) use
   const BD = {
-    CODE0, AIR, APPLE_DETECTOR, APPLE_DETECTOR_ON, ARENA_W, arenaBgOf, arenaGrid, ARROW_SPEED, Art,
+    CODE0, fightAt, fightField, AIR, APPLE_DETECTOR, APPLE_DETECTOR_ON, ARENA_W, arenaBgOf, arenaGrid, ARROW_SPEED, Art,
     baseOf, bestKey, BG_CHANGE, bgOf, BLAZE_DRIFT, BLAZE_MAX, BLAZE_REACH, BLAZE_SHOOT,
     BLINK_TIME, blinkOn, BLOCK_STEP, BOSS_BODY, BOSS_HP, BOSS_PX, BOSS_SHOT_SPEED,
     BOSS_STAGE, BOSS_TOP, BOSS_X, BOUNCE_V, BOX, BOX_OPEN, boxArenaGrid, builtinLevels,
@@ -6306,6 +6358,8 @@
         S.inBoss = false;
         S.crash = false;
         S.code0 = null; // Code 0's battle, armageddon or epic level: over
+        S.bossBack = null; // the level put aside during a boss fight (blockdash-play-bosses.js)
+        S.bossesBeaten = 0;
         S.armor = galaxyWon() ? 1 : 0;
         S.introSeen = false;
         ({ template: S.template, width: S.width, spawn: S.spawn, looks: S.looks } = home);

@@ -579,7 +579,7 @@ window.BDPlayHazards = (S, P, BD) => {
         if (baseOf(ch) === LAMP) S.powered.add(noteKey(nx, ny));
         if (isUpLift(ch)) startRise(nx, ny);
         // a Zombie trap goes off once
-        if (baseOf(ch) === ZOMBIE_TRAP) { g[ny][nx] = ZOMBIE_TRAP_USED; S.zombieQueued = true; }
+        if (baseOf(ch) === ZOMBIE_TRAP) { g[ny][nx] = ZOMBIE_TRAP_USED; S.zombieQueued = true; S.zombieFight = BD.fightAt(P.notes, nx, ny); }
         // a door's letter is in its bottom square; the square above it is door too
         const dy2 = isDoor(ch) ? ny : at(nx, ny + 1) && isDoor(at(nx, ny + 1)) ? ny + 1 : null;
         if (dy2 !== null) {
