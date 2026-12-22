@@ -2059,8 +2059,8 @@
 
   // ---------- made-up levels: Endless and the daily level ----------
   // Built from a seed out of short pieces. Every biome has its own ground and
-  // hazard, and pieces made from the blocks it's known for (the ones Theo
-  // uses in his own levels there): cat beds and scratching posts in Cat sky,
+  // hazard, and pieces made from the blocks it's known for (the ones the
+  // official levels use there): cat beds and scratching posts in Cat sky,
   // a Button lift in the Overworld, Blinks in the End, and so on.
   //
   // A few pieces make a segment, and every segment ends at a gate: a doorway
@@ -2140,7 +2140,7 @@
   const GATE_HEIGHTS = [[0, 0.4], [2, 0.25], [4, 0.2], [7, 0.15]];
   // How much loot (diamonds and the biome's own) compared with each spot's
   // own chance. At 1 there were about 4 diamonds every 100 blocks, which
-  // Theo found far too many; 0.35 gives about 1.5.
+  // was far too many; 0.35 gives about 1.5.
   const LOOT = 0.35;
   // Endless has fewer diamonds than that (his call, 2026-12-18): this much
   // of a diamond's usual chance. The Daily keeps the full amount.
