@@ -3314,6 +3314,7 @@
     levelSearch.placeholder = "🔍 Search levels";
     levelSearch.oninput = () => {
       const q = levelSearch.value.trim().toLowerCase();
+      if (window.BDSync.typed(q)) return; // ☁ the phrase that opens syncing
       // secret: searching "cool cat" unlocks Creative mode
       if (q.replace(/\s+/g, " ") === "cool cat" && !creative().unlocked) {
         setCreative({ unlocked: true, on: true });
@@ -3483,6 +3484,7 @@
         del.onclick = () => {
           if (!confirm(`Delete "${lvl.name}"?`)) return;
           const all = loadLevels();
+          window.BDSync.deleted(all[i]);
           all.splice(i, 1);
           saveLevels(all);
           showMenu();
@@ -3516,6 +3518,11 @@
     newBtn.style.marginTop = "10px";
     newBtn.onclick = () => showEditor(null, -1);
     panel.appendChild(newBtn);
+    // ☁ how syncing is going, if this computer syncs (blockdash-sync.js)
+    if (makerTab === "levels") {
+      const synced = window.BDSync.statusLine();
+      if (synced) panel.appendChild(synced);
+    }
     put("levels", panel);
     if (official) put("official", official);
 
@@ -3544,6 +3551,10 @@
     };
     imp.appendChild(impBtn);
     put("code", imp);
+    if (makerTab === "code") {
+      const sync = window.BDSync.panel();
+      if (sync) put("code", sync);
+    }
 
     // ---- dev tools: turn saved levels into the game's built-in pack ----
     const pack = el("details", "panel");
@@ -4399,9 +4410,10 @@
         arena: arenaRows(), arenaBg, crashArena: crashRows(), crashBg, back: backRows(), plains: plainsRows(), mini: miniRows(), box: boxRows(), vac: vacRows(), sift: siftRows(),
         tiny: tinyRows(), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num });
       syncTinyTab();
-      if (slot >= 0 && slot < all.length) all[slot] = lvl;
+      if (slot >= 0 && slot < all.length) all[slot] = window.BDSync.keepId(all[slot], lvl);
       else { all.push(lvl); slot = all.length - 1; }
       savedLabel.textContent = saveLevels(all) ? "✓ Saved" : "⚠ Not saved";
+      window.BDSync.changed();
       window.BDBadges.earn("builder");
     };
     nameInput.oninput = () => { name = nameInput.value; autosave(); };
@@ -4579,7 +4591,7 @@
           const lvl = Object.assign({}, all[s], { song: made || undefined });
           if (made) lvl.music = "custom";
           else if (lvl.music === "custom") delete lvl.music;
-          all[s] = levelData(lvl);
+          all[s] = window.BDSync.keepId(all[s], levelData(lvl));
           saveLevels(all);
         }
         showEditor(loadLevels()[s], s);
@@ -6630,7 +6642,7 @@
 
   // what blockdash-share.js needs to build its screens and read level codes
   window.BDGame = { root, clear, toast, showMenu, showPlay, drawOffPage, normalizeLevel, encodeLevel, decodeLevel, encodeArt, decodeArt,
-    el, builtinLevels, ART_COLORS };
+    el, builtinLevels, ART_COLORS, loadLevels, saveLevels };
 
   // ---------- go ----------
   window.BDMusic.setUpgrades(loadBag().songs);
@@ -6640,5 +6652,6 @@
   if (!editMode && new URLSearchParams(location.search).has("gallery") && window.BDShare && window.BDShare.on()) {
     setTimeout(() => window.BDShare.showGallery(), 0); // right after the menu below
   }
+  if (editMode && new URLSearchParams(location.search).has("sync")) makerTab = "code"; // ☁ straight to its panel
   showMenu();
 })();
