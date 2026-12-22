@@ -34,33 +34,6 @@
 
   let roundIdx = 0;
 
-  const renderTitle = () => {
-    roundIdx = 0;
-    setScreen(
-      `
-      <h1>Pick Right 2</h1>
-      <p class="dim">A choose-your-fate adventure. Pick wisely.</p>
-      <pre class="art">      ✨     ·     ✨
-   ·  ╔═════════╗  ·
-  ✨  ║ ★ START ║  ✨
-   ·  ╚═════════╝  ·
-      ✨     ·     ✨</pre>
-      <p>Help your hero survive whatever comes next!</p>
-      <div class="options">
-        ${button("Start Game", () => renderRound(0))}
-        <a class="option" href="blockdash.html" style="text-decoration:none;display:block">
-          ⛏ Block Dash <span class="cost">Blocky platformer: overworld into the nether</span>
-        </a>
-        <a class="option" href="blockdash.html?edit" style="text-decoration:none;display:block">
-          ✏ Block Dash Level Maker <span class="cost">Build your own levels and art</span>
-        </a>
-      </div>
-    `,
-      "",
-      "title",
-    );
-  };
-
   const renderRound = (idx) => {
     roundIdx = idx;
     const round = window.GAME_DATA.rounds[idx];
@@ -120,7 +93,7 @@
       <div class="options">
         ${
           option.game_over
-            ? button("Game Over — Restart", () => renderTitle())
+            ? button("Game Over — Restart", () => renderRound(0))
             : button("Continue →", () => advanceRound())
         }
       </div>
@@ -342,7 +315,7 @@
         <div class="result bad">${escapeHtml(decoration.game_over_message || "Game over!")}</div>
         ${art(decoration.picture)}
         <div class="options">
-          ${button("Restart from beginning", () => renderTitle())}
+          ${button("Restart from beginning", () => renderRound(0))}
         </div>
       `, "", "house room " + (roomIdx + 1) + " game over");
     }
@@ -368,7 +341,7 @@
    \\________/</pre>
       <div class="confetti">o . * o * . * o *</div>
       <div class="options">
-        ${button("Play again", () => renderTitle())}
+        ${button("Play again", () => renderRound(0))}
       </div>
     `, "", "house complete");
   };
@@ -704,7 +677,7 @@
       <p>No resource costs apply here.</p>
       <div class="options">
         ${button("Launch minigame →", () => startMinigame(null, true))}
-        ${button("Back to title", () => { window.location.hash = ""; renderTitle(); }, "option")}
+        ${button("Play from Round 1", () => { window.location.hash = ""; renderRound(0); }, "option")}
       </div>
     `, "", "cat rooms");
   };
@@ -714,7 +687,7 @@
     if (window.location.hash === "#catrooms") {
       renderCatRooms();
     } else {
-      renderTitle();
+      renderRound(0);
     }
   };
   window.addEventListener("hashchange", bootRoute);
