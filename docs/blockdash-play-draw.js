@@ -797,6 +797,7 @@ window.BDPlayDraw = (S, P, BD) => {
     }
 
     if (S.boss) drawBoss();
+    P.drawCode0World(); // Code 0's epic level: the diamond rain
     if (S.zombie) drawZombie();
     if (S.mini) drawMini();
 
@@ -855,6 +856,7 @@ window.BDPlayDraw = (S, P, BD) => {
         const pw = PLAYER_W * TS * k, ph = PLAYER_H * TS * k;
         // shrinking keeps your feet where they are
         const mid = S.shrink < 1 ? (S.player.y + PLAYER_H) * TS - ph / 2 : (S.player.y + PLAYER_H / 2) * TS;
+        P.drawCape((S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2, mid - ph / 2, pw, ph); // won in Code 0's epic level
         drawPlayer(ctx, (S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2,
           mid - ph / 2, pw, ph, S.rot, hero);
         // the armor, worn over your look until it breaks; cat-shaped on the
@@ -939,6 +941,7 @@ window.BDPlayDraw = (S, P, BD) => {
     }
     if (S.boss) drawBossHud();
     if (S.zombie) drawZombieHud();
+    P.drawCode0Over(); // Code 0's warning, and armageddon
     const vb = S.critters.find((c) => c.boss && !c.gone);
     if (vb && S.state === "run") {
       ctx.textAlign = "center";

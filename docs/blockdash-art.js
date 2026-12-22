@@ -841,6 +841,27 @@ window.BDArt = (() => {
     "kkkkkkkkkkkkkkkk",
   ], { k: "#3a3a44", g: "#d9d9de" });
 
+  // Code 0, the forbidden code: a big red button with a 0 on it, in a black
+  // and yellow warning frame (a placeholder until he paints his own)
+  const code0Button = paintMap([
+    "yykkyykkyykkyykk",
+    "kddddddddddddddy",
+    "kdrrrrrrrrrrrrdy",
+    "ydrRRRRRRRRRRrdk",
+    "ydrRRRwwwwRRRrdk",
+    "kdrRRwwRRwwRRrdy",
+    "kdrRRwwRRwwRRrdy",
+    "ydrRRwwRRwwRRrdk",
+    "ydrRRwwRRwwRRrdk",
+    "kdrRRwwRRwwRRrdy",
+    "kdrRRwwRRwwRRrdy",
+    "ydrRRRwwwwRRRrdk",
+    "ydrRRRRRRRRRRrdk",
+    "kdrrrrrrrrrrrrdy",
+    "kddddddddddddddy",
+    "kkyykkyykkyykkyy",
+  ], { k: "#1c1c1a", y: "#ffc107", d: "#3a3a48", r: "#7a1410", R: "#e5401f", w: "#ffffff" });
+
   // the Galactic Monstrosity's ender bullet: a purple block with a tail
   const enderBullet = paintMap([
     "................",
@@ -4039,6 +4060,7 @@ window.BDArt = (() => {
     "\u0189": water,
     "\u018a": iron,
     "\u018b": fakeCrash,
+    "\u0210": code0Button,
     "\u018c": autoTeleport,
     "\u018d": fallBlock,
     "\u018e": pushBlock,
@@ -4267,6 +4289,7 @@ window.BDArt = (() => {
     { key: "\u0188", label: "Glitchy iron" },
     { key: "\u0189", label: "Water" },
     { key: "\u018b", label: "Fake crash block" },
+    { key: "\u0210", label: "Code 0" },
     { key: "\u018c", label: "Auto teleport" },
     { key: "\u018d", label: "Fall block" },
     { key: "\u0192", label: "Elevator" },

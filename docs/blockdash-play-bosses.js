@@ -43,6 +43,7 @@ window.BDPlayBosses = (S, P, BD) => {
   };
 
   const startBoss = () => {
+    if (S.code0) { P.startCode0(); return; } // Code 0's battle or epic level (blockdash-play-code0.js)
     if (S.crash) { startGalaxy(); return; }
     if (level.glitch) { startGlitch(); return; }
     setFree(true);
@@ -130,6 +131,7 @@ window.BDPlayBosses = (S, P, BD) => {
   // Returns true if you died this step.
   const updateGalaxy = (dt) => {
     const g = S.boss;
+    if (g.code0) return P.updateMonstrosity(dt, g, GALAXY_W, GALAXY_H); // Code 0's: it flies after you
     g.t += dt;
     // floats from near the top down to the floor and back
     g.y = 0.3 + (H - 1 - GALAXY_H - 0.3) * (0.5 + 0.5 * Math.sin(g.t * 0.8));
@@ -827,7 +829,7 @@ window.BDPlayBosses = (S, P, BD) => {
   };
 
   return {
-    dragonAt, endCut, enterBoss, enterCrash, leaveBox, miniKey, startBoss,
+    dragonAt, endCut, enterArena, enterBoss, enterCrash, leaveBox, miniKey, startBoss,
     startBox, startMini, startZombie, updateBoss, updateBossDown, updateCut,
     updateMini, updateMiniIntro, updateZombie, updateZombieIntro
   };
