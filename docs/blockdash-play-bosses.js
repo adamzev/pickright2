@@ -7,12 +7,12 @@ window.BDPlayBosses = (S, P, BD) => {
   "use strict";
   const {
     AIR, ARENA_W, arenaBgOf, arenaGrid, BOSS_BODY, BOSS_HP, BOSS_PX, BOSS_STAGE, BOSS_TOP,
-    BOSS_X, BOX_OPEN, boxArenaGrid, BULLET_LIFE, clamp, crashArenaGrid, CRITTERS, CUT_END,
+    baseOf, BOSS_X, BOX_OPEN, boxArenaGrid, BULLET_LIFE, clamp, CRASH, crashArenaGrid, CRITTERS, CUT_END, fightAt, fightField,
     ENDER_BULLET_SPEED, findSpawn, GALAXY_H, GALAXY_SHOOT, GALAXY_W, GLITCH_BLOCKS,
     GLITCH_COLORS, GLITCH_FIX_TIME, GLITCH_HP, GLITCH_SIZE, GLITCH_SOLID, GLITCH_SPOTS,
     GRAVITY, H, JUMP_V, makeCritter, MINI_DEFAULT, miniArenaGrid, MOB_H, MOB_W,
     PLAINS_PORTAL, plainsGrid, PLAYER_H, PLAYER_W, RAIN_SPEED, REINFORCED, toast, ZOMBIE_HP,
-    ZOMBIE_LIVES, ZOMBIE_SPEED
+    ZOMBIE_LIVES, ZOMBIE_SPEED, ZOMBIE_TRAP
   } = BD;
   const {
     bossMax, canvas, level, reset, setFree, strip
@@ -22,7 +22,40 @@ window.BDPlayBosses = (S, P, BD) => {
 
   // Walking into a Boss portal swaps the level for a one-screen arena. The
   // arena is set up as a save point, so dying restarts the fight, not the level.
-  const enterBoss = () => enterArena(arenaGrid(level.arena, arenaBgOf(level)));
+  // x, y: the Boss portal you went through (it has its own fight)
+  const enterBoss = (x, y) => {
+    keepLevel(x, y);
+    enterArena(arenaGrid(level[fightField("arena", x == null ? 1 : fightAt(P.notes, x, y))], arenaBgOf(level)));
+  };
+
+  // A level can have several boss fights (his design). Beating one that isn't
+  // the last brings you back to the level, just past its block, which is used
+  // up; the last one wins the level. So the level is put aside on the way in.
+  const keepLevel = (x, y) => {
+    S.bossBack = null;
+    if (x == null) return;
+    const later = S.template.some((row) => row.some((c, cx) => cx > x && [ "G", CRASH, ZOMBIE_TRAP].includes(baseOf(c))));
+    if (!later) return;
+    S.bossBack = { template: S.template, looks: S.looks, width: S.width, spawn: S.spawn, grid: S.grid.map((r) => r.slice()),
+      x, y, bg: S.bgNow, yarn: S.yarnGot, free: S.free };
+  };
+  const backFromBoss = () => {
+    const b = S.bossBack;
+    S.bossBack = null;
+    S.inBoss = false;
+    S.crash = false;
+    S.boss = null;
+    ({ template: S.template, looks: S.looks, width: S.width, spawn: S.spawn } = b);
+    b.grid[b.y][b.x] = AIR; // used up: it won't send you in again
+    S.checkpoint = { x: b.x + 1, y: b.y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys,
+      fish: S.fish, grid: b.grid, bg: b.bg, yarn: b.yarn };
+    S.bossesBeaten = (S.bossesBeaten || 0) + 1;
+    S.attempts--; // coming back isn't a new attempt
+    reset();
+    setFree(!!b.free);
+    S.state = "run";
+    BD.toast("🏆 Boss beaten! Back to the level: there's more ahead");
+  };
   const enterArena = (g) => {
     [S.template, S.looks] = strip(g);
     S.width = g[0].length; // the crash arena can be longer than one screen
@@ -36,13 +69,17 @@ window.BDPlayBosses = (S, P, BD) => {
   // After the fake crash: the level's crash arena, with the Galactic
   // Monstrosity in it instead of the TNT Mech.
   const enterCrash = () => {
+    const from = S.crashFrom || {};
+    S.crashFrom = null;
+    keepLevel(from.x, from.y);
     S.crash = true;
     S.flying = false;
-    enterArena(crashArenaGrid(level.crashArena));
+    enterArena(crashArenaGrid(level[fightField("crash", from.x == null ? 1 : fightAt(P.notes, from.x, from.y))]));
     S.attempts++; // the crash took you here, not a portal, so it is the same attempt either way
   };
 
   const startBoss = () => {
+    if (S.code0) { P.startCode0(); return; } // Code 0's battle or epic level (blockdash-play-code0.js)
     if (S.crash) { startGalaxy(); return; }
     if (level.glitch) { startGlitch(); return; }
     setFree(true);
@@ -130,6 +167,7 @@ window.BDPlayBosses = (S, P, BD) => {
   // Returns true if you died this step.
   const updateGalaxy = (dt) => {
     const g = S.boss;
+    if (g.code0) return P.updateMonstrosity(dt, g, GALAXY_W, GALAXY_H); // Code 0's: it flies after you
     g.t += dt;
     // floats from near the top down to the floor and back
     g.y = 0.3 + (H - 1 - GALAXY_H - 0.3) * (0.5 + 0.5 * Math.sin(g.t * 0.8));
@@ -332,7 +370,7 @@ window.BDPlayBosses = (S, P, BD) => {
   };
   const toPlains = () => {
     // the level's own plains (drawn in the Level Maker's 🌾 Plains arena tab), or the ready-made one
-    [S.template, S.looks] = strip(plainsGrid(level.plains));
+    [S.template, S.looks] = strip(plainsGrid(level[fightField("plains", S.zombieFight || 1)]));
     S.grid = S.template.map((r) => r.slice());
     S.width = ARENA_W;
     const at = findSpawn(S.grid);
@@ -822,12 +860,13 @@ window.BDPlayBosses = (S, P, BD) => {
       S.boss.gone = true;
       smoke(S.boss.x + 2.4, BOSS_TOP + 3.5, 40, 5);
       S.state = "run";
-      P.win();
+      if (S.bossBack) backFromBoss(); // another boss is still ahead in the level
+      else P.win();
     }
   };
 
   return {
-    dragonAt, endCut, enterBoss, enterCrash, leaveBox, miniKey, startBoss,
+    backFromBoss, dragonAt, endCut, enterArena, enterBoss, enterCrash, leaveBox, miniKey, startBoss,
     startBox, startMini, startZombie, updateBoss, updateBossDown, updateCut,
     updateMini, updateMiniIntro, updateZombie, updateZombieIntro
   };

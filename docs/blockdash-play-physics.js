@@ -9,7 +9,7 @@ window.BDPlayPhysics = (S, P, BD) => {
   const {
     AIR, baseOf, BG_CHANGE, BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
     CAT_BED_BOUNCE, CAT_DOOR, CATNIP, CHEST, CHEST_OPEN, clamp, CLIMB_V, CLIMBABLE, COBWEB,
-    COIN_VALUE, COYOTE, FISH, CRASH, dailyNote, DEEP_PORTAL, DOOR_REACH, EFFECT_TIME, ELEV_DOOR,
+    COIN_VALUE, COYOTE, FISH, CODE0, CRASH, dailyNote, DEEP_PORTAL, DOOR_REACH, EFFECT_TIME, ELEV_DOOR,
     ELEVATOR, FLIP, FLY_THRUST, FLY_UP_V, GLIDE_FALL, GLITCH_END, GLITCH_STONE, GOLD_APPLE,
     GRAVITY, H, HARM_VOID, isDoor, isHiddenTnt, isLava, isSolid, JUMP_BUFFER, JUMP_V, KEY,
     lapSpeed, LEVER, LEVER_ON, MEGA_BASE, MEGA_BLAST, MEGA_BOUNCE_V, MEGATITE_PAYS, MINIGAME,
@@ -198,9 +198,15 @@ window.BDPlayPhysics = (S, P, BD) => {
       S.deadT += dt;
       if (S.deathKind === "burn" && S.deadT < 0.7 && Math.random() < 0.5) ember();
       if (S.deathKind === "poof" && !S.poofed && S.deadT >= POOF_AFTER) { S.poofed = true; puff(); }
-      if (S.deadT > 0.9) { if (level.endless) endlessOver(); else reset(); }
+      if (S.deadT > 0.9) {
+        if (level.endless) endlessOver();
+        else if (S.code0 && S.code0.phase === "fight") P.code0Lost(); // Code 0: the dice roll
+        else reset();
+      }
       return;
     }
+    if (S.state === "code0in") { P.updateCode0Intro(dt); return; }
+    if (S.state === "armageddon") { P.updateArmageddon(dt); return; }
     if (S.state === "cut") { updateCut(dt); return; }
     if (S.state === "zombie") { P.updateZombieIntro(dt); return; }
     if (S.state === "mini") { P.updateMiniIntro(dt); return; }
@@ -597,7 +603,13 @@ window.BDPlayPhysics = (S, P, BD) => {
         }
         if (ch === CRASH) {
           S.grid[y][x] = AIR;
+          S.crashFrom = { x, y }; // which crash arena: a level can have several
           P.fakeCrash();
+          return;
+        }
+        if (ch === CODE0) {
+          S.grid[y][x] = AIR;
+          P.enterCode0();
           return;
         }
         if (ch === "O") {
@@ -694,6 +706,8 @@ window.BDPlayPhysics = (S, P, BD) => {
           const gate = level.gates && level.gates.find((g) => g > x); // each gate's doorway
           S.wingsOff = gate != null ? gate : null;
         } else if (ch === "E") {
+          // out of a crash arena with another boss still ahead: back to the level
+          if (S.crash && S.bossBack) { P.backFromBoss(); return; }
           win();
           return;
         } else if (ch === DEEP_PORTAL && !S.sift) {
@@ -716,7 +730,7 @@ window.BDPlayPhysics = (S, P, BD) => {
               : `The boss portal needs ${S.framesLeft} more eyes`);
             continue;
           }
-          enterBoss();
+          enterBoss(x, y); // (this portal's own fight: a level can have several)
           return;
         }
       }
@@ -724,6 +738,7 @@ window.BDPlayPhysics = (S, P, BD) => {
 
     if (updateHazards(dt)) return;
     if (S.boss && updateBoss(dt)) return;
+    if (S.code0 && P.updateCode0(dt)) return; // the epic level's diamond rain
     if (S.zombie && S.zombie.phase !== "flash" && P.updateZombie(dt)) return;
     if (S.mini && S.mini.phase !== "count" && P.updateMini(dt)) return;
     if (S.zombieQueued && !S.zombie) { P.startZombie(); return; }

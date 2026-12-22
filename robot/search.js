@@ -13,7 +13,7 @@ const ENTITY_LISTS = ["bullets", "arrows", "fireballs", "blazes", "mobs", "mover
 function stateKey(S, held, q, blinky, exact) {
   const p = S.player;
   const parts = [
-    S.state, S.inBoss ? 1 : 0, S.crash ? 1 : 0,
+    S.state, S.inBoss ? 1 : 0, S.crash ? 1 : 0, S.bossesBeaten || 0,
     Math.round(p.x * q), Math.round(p.y * q), Math.round(p.vy || 0), p.onGround ? 1 : 0,
     held ? 1 : 0, S.keys, S.armor, S.rods, S.pearls, S.eyes, S.framesLeft, S.megas, S.effect || "", S.free ? 1 : 0, S.flying ? 1 : 0,
   ];
@@ -44,9 +44,10 @@ function stateKey(S, held, q, blinky, exact) {
 
 // How far along a try is. Reaching the boss arena or hurting the boss counts as more than any distance.
 function progress(S, bossMax) {
-  let v = S.player.x;
+  // each boss already beaten (a level can have several) beats anything before it
+  let v = S.player.x + 100000 * (S.bossesBeaten || 0);
   if (S.inBoss) {
-    v = 10000 + S.player.x;
+    v += 10000;
     if (S.boss && typeof S.boss.hp === "number") v += (bossMax.hp = Math.max(bossMax.hp || 0, S.boss.hp), bossMax.hp - S.boss.hp) * 1000;
   }
   // things you carry are usually needed later (keys for doors, eyes for the boss portal)

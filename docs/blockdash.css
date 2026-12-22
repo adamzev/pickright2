@@ -665,3 +665,6 @@ html:fullscreen #play-canvas { width: 100%; height: 100%; object-fit: contain; b
 /* under the game: your attempts and wins, and everyone's */
 .play-stats { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 6px; font-size: 13px; color: var(--muted, #9aa0b4); }
 .play-stats:empty { display: none; }
+
+/* Level Maker: his Boss fights / Places / Dimensions groups on the Editing row */
+.place-group { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-left: 10px; border-left: 2px solid #3a3a48; }

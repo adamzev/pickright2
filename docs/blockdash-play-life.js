@@ -183,8 +183,11 @@ window.BDPlayLife = (S, P, BD) => {
     const daily = level.daily && level.daily === dayKey() ? dailyLevelDone() : null;
     dailyNote("win");
     if (S.run && !S.run.deaths) dailyNote("perfect");
-    if (S.inBoss && !S.crash) dailyNote("boss");
-    if (S.inBoss && !level.glitch && !S.crash) { B.earn("boss"); if (!sword) B.earn("bare"); }
+    // (Code 0's battle and epic level aren't the TNT Mech: no boss badges for them)
+    if (S.inBoss && !S.crash && !S.code0) dailyNote("boss");
+    if (S.inBoss && !level.glitch && !S.crash && !S.code0) { B.earn("boss"); if (!sword) B.earn("bare"); }
+    // Code 0's epic level, finished: the cape, and its diamond rain pays in any level
+    const epic = P.winCode0();
     // a castle level won (the Castle background): the horse pet, the first time
     if ((S.bgNow || level.bg) === "castle" && unlockPet("petHorse")) toast("🐴 You beat a castle! The horse pet is yours: pick it on the title screen");
     // escaping the Galactic Monstrosity: armor and the Galaxy skin, the first time
@@ -208,7 +211,8 @@ window.BDPlayLife = (S, P, BD) => {
     // where anyone could fill a level with diamonds (his rule, 2026-12-18).
     const pays = !!(level.builtin || level.daily || level.glitch);
     const megasWon = pays ? S.megas : 0;
-    const won = (pays ? S.score : 0) + (beatGhost ? GHOST_BONUS : 0);
+    // (Code 0's diamond rain counts anywhere: a boss with an army can't be farmed, his call)
+    const won = (pays ? S.score : epic ? epic.gems : 0) + (beatGhost ? GHOST_BONUS : 0);
     bag.coins += won;
     bag.mega += megasWon;
     saveBag(bag);
@@ -226,11 +230,12 @@ window.BDPlayLife = (S, P, BD) => {
         galaxyFirst && "🪖 Armor (survive 1 hit every level)", galaxyFirst && "the Galaxy skin",
         galaxyPet && "a mini Galactic Monstrosity pet"].filter(Boolean).join(", ")}. Pick them on the menu!</div>` : "") +
       (beatGhost ? `<div class="big" style="font-size:1.1rem">👻 NEW BEST! You beat your ghost! +${GHOST_BONUS} coins</div>` : "") +
+      (epic ? `<div class="big" style="font-size:1.1rem">🍀 You survived Code 0's epic level!${epic.capeFirst ? " 🦸 You won the CAPE!" : ""}</div>` : "") +
       (daily ? `<div class="big" style="font-size:1.1rem">📅 Daily level done! 🔥 ${daily.streak}-day streak · ${daily.lines.join(" · ")}</div>` : "") +
       `<div>Score: ${S.score} · Best: ${getBest(bestKey(level))}</div>` +
       // he found "you now have" confusing (old or new?): so just what you won
       (won || megasWon ? `<div class="coin-sum">🪙 +${won} coins${megasWon ? ` · Ⓜ +${megasWon} megacoins` : ""}</div>` : "") +
-      (!pays && (S.score || S.megas) ? `<div class="pause-small">💎 Diamonds turn into coins in official levels</div>` : "") +
+      (!pays && !epic && (S.score || S.megas) ? `<div class="pause-small">💎 Diamonds turn into coins in official levels</div>` : "") +
       (hasRods || hasPearls || hasEyes
         ? `<div>In your inventory: ${S.rods} 🪄 · ${S.pearls} 🔮 · ${S.eyes} 👁</div>` : "") +
       (chain && chain.count > 1
