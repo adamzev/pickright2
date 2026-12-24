@@ -65,6 +65,7 @@ function boot(profile) {
   w.Math.random = seeded(12345);
   let frame = null;
   w.requestAnimationFrame = (cb) => { frame = cb; return 1; };
+  w.BD_NO_TITLE = true; // no level name at the start: the runs begin right away
   w.cancelAnimationFrame = () => { frame = null; };
   w.AudioContext = undefined;
   w.webkitAudioContext = undefined;

@@ -995,7 +995,41 @@ window.BDPlayDraw = (S, P, BD) => {
     }
   };
 
+  // The level's name when it starts: it comes in, stays a moment and slowly
+  // disappears, with the level brightening up behind it. t: seconds so far
+  const TITLE_T = 2.6, TITLE_IN = 0.25, TITLE_STAY = 1.1;
+  const drawTitle = (name, t) => {
+    const a = t < TITLE_IN ? t / TITLE_IN : t < TITLE_STAY ? 1 : clamp(1 - (t - TITLE_STAY) / (TITLE_T - TITLE_STAY), 0, 1);
+    const W = canvas.width, most = W * 0.88;
+    ctx.save();
+    ctx.fillStyle = `rgba(10, 10, 18, ${0.7 * (t < TITLE_IN ? 1 : a)})`;
+    ctx.fillRect(0, 0, W, canvas.height);
+    // as big as fits, on up to two lines
+    let size = 60, lines;
+    for (; ; size -= 4) {
+      ctx.font = `${size}px "Press Start 2P", ui-monospace, monospace`;
+      lines = [""];
+      for (const word of String(name).split(/\s+/)) {
+        const more = (lines[lines.length - 1] + " " + word).trim();
+        if (lines[lines.length - 1] && ctx.measureText(more).width > most) lines.push(word);
+        else lines[lines.length - 1] = more;
+      }
+      if (size <= 16 || (lines.length <= 2 && lines.every((l) => ctx.measureText(l).width <= most))) break;
+    }
+    ctx.globalAlpha = a;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    lines.forEach((l, i) => {
+      const y = canvas.height * 0.42 + (i - (lines.length - 1) / 2) * size * 1.5, d = Math.max(2, Math.round(size / 12));
+      ctx.fillStyle = "#000000"; // a blocky shadow
+      ctx.fillText(l, W / 2 + d, y + d, most);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(l, W / 2, y, most);
+    });
+    ctx.restore();
+  };
+
   return {
-    render
+    render, drawTitle, TITLE_T
   };
 };

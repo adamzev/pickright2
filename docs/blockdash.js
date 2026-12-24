@@ -6667,7 +6667,13 @@
     // drawing each frame (level, player, pet, ghost, mobs, bosses and the HUD) (blockdash-play-draw.js)
     const draw = window.BDPlayDraw(S, P, BD);
     Object.assign(P, draw);
-    const { render } = draw;
+    const { render, drawTitle, TITLE_T } = draw;
+
+    // The level's name, big on the screen, slowly disappearing; then the level
+    // starts (his idea). Once each time you open a level, not every time you
+    // lose. Jump skips it. (The replay test turns it off.)
+    let titleT = window.BD_NO_TITLE ? TITLE_T : 0;
+    const titleOn = () => titleT < TITLE_T;
 
     // --- loop ---
     const STEP = 1 / 120;
@@ -6682,6 +6688,13 @@
       let dt = (now - last) / 1000;
       last = now;
       if (dt > 0.1) dt = 0.1;
+      if (titleOn()) { // the level waits behind its name
+        titleT += dt;
+        render();
+        if (titleOn()) drawTitle(level.name, titleT);
+        raf = requestAnimationFrame(loop);
+        return;
+      }
       acc += dt * MODE.time; // slow motion (noob) or fast-forward (hard, pro)
       let guard = 0;
       while (acc >= STEP && guard++ < 30) { update(STEP); afterStep(); acc -= STEP; }
@@ -6716,6 +6729,10 @@
       }
       if (paused) return;
       if (!e.repeat) typeRune(e.key);
+      if (titleOn() && !/^(Arrow(Left|Right)|[adAD])$/.test(e.key)) { // (which way you're holding still counts)
+        if ([" ", "ArrowUp", "w", "W", "Enter"].includes(e.key)) { e.preventDefault(); if (!e.repeat) titleT = TITLE_T; }
+        return;
+      }
       if (S.mini && P.miniKey(e.key, true)) { e.preventDefault(); return; }
       if ((e.key === "e" || e.key === "E" || e.key === "Enter") && !e.repeat && P.throwFish()) { e.preventDefault(); return; }
       if (S.creative && P.creativeKey(e)) return;
@@ -6757,6 +6774,7 @@
     };
     const press = (e) => {
       e.preventDefault();
+      if (titleOn()) { titleT = TITLE_T; return; }
       if (clickedDoor(e)) return;
       if (S.creative && e.currentTarget === canvas && P.placeBlock(e)) return; // Creative: a click places a block
       if (!pressJump()) S.holding = true;
@@ -6774,7 +6792,7 @@
     jumpBtn.addEventListener("pointerdown", press);
     jumpBtn.addEventListener("pointerup", release);
     jumpBtn.addEventListener("pointercancel", release);
-    boostBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); boost(); });
+    boostBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); if (!titleOn()) boost(); });
 
     Object.assign(P, {
       STEP, stop
