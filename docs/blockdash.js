@@ -411,6 +411,8 @@
   const CLIMB_V = 5, CAT_SPEED = 1.2;
   const NINE_SAFE = 1.2; // seconds you can't be hurt again after a life saves you
   const CRITTERS = [SLIME_MOB, SKELETON, TNT_SOLDIER, ...CAT_MOBS, VACUUM, VILLAGER];
+  // mobs that can be placed tiny in the Tiny arena (not the giant vacuum: it takes you somewhere else)
+  const MINI_MOBS = ["W", "Y", "V", "Q", "N", ...CRITTERS.filter((c) => c !== VACUUM), FLY_CAT];
   const SLIME_SIZES = [null, [0.55, 0.45], [0.9, 0.75], [1.4, 1.1]]; // tiny, medium, big: [w, h]
   const SKELETON_SPEED = 1.5, SKELETON_SHOOT = 2, ARROW_SPEED = 8;
   const SOLDIER_SPEED = 1.8, SOLDIER_FUSE = 1.2, SOLDIER_BLAST = 2.2;
@@ -464,18 +466,18 @@
   const MEGA_PICK = "~"; // likewise, the palette button that opens the mega blocks
 
   const PALETTE = ["g", "s", "p", "n", "k", "e", "m", "t", "T", "h", "A", "L", "U", "D", "F", "S", "Z",
-    "W", "Y", "V", "Q", "N", "I", "C", "d", "+", "$", "@", "r", "9", "o", "H", "R", "b", "%", "w", "f", "K", "O", "M", "E", "G", "J", "B", IRON, GLITCH_STONE, GLITCH_IRON, WATER, CRASH, CODE0, GLITCH_END, DEEP_PORTAL, SIFT_PORTAL, ...SIFT_BLOCKS, SOUL, TELEPORT, ELEVATOR, LIFT, ELEV_DOOR, UP_LIFT, UP_LIFT_SHORT, BG_CHANGE, MINIGAME, CAT_BED, SCRATCH_POST, WALL_JUMP, NINE_LIVES, FISH, YARN, CAT_LEAVES, BOX, CATNIP, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, ...SHINY_BLOCKS, CAT_DOOR, ...TREE_PARTS, VOID, HARM_VOID, FAN, CASTLE_WALL, BATTLEMENTS, ...CONCRETES, CHEST, PLAT_SIDE, PLAT_UPDOWN, FLIP, COBWEB, SAND, SANDSTONE, MAGMA, CACTUS, ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE, REINFORCED, "\u01fb", SCULK, SCULK_SENSOR, APPLE_DETECTOR, GOLD_APPLE, PISTON, RED_ENERGY, ...CRITTERS, FLY_CAT, POTION, PUSH, SHOVE, ENTER, ...WIRES, BUTTON, LEVER, LAMP, ZOMBIE_TRAP, ...DECOR, ...DOORS, KEY, "P", ERASER];
+    "W", "Y", "V", "Q", "N", "I", "C", "d", "+", "$", "@", "r", "9", "o", "H", "R", "b", "%", "w", "f", "K", "O", "M", "E", "G", "J", "B", IRON, GLITCH_STONE, GLITCH_IRON, WATER, CRASH, CODE0, GLITCH_END, DEEP_PORTAL, SIFT_PORTAL, ...SIFT_BLOCKS, SOUL, TELEPORT, ELEVATOR, LIFT, ELEV_DOOR, UP_LIFT, UP_LIFT_SHORT, BG_CHANGE, MINIGAME, CAT_BED, SCRATCH_POST, WALL_JUMP, NINE_LIVES, FISH, YARN, CAT_LEAVES, BOX, CATNIP, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, ...SHINY_BLOCKS, CAT_DOOR, ...TREE_PARTS, VOID, HARM_VOID, FAN, CASTLE_WALL, BATTLEMENTS, ...CONCRETES, CHEST, PLAT_SIDE, PLAT_UPDOWN, FLIP, COBWEB, SAND, SANDSTONE, MAGMA, CACTUS, ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE, REINFORCED, "\u01fb", SCULK, SCULK_SENSOR, APPLE_DETECTOR, GOLD_APPLE, PISTON, RED_ENERGY, ...CRITTERS, FLY_CAT, POTION, GROW_POTION, PUSH, SHOVE, ENTER, ...WIRES, BUTTON, LEVER, LAMP, ZOMBIE_TRAP, ...DECOR, ...DOORS, KEY, "P", ERASER];
 
   // The boss arena is drawn in the same editor as the level, with a slightly
   // different set of blocks: no portals, save points or note-carrying blocks
   // in the arena, and Boss platforms only there.
-  const LEVEL_ONLY = "KOMGECHR" + CRASH + CODE0;
+  const LEVEL_ONLY = "KOMGECHR" + CRASH + CODE0 + GROW_POTION; // (the Grow potion only goes in the Tiny arena)
   // the fake crash's arena: like the boss arena, but End portals (the way
   // out) instead of Boss platforms
   const CRASH_HIDE = LEVEL_ONLY.replace("E", "") + "J";
   // the Zombie trap's plains: like an arena, minus Boss platforms
   const PLAINS_HIDE = LEVEL_ONLY + "J";
-  const ARENA_ONLY = "J" + "\u01ce"; // the Fan only goes inside the vacuum
+  const ARENA_ONLY = "J" + "\u01ce" + GROW_POTION; // the Fan only goes inside the vacuum
 
   const isSolid = (ch) => !!(tileOf(ch) && tileOf(ch).solid);
   const overOf = (ch) => TILES[ch] && TILES[ch].over;
@@ -953,6 +955,29 @@
   };
   const tinyArenaGrid = (rows) =>
     (Array.isArray(rows) && rows.length ? resizeGrid(rowsToGrid(rows.map(String)), ARENA_W) : defaultTinyArena());
+  // Being tiny happens right where you drank (his design): the Tiny arena is a
+  // copy of that part of the level, there to edit and carve. This is the part:
+  // ARENA_W wide and a screen tall, with the potion TINY_BEFORE blocks along.
+  const TINY_BEFORE = 13;
+  const tinySpot = (g, pot) => ({
+    x: clamp(pot.x - TINY_BEFORE, 0, Math.max(0, g[0].length - ARENA_W)),
+    y: clamp(pot.y - (H - 4), 0, Math.max(0, g.length - H)),
+  });
+  // the first Mysterious potion you come to
+  const firstPotion = (g) => {
+    for (let x = 0; x < g[0].length; x++) for (let y = 0; y < g.length; y++) if (baseOf(g[y][x]) === POTION) return { x, y };
+    return null;
+  };
+  const tinyCopy = (g, pot) => {
+    const at = tinySpot(g, pot);
+    return Array.from({ length: H }, (_, y) => Array.from({ length: ARENA_W }, (_, x) => {
+      const ch = (g[at.y + y] || [])[at.x + x];
+      return !ch || baseOf(ch) === POTION || baseOf(ch) === "P" ? AIR : ch;
+    }));
+  };
+  // drawn by someone, and not just the plain grass floor it used to start as
+  const tinyDrawn = (rows) => Array.isArray(rows) && rows.length > 0 &&
+    gridToRows(tinyArenaGrid(rows)).join() !== gridToRows(defaultTinyArena()).join();
   // Its cracks and tunnels, carved with the ⛏ Carving pen: for each block
   // ("x,y" in the Tiny arena) 16 rows of 4 hex digits, one bit per pixel
   // (set: carved out). And its tiny diamonds: "x,y" pixel squares.
@@ -1024,7 +1049,7 @@
     { key: "sift", group: "dimension", emoji: "🌸", name: "The Sift", field: "sift", share: "sf", portals: [DEEP_PORTAL],
       build: (rows) => siftArenaGrid(rows), hide: () => PLAINS_HIDE + BOX + DEEP_PORTAL, bgNote: "The Sift always has its turquoise sky", long: true, tall: true },
     { key: "tiny", group: "place", emoji: "🧪", name: "Tiny arena", field: "tiny", share: "ty", portals: [POTION],
-      build: (rows) => tinyArenaGrid(rows), hide: () => PLAINS_HIDE + BOX + POTION, bgNote: "The Tiny arena's sky is the giant world itself" },
+      build: (rows) => tinyArenaGrid(rows), hide: () => PLAINS_HIDE.replace(GROW_POTION, "") + BOX + POTION, bgNote: "The Tiny arena's sky is the giant world itself" },
   ];
   // A level can have more than one of each boss fight (his design): every
   // Boss portal, Fake crash and Zombie trap you put in gets its own arena.
@@ -4373,7 +4398,7 @@
     let darkness = "1"; // how dark a Sculk sensor makes it
     let sel = "g";
     let mode = "draw"; // draw | pan
-    const undoStack = [];
+    const undoStack = [], redoStack = [];
 
     const TS = 36; // editor block size in px
 
@@ -4461,11 +4486,12 @@
     const emojiIn = el("input");
     emojiIn.type = "text";
     emojiIn.placeholder = "or type one";
-    emojiIn.style.width = "7em";
+    emojiIn.style.flex = "0 0 9em"; // (never squashed by the emojis beside it)
     emojiIn.value = emoji;
     emojiIn.oninput = () => { emoji = cleanEmoji(emojiIn.value); showEmoji(); autosave(); };
     emojiRow.append(el("span", "hint", "Emoji:"), emojiPick, emojiPop);
-    for (const e of ["", "🐱", "🐶", "🔥", "❄️", "🌋", "🏰", "🌌", "🚀", "👾", "💀", "👻", "🧟", "🐉", "🌊", "🌳", "💎", "⚡", "⭐", "🎃", "🍕", "🤖", "🏁"]) {
+    for (const e of ["", "🐱", "🐶", "🔥", "❄️", "🌋", "🏰", "🌌", "🚀", "👾", "💀", "👻", "🧟", "🐉", "🌊", "🌳", "💎", "⚡", "⭐", "🎃", "🍕", "🤖", "🏁",
+      "🧱", "⚠️", "⚙️", "🚩", "🌸", "✨", "🎨"]) { // (with 👾 💎 🐱 above: all the Blocks tabs' icons)
       const b = el("button", "small", e || "None");
       b.onclick = () => { emoji = e; emojiIn.value = e; showEmoji(); autosave(); setPop(false); };
       emojiBtns.push([e, b]);
@@ -4651,11 +4677,13 @@
       grid = parked[m];
       delete parked[m];
       editing = m;
+      // the Tiny arena starts as a copy of the room the potion is in
+      if (m === "tiny" && !tinyDrawn(gridToRows(grid)) && firstPotion(levelG())) grid = tinyCopy(levelG(), firstPotion(levelG()));
       if (m in drawn) drawn[m] = true;
       if (m !== "tiny" && crackOn) setCrack(false);
-      crackBtn.style.display = m === "tiny" ? "" : "none";
+      crackBtn.style.display = roomBtn.style.display = m === "tiny" ? "" : "none";
       if (linking) { linking = false; linkSel = null; linkBtn.classList.remove("green"); }
-      undoStack.length = 0; // undo steps belong to the grid they were made on
+      undoStack.length = redoStack.length = 0; // undo steps belong to the grid they were made on
       levelTab.classList.toggle("green", m === "level" || m === "back");
       layerBtn.classList.toggle("green", m === "back");
       layerBtn.textContent = m === "back" ? "🖼 Background: on" : "🖼 Background: off";
@@ -4892,7 +4920,7 @@
     // They filter together with the search box.
     const DANGER = ["t", "T", "h", "A", "L", "U", "D", "F", "S", "Z", "8", HARM_VOID, FLIP, COBWEB, MAGMA, CACTUS, ICE_CRYSTAL, BRITTLE_ICE];
     const MOBS = ["W", "Y", "V", "Q", "N", ...CRITTERS, FLY_CAT, SOUL];
-    const ITEMS = ["d", "b", "w", POTION, "f", "r", "o", "9", "$", "+", "@", "%", KEY, FISH, YARN, CATNIP, WALL_JUMP, NINE_LIVES, CHEST, GOLD_APPLE];
+    const ITEMS = ["d", "b", "w", POTION, GROW_POTION, "f", "r", "o", "9", "$", "+", "@", "%", KEY, FISH, YARN, CATNIP, WALL_JUMP, NINE_LIVES, CHEST, GOLD_APPLE];
     const MACHINES = [ELEVATOR, LIFT, ELEV_DOOR, UP_LIFT, UP_LIFT_SHORT, PUSH, SHOVE, ...WIRES, BUTTON, LEVER, LAMP,
       PLAT_SIDE, PLAT_UPDOWN, TELEPORT, ...DOORS, "I", "m", "0", CAT_BED, SCRATCH_POST, CAT_LEAVES, "\u01c6", "\u01ca", "\u01cb", APPLE_DETECTOR, PISTON, RED_ENERGY];
     const SPECIAL = ["P", "E", "C", "K", "O", "M", "G", "R", "H", "J", BG_CHANGE, MINIGAME, BOX, CAT_DOOR, ZOMBIE_TRAP, ENTER, FAN, CRASH, GLITCH_END, DEEP_PORTAL, SIFT_PORTAL, SCULK_SENSOR, CODE0];
@@ -5068,10 +5096,10 @@
           ? "🌀 Inside the giant vacuum: what you see when it sucks you in and you spam Space to get out. " +
             "Put 🌀 Fan blocks where the fans spin, and any blocks you like as junk in there. Just for looks: you don't walk in here."
         : editing === "tiny"
-          ? "🧪 This is the Tiny arena: where a Mysterious potion takes you. When you play it, every block here is GIANT: " +
-            "each pixel of a block is one square, and you're 1 pixel tall. Build it, then use ⛏ Carving pen to carve tunnels " +
-            "and gaps through the blocks (that's the only way through!) and hide 💎 tiny diamonds. A Grow potion is always " +
-            "at the far end. Put the Start where you land."
+          ? "🧪 This is the potion's room, copied from your level. When you drink the potion you stay right where you are, but TINY: " +
+            "each pixel of a block is one square, and you're 1 pixel tall. Use ⛏ Carving pen to carve tunnels " +
+            "and gaps through the blocks (that's the only way through!) and hide 💎 tiny diamonds. Put a Grow potion where " +
+            "you want to get big again (without one, it's at the far end). Changed the level? 📍 Copy the real room makes this match again."
         : editing === "sift"
           ? "🌸 This is the Sift: where a 🌑 Deep Dark portal takes you. Put the Start where you arrive and a Sift portal " +
             "for the way home (it brings you back just past the Deep Dark portal). Souls float around: if one touches a mob, the mob gets corrupted."
@@ -5239,12 +5267,31 @@
 
     const undoBtn = el("button", "small", "↶ Undo");
     undoBtn.onclick = () => {
-      const prev = undoStack.pop();
-      if (!prev) { toast("Nothing to undo"); return; }
-      if (prev.notes) setNotes(prev.notes);
-      grid = prev;
+      if (!undoStack.length) { toast("Nothing to undo"); return; }
+      stepBack(undoStack, redoStack);
+    };
+    const redoBtn = el("button", "small", "↷ Redo");
+    redoBtn.title = "Put back what you just undid";
+    redoBtn.onclick = () => {
+      if (!redoStack.length) { toast("Nothing to redo"); return; }
+      stepBack(redoStack, undoStack);
+    };
+    // swap what's here with the last step in one pile; what was here goes on the other
+    const stepBack = (from, to) => {
+      const step = from.pop();
+      to.push(snapNow(!!step.notes));
+      if (step.notes) setNotes(step.notes);
+      if (step.tiny) {
+        for (const [now, was] of [[tinyCracks, step.tiny.cracks], [tinyMinis, step.tiny.minis]]) {
+          for (const k of Object.keys(now)) delete now[k];
+          Object.assign(now, was);
+        }
+        tinyGems = step.tiny.gems;
+      }
+      grid = step;
       autosave();
       render();
+      if (crackAt) drawCrack();
     };
 
     const leftBtn = el("button", "small", "◀");
@@ -5305,12 +5352,12 @@
     const toolRow = el("div", "row tight");
     toolRow.style.marginTop = "6px";
     const toolBtns = {};
-    for (const [k, label] of [["carve", "⛏ Carve"], ["fill", "🩹 Fill back"], ["gem", "💎 Tiny diamond"], ["mini", "🧱 Mini block"]]) {
+    for (const [k, label] of [["carve", "⛏ Carve"], ["fill", "🩹 Fill back"], ["gem", "💎 Tiny diamond"], ["mini", "🧱 Mini block or mob"]]) {
       const b = el("button", "small" + (k === crackTool ? " green" : ""), label);
       b.onclick = () => {
         crackTool = k;
         for (const [kk, bb] of Object.entries(toolBtns)) bb.classList.toggle("green", kk === k);
-        if (k === "mini") toast("🧱 Mini block: pick a block in the Blocks list, then tap pixels to put mini ones there");
+        if (k === "mini") toast("🧱 Pick a block or a mob in the Blocks list, then tap pixels to put tiny ones there");
       };
       toolBtns[k] = b;
       toolRow.appendChild(b);
@@ -5329,18 +5376,44 @@
       }
     };
     crackBtn.onclick = () => setCrack(!crackOn);
+    // 📍 the potion's room again, after the level (or the Tiny arena) has changed
+    const roomBtn = el("button", "small", "📍 Copy the real room");
+    roomBtn.title = "Make the Tiny arena match the part of the level where the potion is";
+    roomBtn.style.display = "none";
+    roomBtn.onclick = () => {
+      const pot = firstPotion(levelG());
+      if (!pot) { toast("Put a Mysterious potion in the level first"); return; }
+      if (!confirm("Copy the potion's room from your level? It replaces the blocks here. Your Grow potion, carving, mini blocks and tiny diamonds stay where they are.")) return;
+      pushUndo();
+      const old = grid;
+      grid = tinyCopy(levelG(), pot).map((r, y) => r.map((ch, x) => (old[y] && old[y][x] === GROW_POTION ? GROW_POTION : ch)));
+      autosave();
+      render();
+      if (crackAt) drawCrack();
+      toast("📍 Now it's the same room. You start right where you drink the potion");
+    };
     // Blocks that work as mini blocks: ones that just sit there (building
-    // blocks, decorations, items, and spikes and the like you touch), not
-    // ones that need setting up when the level starts (mobs, machines,
-    // shooters, portals) or the potion itself
+    // blocks, decorations, items, and spikes and the like you touch) and
+    // mobs, not machines, shooters, portals or the potion itself
     const MINI_DANGER = ["t", "T", "h", "A", "L", HARM_VOID, COBWEB, MAGMA, CACTUS, ICE_CRYSTAL, BRITTLE_ICE];
     const miniOk = (ch) => {
       if (!ch || ch === ERASER || ch === MINE || baseOf(ch) === POTION) return false;
       const k = kindOf(ch.length === 1 && isMine(ch) ? baseOf(ch) : ch);
-      return k === "building" || k === "decor" || k === "items" || ch === "m" || ch === CAT_BED || MINI_DANGER.includes(baseOf(ch));
+      return k === "building" || k === "decor" || k === "items" || ch === "m" || ch === CAT_BED || MINI_DANGER.includes(baseOf(ch)) || MINI_MOBS.includes(baseOf(ch));
     };
     // a block's picture as pixels (null if it can't be read: then it's shown grey)
     const blockPixels = (ch) => { try { const p = Art.getPixels(ch); return p && p.w === 16 && p.h === 16 ? p : null; } catch (e) { return null; } };
+    // what's on a square: the top half of a door is on the square above it
+    const squarePixels = (bx, by) => {
+      const tall = (y) => grid[y] && (isDoor(grid[y][bx]) || baseOf(grid[y][bx]) === ELEV_DOOR);
+      const top = grid[by][bx] === AIR && tall(by + 1);
+      if (!top && !tall(by)) return grid[by][bx] === AIR ? { px: [] } : blockPixels(grid[by][bx]);
+      try {
+        const p = Art.getPixels(grid[top ? by + 1 : by][bx]);
+        return { px: Array.from({ length: 256 }, (_, i) =>
+          p.px[Math.floor(((i >> 4) + (top ? 0 : 16) + 0.5) * p.h / 32) * p.w + Math.floor(((i & 15) + 0.5) * p.w / 16)]) };
+      } catch (e) { return null; }
+    };
     // a block's crack mask as 16 rows of 16 bits
     const maskRows = (k) => {
       const m = tinyCracks[k] || "0".repeat(64);
@@ -5354,7 +5427,7 @@
       if (!crackAt) return;
       const { x: bx, y: by } = crackAt;
       const ch = grid[by][bx];
-      const px = ch === AIR ? { px: [] } : blockPixels(ch);
+      const px = squarePixels(bx, by);
       const rows = maskRows(bx + "," + by);
       crackCtx.clearRect(0, 0, crackCanvas.width, crackCanvas.height);
       crackCtx.fillStyle = "#1a1a24";
@@ -5389,7 +5462,7 @@
       if (ch === undefined) return;
       crackAt = { x: bx, y: by };
       crackTitle.textContent = ch === AIR
-        ? "⛏ Empty space — put 🧱 mini blocks (and 💎 tiny diamonds) here, like little platforms in the air."
+        ? "⛏ Empty space — put 🧱 mini blocks or mobs (and 💎 tiny diamonds) here, like little platforms in the air."
         : `⛏ ${(TILES[baseOf(ch)] || {}).name || "Block"} — tap or drag pixels. Carved pixels are tunnels you can go through when you're tiny.`;
       crackPanel.style.display = "";
       drawCrack();
@@ -5405,7 +5478,7 @@
       const bit = 1 << (15 - x);
       const gem = (crackAt.x * 16 + x) + "," + (crackAt.y * 16 + y);
       if (crackTool === "mini") {
-        if (!miniOk(sel)) { toast("That block can't be mini. Try a building block, an item, or a spike"); crackDrag = false; return; }
+        if (!miniOk(sel)) { toast("That block can't be mini. Try a building block, an item, a spike, or a mob"); crackDrag = false; return; }
         if (tinyMinis[gem] === sel) return;
         tinyMinis[gem] = sel;
         drawCrack();
@@ -5417,8 +5490,8 @@
       else if (crackTool === "fill") { rows[y] &= ~bit; tinyGems = tinyGems.filter((g) => g !== gem); delete tinyMinis[gem]; }
       else if (!tinyGems.includes(gem)) {
         // a tiny diamond needs room: in a carved pixel, or a see-through one
-        const px = blockPixels(grid[crackAt.y][crackAt.x]);
-        const open = (rows[y] & bit) || grid[crackAt.y][crackAt.x] === AIR || (px && px.px && !px.px[y * 16 + x]);
+        const px = squarePixels(crackAt.x, crackAt.y);
+        const open = (rows[y] & bit) || (px && px.px && !px.px[y * 16 + x]);
         if (!open) { toast("Carve a space first, then put the tiny diamond in it"); return; }
         tinyGems = tinyGems.concat(gem);
       }
@@ -5430,6 +5503,7 @@
     crackCanvas.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       crackDrag = crackTool !== "gem";
+      pushUndo(); // one step for the whole drag
       if (crackCanvas.setPointerCapture) crackCanvas.setPointerCapture(e.pointerId);
       crackPixel(e);
     });
@@ -5437,7 +5511,7 @@
     crackCanvas.addEventListener("pointerup", () => { crackDrag = false; });
     crackCanvas.addEventListener("pointercancel", () => { crackDrag = false; });
 
-    tools.append(modeBtn, crackBtn, fillBtn, linkBtn, pickBtn, eraseBtn, undoBtn, leftBtn, rightBtn, floorBtn,
+    tools.append(modeBtn, crackBtn, roomBtn, fillBtn, linkBtn, pickBtn, eraseBtn, undoBtn, redoBtn, leftBtn, rightBtn, floorBtn,
       shorterBtn, longerBtn, lowerBtn, higherBtn, deeperBtn, clearBtn, lenLabel);
     gridPanel.appendChild(tools);
     gridPanel.appendChild(crackPanel);
@@ -5457,10 +5531,15 @@
       kindOf: (k) => kindOf(k), isCat: (k) => inCat(k, "cats") });
 
     // withNotes: also remember the Dialog and Stop notes, for changes that move them
-    const pushUndo = (withNotes) => {
+    const snapNow = (withNotes) => {
       const snap = grid.map((r) => r.slice());
       if (withNotes) snap.notes = { ...notes };
-      undoStack.push(snap);
+      if (editing === "tiny") snap.tiny = { cracks: { ...tinyCracks }, minis: { ...tinyMinis }, gems: tinyGems }; // and its carving
+      return snap;
+    };
+    const pushUndo = (withNotes) => {
+      undoStack.push(snapNow(withNotes));
+      redoStack.length = 0; // something new: there's nothing to put back any more
       if (undoStack.length > 60) undoStack.shift();
     };
 
@@ -5735,7 +5814,7 @@
         ctx.fillStyle = "rgba(10, 8, 20, 0.85)";
         for (const [k, m] of Object.entries(tinyCracks)) {
           const [bx, by] = k.split(",").map(Number);
-          if (!grid[by] || grid[by][bx] === undefined || grid[by][bx] === AIR) continue;
+          if (!grid[by] || grid[by][bx] === undefined || (grid[by][bx] === AIR && !(grid[by + 1] && isDoor(grid[by + 1][bx])))) continue;
           for (let y = 0; y < 16; y++) {
             const row = parseInt(m.substr(y * 4, 4), 16);
             for (let x = 0; x < 16; x++) if ((row >> (15 - x)) & 1) ctx.fillRect(bx * TS + x * u, by * TS + y * u, u, u);
@@ -5905,7 +5984,7 @@
     dayKey, DEEP_PORTAL, DOOR_REACH, DOOR_SWING, drawBackLayer, drawCone, drawExplosion,
     drawMiniQuarter, drawPlayer, drawTile, drawTree, EFFECT_TIME, el, ELEV_DOOR,
     ELEV_DOOR_OPEN, ELEVATOR, ELEVATOR_BOOST, ENDER_AHEAD, ENDER_BULLET_SPEED, ENDER_NOTICE,
-    ENTER, ENTER_DONE, FALL_ACCEL, FALL_MAX, FALL_PUSH, FAN, findSpawn, tinyArenaGrid, FIREBALL_SPEED, FLIP,
+    ENTER, ENTER_DONE, FALL_ACCEL, FALL_MAX, FALL_PUSH, FAN, findSpawn, firstPotion, MINI_MOBS, tinyArenaGrid, tinyCopy, tinyDrawn, tinySpot, TREE_H, TREE_W, FIREBALL_SPEED, FLIP,
     FLIP_OPEN, FLIP_WOBBLE, FLIPPED, FLOWED, FLY_THRUST, FLY_UP_V, FLYING_PETS, GALAXY_H,
     GALAXY_KEY, GALAXY_LOOK, GALAXY_SHOOT, GALAXY_W, galaxyWon, getBest, GHOST_BONUS,
     GHOST_EVERY, GLIDE_FALL, GLITCH_BLOCKS, GLITCH_COLORS, GLITCH_END, GLITCH_EVERY,
@@ -5933,7 +6012,7 @@
     // other blocks that carry settings)
     CREATIVE_BLOCKS: PALETTE.filter((ch) => ch !== "P" && ch !== ERASER && !isMob(ch) && !CRITTERS.includes(ch) &&
       !"UDSZWYJCKOMGHRE".includes(ch) && ![PLAT_SIDE, PLAT_UPDOWN, ZOMBIE_TRAP, MINIGAME, BG_CHANGE, DEEP_PORTAL,
-      SIFT_PORTAL, CRASH, GLITCH_END, SOUL, FLY_CAT, POTION].includes(ch)),
+      SIFT_PORTAL, CRASH, GLITCH_END, SOUL, FLY_CAT, POTION, GROW_POTION].includes(ch)),
   };
 
   // `chain` links a level to the ones after it: { i, count, carried, playNext }.
@@ -6161,6 +6240,7 @@
     // the mode's parts the play files use (see MODES)
     S.runMul = MODE.run;
     S.shotMul = MODE.shots || 1;
+    P.setupCell = (x, y) => setupCell(x, y); // (tiny mobs: blockdash-play-tiny.js)
     P.showHits = () => { hitsEl.textContent = "❤ " + (S.hitsLeft + 1); };
 
     const showItems = () => {

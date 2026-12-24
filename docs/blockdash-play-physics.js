@@ -744,6 +744,7 @@ window.BDPlayPhysics = (S, P, BD) => {
     }
     if (S.player.x > S.width) { win(); return; }
 
+    if (S.tiny && S.tiny.intro !== null) return; // shrinking or growing: it moves the camera itself
     const cols = VIEW_COLS / S.zoom, rows = H / S.zoom; // zoom: further back in the Tiny arena
     S.camX = clamp(S.player.x - cols * 0.32, 0, Math.max(0, S.width - cols));
     // In a level taller than the screen, the screen follows you up and down,

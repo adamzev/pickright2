@@ -88,13 +88,15 @@ window.BDPlayDraw = (S, P, BD) => {
   };
 
   // --- rendering ---
-  const drawBackground = () =>
+  const drawBackground = () => {
+    const camX = P.levelCamX(); // (tiny: where that is in the level, so the sky stays the same)
     Art.drawBackground(ctx, S.box ? "box" : S.sift ? "sift" : S.mini ? ({ meteor: "space", pvp: "overworld" }[S.mini.game] || "night")
       : S.zombie && S.zombie.phase !== "flash" ? "overworld" // the plains
       : S.inBoss ? (S.crash ? crashBgOf(level) : arenaBgOf(level))
       : S.bgNow ? S.bgNow // a Background change block switched it
-      : level.zones ? level.zones[Math.floor((S.camX + VIEW_COLS / 2) / level.zoneW) % level.zones.length]
-      : bgOf(level), canvas.width, canvas.height, S.camX * TS, TS, S.time, S.effect);
+      : level.zones ? level.zones[Math.floor((camX + VIEW_COLS / 2) / level.zoneW) % level.zones.length]
+      : bgOf(level), canvas.width, canvas.height, camX * TS, TS, S.time, S.effect);
+  };
 
   // The ghost: you, tinted glowing blue on a scratch canvas, see-through.
   const ghostCv = el("canvas");
@@ -634,14 +636,15 @@ window.BDPlayDraw = (S, P, BD) => {
     const endX = Math.min(S.width - 1, Math.ceil(S.camX + VIEW_COLS / z) + 1);
     const startY = Math.max(0, Math.floor(S.camY) - 1);
     const endY = Math.min(S.grid.length - 1, Math.ceil(S.camY + H / z) + 1);
-    if (P.backGrid && !S.inBoss) drawBackLayer(ctx, P.backGrid, startX, endX, startY, endY, TS, -S.camX * TS, S.time);
+    if (S.tiny) P.drawTinyBack();
+    else if (P.backGrid && !S.inBoss) drawBackLayer(ctx, P.backGrid, startX, endX, startY, endY, TS, -S.camX * TS, S.time);
     const far = P.drawFar(); // the Tiny arena from far away, in one go
     for (let x = startX; x <= endX; x++) {
       for (let y = startY; y <= endY; y++) {
         const ch = S.grid[y][x];
         // the Tiny arena's giant pixels (blockdash-play-tiny.js); its Grow potion is drawn there too
         if (ch === BD.TINY_PX || ch === BD.TINY_BG) { if (!far) P.drawPixel(x, y, (x - S.camX) * TS, y * TS); continue; }
-        if (ch === BD.GROW_POTION) continue;
+        if (ch === BD.GROW_POTION) { if (!far) P.drawPixel(x, y, (x - S.camX) * TS, y * TS); continue; }
         if (baseOf(ch) === MINIGAME) {
           drawMiniQuarter(ctx, S.grid, x, y, (x - S.camX) * TS, y * TS, TS);
         } else if (baseOf(ch) === TREE) {

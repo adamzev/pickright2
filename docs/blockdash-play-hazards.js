@@ -50,6 +50,8 @@ window.BDPlayHazards = (S, P, BD) => {
     return x1 > S.player.x + inset && x0 < S.player.x + PLAYER_W - inset &&
       y1 > S.player.y + inset && y0 < S.player.y + PLAYER_H - inset;
   };
+  // mobs wait while you shrink or grow: you can't move yet
+  const shrinking = () => !!S.tiny && S.tiny.intro !== null;
   const onScreen = (x) => x >= S.camX - 1 && x < S.camX + VIEW_COLS / S.zoom + 0.5;
 
   // Moving lava, shooters and their stars. Returns true if you died.
@@ -167,13 +169,13 @@ window.BDPlayHazards = (S, P, BD) => {
     S.fireballs = S.fireballs.filter((fb) => fb.life > 0);
 
     for (const w of S.watchers) {
-      if (onScreen(w.x) && eyeOpen(w) && canSee(w)) {
+      if (!shrinking() && onScreen(w.x) && eyeOpen(w) && canSee(w)) {
         die("delete");
         return true;
       }
     }
 
-    for (const m of S.mobs) {
+    for (const m of shrinking() ? [] : S.mobs) {
       if (m.gone) continue;
       if (m.kind === "N" && !m.awake &&
           m.x - S.player.x < ENDER_NOTICE && m.x > S.player.x + PLAYER_W) {
@@ -276,6 +278,8 @@ window.BDPlayHazards = (S, P, BD) => {
     const p = S.player;
     if (S.hurtT > 0) S.hurtT -= dt;
     P.tinyStep(dt); // the Mysterious potion and the Tiny arena (blockdash-play-tiny.js)
+    if (S.state === "dead") return true; // ran past the Grow potion
+    if (shrinking()) return false;
     P.flyCatStep(dt); // flying cats, thrown fish and the diamonds they give (blockdash-play-flycat.js)
     const born = [];
     for (const c of S.critters) {
