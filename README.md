@@ -11,13 +11,15 @@ A choose-wisely adventure where most picks end badly. Find a safe house, an axe 
 ## Block Dash
 
 A second game on the site, a blocky-sandbox-flavoured auto-runner in the spirit
-of rhythm platformers, **plus a level maker**. The title screen links to two
-modes:
+of rhythm platformers, **plus a level maker**. The menu bar is the same on
+every page: Play, Shared Levels, Me, Shop, My Levels, and More (Art, Music,
+Pictures). Three links open it on a page:
 
 | Link | Opens |
 |---|---|
-| `blockdash.html` | Play mode: just the official levels (in `docs/blockdash-levels.js`), back to back |
-| `blockdash.html?edit` | Level Maker: your own levels, saved in your browser, plus "Copy & edit" on the official ones |
+| `blockdash.html` | Play: the official levels (in `docs/blockdash-levels.js`), back to back |
+| `blockdash.html?gallery` | Shared Levels: levels other players shared |
+| `blockdash.html?edit` | My Levels: your own levels, saved in your browser, with "Copy & edit" on the official ones under them, then sync and the backup file |
 
 An unofficial fan project with original art. Not affiliated with, endorsed by,
 or connected to Mojang, Microsoft, or any other game.
@@ -56,7 +58,7 @@ Block rules:
 | Fake lightning | Looks exactly like Lightning, but does nothing |
 | Wither rose | Slows you down for 3 seconds |
 | Hidden TNT | Invisible in play (faded in the editor) and explodes on touch. Paint it onto a diamond, bolt, rose, bush or wings to trap that item. |
-| Save point | Reach it and later deaths restart you here, with the diamonds you had. Takes your wings off. |
+| Save point | Reach it and later deaths restart you here, with the diamonds you had. Takes your wings off. In the Level Maker you pick which modes each one is for (Noob, Easy, Normal, Hard); Pro has none. |
 | Wings + firework | Picked up once: hold jump to fly up, let go to glide, until the next save point |
 | Dialog block | Invisible in play. Stops the player and shows the words typed into it in the editor, until they press jump |
 | Stop block | Invisible in play. Holds the player still for a number of seconds set in the editor (2 by default); lava and creatures keep moving |
@@ -86,11 +88,10 @@ above and below, ghasts drifting in the distance), Mooshroom realm (giant
 mushrooms on a purple-pink sky), The End (stars, floating islands, dark
 pillars), End storage rooms (like the Nether, but end stone above and below,
 a darker end-stone wall behind, no ghasts) or Deep cave (dark deepslate above
-and below, ore glinting in the far wall, big sculk patches that pulse with light). It's saved as `"bg"` in the level; levels without it use Overworld. The **Code** button turns a level into a text code that someone
-else can paste into Import.
+and below, ore glinting in the far wall, big sculk patches that pulse with light). It's saved as `"bg"` in the level; levels without it use Overworld.
 
 **Shipped with the game (us).** Build the levels you want everyone to get, then
-open **Level pack tools** on the Block Dash menu:
+open **Level pack tools** at the bottom of My Levels:
 
 - **Download all (.json)** saves every level in My Levels to
   `blockdash-levels.json`; the per-level **File** button saves one. Downloads
@@ -107,8 +108,8 @@ Levels.
 
 ### Art Studio
 
-The **🎨 Art** button in the Level Maker (`blockdash.html?edit`) opens a pixel
-art editor. Play mode never shows it; players who don't paint just get whatever
+**More → Art** in the menu bar opens a pixel art editor (blocks, backgrounds, and the
+menu buttons' own icons with **＋ New icon**). Players who don't paint just get whatever
 art ships in `blockdash-artpack.js`.
 
 Player looks that ship in the art pack (entries with `"base": "player"`) show up

@@ -92,8 +92,8 @@ window.BDPlayCreative = (S, P, BD) => {
   const place = (e) => {
     if (S.state !== "run") return false;
     const r = canvas.getBoundingClientRect();
-    const gx = Math.floor(S.camX + ((e.clientX - r.left) / r.width) * canvas.width / TS);
-    const gy = Math.floor(S.camY + ((e.clientY - r.top) / r.height) * canvas.height / TS);
+    const gx = Math.floor(S.camX + ((e.clientX - r.left) / r.width) * canvas.width / TS / S.zoom);
+    const gy = Math.floor(S.camY + ((e.clientY - r.top) / r.height) * canvas.height / TS / S.zoom);
     if (!S.grid[gy] || gx < 0 || gx >= S.width) return true;
     const here = S.grid[gy][gx];
     if (here !== AIR && here !== WATER) return true;
@@ -175,7 +175,7 @@ window.BDPlayCreative = (S, P, BD) => {
     ctx.save();
     ctx.lineCap = "round";
     for (const l of S.lasers) {
-      const x = (l.x - S.camX) * TS, y = (l.y - S.camY) * TS, tail = x - l.dir * TS * 1.2;
+      const x = (l.x - S.camX) * TS * S.zoom, y = (l.y - S.camY) * TS * S.zoom, tail = x - l.dir * TS * 1.2;
       ctx.strokeStyle = "rgba(255,40,40,0.45)";
       ctx.lineWidth = TS * 0.3;
       ctx.beginPath(); ctx.moveTo(tail, y); ctx.lineTo(x, y); ctx.stroke();

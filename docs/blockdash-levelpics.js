@@ -73,7 +73,7 @@
 
   // ---------- the editor ----------
   const studio = (startId) => {
-    const { el, clear, toast, showMenu, drawOffPage, builtinLevels, ART_COLORS } = G();
+    const { el, clear, toast, menuTop, drawOffPage, builtinLevels, ART_COLORS } = G();
     window.BDStats?.screen("level pictures");
     clear("level pictures");
     const root = G().root;
@@ -84,13 +84,7 @@
     let brush = 1;
     let undo = [];
 
-    const header = el("div", "row");
-    header.appendChild(el("h1", null, "Level Pictures"));
-    header.appendChild(el("div", "spacer"));
-    const back = el("button", "small", "← Back");
-    back.onclick = () => showMenu();
-    header.appendChild(back);
-    root.appendChild(header);
+    menuTop("pictures");
     root.appendChild(el("p", "sub", "Your own picture for each official level, shown on the level list. " +
       "Open any picture to start from (it turns into blocky pixels), then paint on it. It saves itself in this browser."));
 

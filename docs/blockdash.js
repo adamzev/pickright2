@@ -415,7 +415,6 @@
   const SKELETON_SPEED = 1.5, SKELETON_SHOOT = 2, ARROW_SPEED = 8;
   const SOLDIER_SPEED = 1.8, SOLDIER_FUSE = 1.2, SOLDIER_BLAST = 2.2;
   const HEALTH_MAX = 4, HURT_SAFE = 1.2; // your health against them, and the safe moment after a hit
-  const AUTO_SAVE_AFTER = 1.5; // Noob mode: seconds you live past a spot before it's your save point
   const makeCritter = (ch, x, y) => {
     const kind = baseOf(ch);
     const [w, h] = kind === SLIME_MOB ? SLIME_SIZES[3] : kind === SKELETON ? [0.8, 1.8] : CAT_MOBS.includes(kind) ? [1, 0.75] : kind === VACUUM ? [VAC_SIZE, VAC_SIZE] : kind === VILLAGER ? [0.8, 1.8] : [0.8, 1.6];
@@ -954,7 +953,7 @@
   };
   const tinyArenaGrid = (rows) =>
     (Array.isArray(rows) && rows.length ? resizeGrid(rowsToGrid(rows.map(String)), ARENA_W) : defaultTinyArena());
-  // Its cracks and tunnels, carved with the ⛏ Crack pen: for each block
+  // Its cracks and tunnels, carved with the ⛏ Carving pen: for each block
   // ("x,y" in the Tiny arena) 16 rows of 4 hex digits, one bit per pixel
   // (set: carved out). And its tiny diamonds: "x,y" pixel squares.
   const TINY_MAX_H = MAX_H; // (the arena is H tall; a little room in case that ever changes)
@@ -1078,6 +1077,7 @@
   // done gets (song, name), or undefined for Cancel; it decides where to go next.
   const openMusicMaker = (start, done, opts = {}) => {
     const Mu = window.BDMusic, { TUNES, BEATS, MOODS, SOUNDS, SLOTS } = Mu.MAKER;
+    window.BDUsage?.did("music-maker");
     let song = cleanSong(start) || surpriseSong();
     let sel = 0; // the box new pieces go into
     const history = [];
@@ -1521,6 +1521,7 @@
       const ch = baseOf(rows[y] && rows[y][x]);
       if (ch === "K" && typeof v === "string" && v.trim()) out[k] = v.slice(0, 200);
       else if (ch === "O" && +v > 0) out[k] = clamp(+v, 0.5, 30);
+      else if (ch === "C" && Number.isInteger(+v) && +v >= 1 && +v < SAVE_ALL) out[k] = +v; // which modes it's for
       else if (ch === UP_LIFT_SHORT && +v >= 1) out[k] = clamp(Math.round(+v), 1, MAX_H);
       else if (ch === BG_CHANGE && window.BDArt.BACKGROUNDS.some((b) => b.key === v)) out[k] = v;
       else if (ch === MINIGAME && /^(laser|meteor|pvp):(cpu|2p)$/.test(v)) out[k] = v;
@@ -1762,9 +1763,6 @@
   const Art = window.BDArt;
 
   // ---------- screen: main menu ----------
-
-  // blockdash.html plays the official levels; blockdash.html?edit is the level maker.
-  const editMode = new URLSearchParams(location.search).has("edit");
 
   // A level's optional emoji, shown beside its number (a cat for the cat
   // level). Emoji only, so nothing in it can be read as HTML.
@@ -2613,19 +2611,28 @@
   // ---------- modes ----------
   // His five modes (designed 2026-12-20). time: the whole game's speed
   // (slow motion or fast-forward: jumps land in the same places). run: only
-  // your running speed (jumps and falls stay the same, so jumps go less far).
-  // hits: how many hits you can take before you die. saves: "auto" (saves by
-  // itself once you've lived a moment past a spot), "level" (the level's own),
-  // "one" (one of the level's, picked at random), "none".
+  // your speed on the ground. In the air it's normal (his idea, 2026-12-23), so
+  // jumps go as far as ever. shots: a Shooter block's stars' speed (1 if left
+  // out): stars must stay slower than you run, so Easy slows them down too.
+  // hits: how many hits you can take before you die. saves: "level" (the level's
+  // save points for this mode), "one" (one of those, picked at random), "none".
+  // Each save point says which modes it's for (see SAVE_MODES): Noob used to
+  // save by itself anywhere, but some of those spots couldn't be won from.
   // Still to decide (his answers to come): hard and pro are fast-forward for
-  // now, and easy uses the level's own save points until he builds easy ones.
+  // now.
   const MODES = {
-    noob: { name: "Noob", time: 0.5, run: 1, hits: 4, saves: "auto" },
-    easy: { name: "Easy", time: 1, run: 0.5, hits: 2, saves: "level" },
+    noob: { name: "Noob", time: 0.5, run: 1, hits: 4, saves: "level" },
+    easy: { name: "Easy", time: 1, run: 0.5, shots: 0.5, hits: 2, saves: "level" },
     normal: { name: "Normal", time: 1, run: 1, hits: 1, saves: "level" },
     hard: { name: "Hard", time: 1.25, run: 1, hits: 1, saves: "one" },
     pro: { name: "Pro", time: 1.5, run: 1, hits: 1, saves: "none" },
   };
+  // The modes a save point can be for, each with its own colour in the Level
+  // Maker. A save point's note adds up its modes' numbers; no note = all four.
+  // (Pro never has save points.)
+  const SAVE_MODES = [["noob", 1, "#5fd35f"], ["easy", 2, "#4fc3ff"], ["normal", 4, "#ffd54a"], ["hard", 8, "#ff5a4a"]];
+  const SAVE_ALL = 15;
+  const saveModesAt = (notes, x, y) => +(notes && notes[noteKey(x, y)]) || SAVE_ALL;
   const MODE_KEY = "blockdash_mode_v1";
   const modeNow = () => {
     let m = null;
@@ -2633,6 +2640,7 @@
     return MODES[m] ? m : "normal";
   };
   const setMode = (m) => { try { localStorage.setItem(MODE_KEY, m); } catch (e) { /* ignore */ } };
+  let testMode = "normal"; // the mode the Level Maker's ▶ Test plays in
   // the mode picker on the Play tab (where it goes is still his call)
   const modeRow = () => {
     const row = el("div", "mode-row");
@@ -2644,16 +2652,23 @@
     }
     return row;
   };
-  // A level as this mode plays it: hard keeps one of its save points (picked
-  // at random each time you start it), pro has none.
+  // A level as this mode plays it: only the save points that are for it. Hard
+  // keeps one of those (picked at random each time you start it), pro has none.
   const modeLevel = (level, mode) => {
     const saves = MODES[mode].saves;
-    if (saves !== "one" && saves !== "none") return level;
+    const bit = (SAVE_MODES.find(([k]) => k === mode) || [])[1] || 0;
     const spots = [];
-    level.rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === "C") spots.push(y + "," + x); });
-    if (!spots.length) return level;
-    const keep = saves === "one" ? spots[Math.floor(Math.random() * spots.length)] : null;
-    const rows = level.rows.map((r, y) => r.replace(/C/g, (c, x) => (y + "," + x === keep ? c : ".")));
+    let all = 0;
+    level.rows.forEach((r, y) => {
+      for (let x = 0; x < r.length; x++) {
+        if (baseOf(r[x]) !== "C") continue;
+        all++;
+        if (saveModesAt(level.notes, x, y) & bit) spots.push(y + "," + x);
+      }
+    });
+    if (!all || (saves === "level" && spots.length === all)) return level;
+    const keep = new Set(saves === "one" && spots.length ? [spots[Math.floor(Math.random() * spots.length)]] : saves === "level" ? spots : []);
+    const rows = level.rows.map((r, y) => r.split("").map((c, x) => (baseOf(c) !== "C" || keep.has(y + "," + x) ? c : AIR)).join(""));
     return Object.assign({}, level, { rows });
   };
   const DAILY_COINS = 100;
@@ -2908,18 +2923,9 @@
       money.append(swordBtn);
     }
     const shop = el("button", "green small", "🛒 Shop");
-    shop.onclick = () => showShop();
+    shop.onclick = () => showTab("shop");
     money.append(el("div", "spacer"), shop);
     panel.appendChild(money);
-    if (editMode && (bag.rods || bag.pearls || bag.eyes)) {
-      const empty = el("button", "small", "Empty the inventory");
-      empty.onclick = () => {
-        if (!confirm("Throw away every rod, pearl and eye you're carrying?")) return;
-        saveBag(Object.assign(loadBag(), { rods: 0, pearls: 0, eyes: 0 }));
-        showMenu();
-      };
-      panel.appendChild(empty);
-    }
     return panel;
   };
 
@@ -2941,13 +2947,7 @@
     window.BDStats?.screen("music");
     clear("music");
     const M = window.BDMusic;
-    const head = el("div", "row");
-    head.appendChild(el("h1", null, "🎵 Music"));
-    head.appendChild(el("div", "spacer"));
-    const back = el("button", "small", "← Back");
-    back.onclick = () => showMenu();
-    head.appendChild(back);
-    root.appendChild(head);
+    menuTop("music");
 
     // the Music Maker, for your own songs and copies of these ones
     const openMaker = (start, name, id) => openMusicMaker(start, (made, newName) => {
@@ -2959,6 +2959,7 @@
       if (at >= 0) list[at] = { id, name: newName, song: made };
       else list.push({ id: Date.now().toString(36), name: newName, song: made });
       saveMySongs(list);
+      window.BDUsage?.did("song");
       showMusic();
     }, { name });
     const makeRow = el("div", "panel");
@@ -3035,18 +3036,7 @@
     window.BDStats?.screen("shop");
     clear("shop");
     const bag = loadBag();
-    if (editMode) {
-      const head = el("div", "row");
-      head.appendChild(el("h1", null, "Shop"));
-      head.appendChild(el("div", "spacer"));
-      const back = el("button", "small", "← Back");
-      back.onclick = () => showMenu();
-      head.appendChild(back);
-      root.appendChild(head);
-    } else {
-      menuTab = "shop";
-      menuTop();
-    }
+    menuTop("shop");
 
     const thumb = (key) => {
       if (key === null) { const c = el("canvas"); c.width = c.height = 1; return c; } // songs: no picture
@@ -3143,7 +3133,7 @@
       petShop.appendChild(row);
     }
     const draw = el("button", "small", "🎨 Draw your own pet");
-    draw.onclick = () => showArtStudio(null, () => showShop());
+    draw.onclick = () => showTab("art");
     petShop.append(draw, el("p", "hint",
       "In the Art Studio, make a New block and start it from one of the pets. Then buy it here."));
     root.appendChild(petShop);
@@ -3186,26 +3176,42 @@
     root.appendChild(songShop);
   };
 
-  // ---------- the game's menu: PLAY | ME | SHOP | MAKE tabs ----------
-  // (his pick, 2026-12-18: the tabs mockup, with wide pictures of the levels)
-  let menuTab = "play";
-  // the Level Maker page's own tabs (blockdash.html?edit)
-  let makerTab = "levels";
-  const MAKER_TABS = [["levels", "📁 My levels"], ["official", "📋 Official levels"], ["code", "🔗 Level code"]];
-  const MENU_TABS = [["play", "▶ Play"], ["me", "🧍 Me"], ["shop", "🛒 Shop"], ["make", "✏ Make"]];
-  const showTab = (tab) => { menuTab = tab; if (tab === "shop") showShop(); else showMenu(); };
+  // ---------- the menu: the same bar on every page ----------
+  // His design, drawn on paper (2026-12-22): Play, Shared Levels, Me, Shop and
+  // My Levels, with Art, Music and Pictures tucked under More. The bar never
+  // changes from page to page (it used to, and "it is a maze"). It's hidden
+  // while you play or build. An icon has to look right inside a blocky game:
+  // the pencil does, and the others are his drawings (＋ New icon on the Art page).
+  const editMode = new URLSearchParams(location.search).has("edit"); // blockdash.html?edit opens My Levels
+  let menuTab = editMode ? "mine" : "play";
+  const MENU_TABS = [["play", "Play"], ["shared", "Shared Levels"], ["me", "Me"], ["shop", "Shop"], ["mine", "My Levels"]];
+  const MORE_TABS = [["art", "Art"], ["music", "Music"], ["pictures", "Pictures"]];
+  const showTab = (tab) => { menuTab = tab; showMenu(); };
 
-  // the title row and the tabs, on top of every tab
-  const menuTop = () => {
-    const head = el("div", "row");
+  // a menu button's icon and words; no icon drawn yet: just the words
+  const iconLabel = (tab, words) => {
+    const out = document.createDocumentFragment();
+    const key = "icon_" + tab;
+    if (Art.iconDrawn(key)) {
+      const pic = spriteThumb(key, 32, 32);
+      pic.className = "menu-icon";
+      out.append(pic);
+    } else if (tab === "mine") out.append("✏ ");
+    out.append(words);
+    return out;
+  };
+
+  // the title row and the bar, on top of every menu page. tab: the page it's on
+  const menuTop = (tab) => {
+    menuTab = tab;
+    const head = el("div", "row menu-head");
     const title = el("h1", "game-title", "Block Dash");
     title.onclick = () => window.BDBadges.titleClick();
     head.append(title, el("div", "spacer"));
-    const tutorial = el("button", "small", "📖 Tutorial");
+    const tutorial = el("button", "small");
+    tutorial.append(iconLabel("tutorial", "Tutorial"));
     tutorial.onclick = () => showTutorial();
-    const music = el("button", "small", "🎵 Music");
-    music.onclick = () => showMusic();
-    head.append(tutorial, music);
+    head.appendChild(tutorial);
     // Shown once notes can reach Adam (on the real site, with the robot
     // check set up). Add ?feedback to the address to see it anyway: then
     // notes only save in this browser.
@@ -3217,17 +3223,37 @@
     const home = el("a", "btn small", "← Home");
     home.href = "index.html";
     head.appendChild(home);
-    root.appendChild(head);
-    const tabs = el("div", "menu-tabs");
-    tabs.setAttribute("role", "tablist");
-    for (const [key, label] of MENU_TABS) {
-      const b = el("button", key === menuTab ? "on" : "", label);
-      b.setAttribute("role", "tab");
-      b.setAttribute("aria-selected", key === menuTab ? "true" : "false");
-      b.onclick = () => showTab(key);
-      tabs.appendChild(b);
-    }
-    root.appendChild(tabs);
+    root.append(head, menuNav(tab));
+  };
+  const menuNav = (tab) => {
+    const nav = el("nav", "menu-nav");
+    nav.setAttribute("aria-label", "Menu");
+    const row = (cls, tabs) => {
+      const r = el("div", cls);
+      for (const [key, label] of tabs) {
+        const b = el("button", key === tab ? "on" : "");
+        b.append(iconLabel(key, label));
+        if (key === tab) b.setAttribute("aria-current", "page");
+        b.onclick = () => showTab(key);
+        r.appendChild(b);
+      }
+      return r;
+    };
+    // (no Shared Levels until sharing is set up)
+    const bar = row("menu-tabs", MENU_TABS.filter(([k]) => k !== "shared" || (window.BDShare && window.BDShare.on())));
+    const under = row("menu-tabs menu-more", MORE_TABS);
+    const inMore = MORE_TABS.some(([k]) => k === tab);
+    const more = el("button", inMore ? "on" : "");
+    const open = (yes) => {
+      under.hidden = !yes;
+      more.replaceChildren(iconLabel("more", yes ? "More −" : "More +"));
+      more.setAttribute("aria-expanded", yes ? "true" : "false");
+    };
+    more.onclick = () => open(under.hidden);
+    open(inMore); // stays open while you're on one of its pages
+    bar.appendChild(more);
+    nav.append(bar, under);
+    return nav;
   };
 
   // A wide picture of a level's first screen, drawn after the page is up,
@@ -3256,10 +3282,9 @@
   };
 
   const showGameMenu = () => {
-    if (menuTab === "shop") { showShop(); return; }
     window.BDStats?.screen(menuTab === "play" ? "menu" : "menu: " + menuTab);
     clear("menu");
-    menuTop();
+    menuTop(menuTab);
 
     if (menuTab === "me") {
       const badges = el("div", "panel");
@@ -3274,28 +3299,6 @@
       row.append(bar, see);
       badges.appendChild(row);
       root.append(heroPanel(), petPanel(), bagPanel(), badges);
-      return;
-    }
-
-    if (menuTab === "make") {
-      const p = el("div", "panel");
-      p.appendChild(el("h2", null, "Make your own"));
-      const row = el("div", "row");
-      const maker = el("a", "btn green", "✏ Level Maker");
-      maker.href = "blockdash.html?edit";
-      const art = el("button", "", "🎨 Art Studio");
-      art.onclick = () => showArtStudio(null, () => showMenu());
-      // the Music page starts with the Music Maker (New song, your songs)
-      const song = el("button", "", "🎼 Music Maker");
-      song.onclick = () => showMusic();
-      const pics = el("button", "", "🖼 Level Pictures");
-      pics.onclick = () => window.BDLevelPics.studio();
-      row.append(maker, art, song, pics);
-      p.appendChild(row);
-      p.appendChild(el("p", "hint", "Build levels in the Level Maker. Draw your own blocks, players and pets in the Art Studio. " +
-        "Make the official levels' pictures in Level Pictures. " +
-        "Make your own songs in the Music Maker, then pick them for your levels."));
-      root.appendChild(p);
       return;
     }
 
@@ -3394,8 +3397,6 @@
   };
 
   const showMenu = () => {
-    // each Level Maker tab counts as its own page, like the game menu's tabs
-    if (editMode) window.BDStats?.screen(makerTab === "levels" ? "level maker menu" : "level maker menu: " + makerTab);
     window.BDMusic.level(null);
     // pets and coins from before badges existed still count
     window.BDBadges.coins(loadBag().coins);
@@ -3408,76 +3409,38 @@
       try { beaten = bestKey(GLITCH_LEVEL) in (JSON.parse(localStorage.getItem(BEST_KEY) || "{}") || {}); } catch (e) { /* no scores */ }
       if (beaten) window.BDBadges.earn("glitch");
     }
-    if (!editMode) { showGameMenu(); return; }
+    const page = {
+      shared: () => window.BDShare.showGallery(), shop: showShop, mine: showMyLevels,
+      art: () => showArtStudio(), music: showMusic, pictures: () => window.BDLevelPics.studio(),
+    }[menuTab] || showGameMenu; // Play and Me
+    page();
+  };
+
+  // ---------- My Levels (blockdash.html?edit opens it) ----------
+  const showMyLevels = () => {
+    window.BDStats?.screen("level maker menu");
     clear("level maker menu");
     window.BDSync.editing(null); // no level is open in this tab
     const levels = window.BDSync.withIds(); // each has an id: the buttons go by it, as the list can change
     const builtin = builtinLevels();
+    menuTop("mine");
+    root.append(...searchRow());
 
-    const head = el("div", "row");
-    const title = el("h1", "game-title", editMode ? "Block Dash Level Maker" : "Block Dash");
-    title.onclick = () => window.BDBadges.titleClick();
-    head.appendChild(title);
-    head.appendChild(el("div", "spacer"));
-    const other = el("a", "btn small", editMode ? "▶ Play the game" : "✏ Level Maker");
-    other.href = editMode ? "blockdash.html" : "blockdash.html?edit";
-    head.appendChild(other);
-    if (editMode) {
-      const artBtn = el("button", "small", "🎨 Art");
-      artBtn.onclick = () => showArtStudio();
-      head.appendChild(artBtn);
-    }
-    const tutorial = el("button", "small", "📖 Tutorial");
-    tutorial.onclick = () => showTutorial();
-    head.appendChild(tutorial);
-    const music = el("button", "small", "🎵 Music");
-    music.onclick = () => showMusic();
-    head.appendChild(music);
-    // (badges live in the game's 🧍 Me tab now)
-    // Shown once notes can reach Adam (on the real site, with the robot
-    // check set up). Add ?feedback to the address to see it anyway: then
-    // notes only save in this browser.
-    if ((window.BDFeedback && window.BDFeedback.on()) || new URLSearchParams(location.search).has("feedback")) {
-      const fb = el("button", "small", "📬 Feedback");
-      fb.onclick = () => showFeedback();
-      head.appendChild(fb);
-    }
-    const home = el("a", "btn small", "← Home");
-    home.href = "index.html";
-    head.appendChild(home);
-    root.appendChild(head);
-    root.appendChild(el("p", "sub", "Build a level. Then survive it."));
-    // The Level Maker's own tabs (his pick, 2026-12-18): one section at a
-    // time instead of one long page. put(tab, panel) shows a panel only on its tab.
-    const tabs = el("div", "menu-tabs");
-    tabs.setAttribute("role", "tablist");
-    for (const [key, label] of MAKER_TABS) {
-      const b = el("button", key === makerTab ? "on" : "", label);
-      b.setAttribute("role", "tab");
-      b.setAttribute("aria-selected", key === makerTab ? "true" : "false");
-      b.onclick = () => { makerTab = key; showMenu(); };
-      tabs.appendChild(b);
-    }
-    root.appendChild(tabs);
-    const put = (tab, node) => { if (tab === makerTab) root.appendChild(node); };
-    if (makerTab === "levels" || makerTab === "official") root.append(...searchRow());
-
-    // The Level Maker's page: your own levels first, then the game's levels to
-    // copy, then codes and pack tools. (Endless, Daily, your player, pet and
-    // inventory are in the game's Play and Me tabs.)
+    // Your own levels first, then your other computers', then the official ones
+    // to copy, then syncing and the backup file.
     // ---- levels that ship with the game: shown after My levels ----
     let official = null;
     if (builtin.length) {
       const bp = el("div", "panel");
       official = bp;
-      bp.appendChild(el("h2", null, "Official levels"));
+      bp.appendChild(el("h2", null, "Official Levels"));
       bp.appendChild(el("p", "hint", "Play them, or ✏ Copy & edit one to start your own level from it."));
       const list = stack();
       builtin.forEach((lvl, i) => {
         const play = el("button", "green small", i ? "▶ Play" : "▶ Start");
         play.onclick = () => playSeries(builtin, i, 0, () => showMenu());
         const copy = el("button", "small", "✏ Copy & edit");
-        copy.onclick = () => { makerTab = "levels"; showEditor({ name: lvl.name + " copy", rows: lvl.rows, bg: lvl.bg, notes: lvl.notes, hero: lvl.hero, music: lvl.music, song: lvl.song, emoji: lvl.emoji, num: lvl.num, ...placesData(lvl) }, null); };
+        copy.onclick = () => { showEditor({ name: lvl.name + " copy", rows: lvl.rows, bg: lvl.bg, notes: lvl.notes, hero: lvl.hero, music: lvl.music, song: lvl.song, emoji: lvl.emoji, num: lvl.num, ...placesData(lvl) }, null); };
         const card = levelCard(lvl, [play, copy], i + 1);
         card.insertBefore(levelPic(lvl), card.querySelector(".name"));
         list.appendChild(card);
@@ -3494,7 +3457,7 @@
 
     // ---- levels saved in this browser ----
     const panel = el("div", "panel");
-    panel.appendChild(el("h2", null, "My levels"));
+    panel.appendChild(el("h2", null, "My Levels"));
 
     if (!levels.length) {
       panel.appendChild(
@@ -3540,8 +3503,6 @@
           const now = savedLevel(lvl.sid);
           if (now) showEditor(now, now.sid); else showMenu();
         };
-        const share = el("button", "small", "⧉ Code");
-        share.onclick = () => showShare(lvl);
         const file = el("button", "small", "⬇ File");
         file.onclick = () => {
           download(slug(lvl.name) + ".json", levelJson(lvl));
@@ -3562,7 +3523,7 @@
         // small on the left, and Delete sits apart at the far end, behind a line.
         const sep = el("span", "card-sep");
         sep.setAttribute("aria-hidden", "true");
-        const card = levelCard(lvl, [play, edit, ...shareAll, share, file, sep, del], i + 1);
+        const card = levelCard(lvl, [play, edit, ...shareAll, file, sep, del], i + 1);
         card.classList.add("my-level");
         if (order.length) {
           const arrows = el("div", "card-move");
@@ -3584,58 +3545,28 @@
     newBtn.onclick = () => showEditor(null, null);
     panel.appendChild(newBtn);
     // ☁ how syncing is going, if this computer syncs (blockdash-sync.js)
-    if (makerTab === "levels") {
-      const synced = window.BDSync.statusLine();
-      if (synced) panel.appendChild(synced);
-    }
-    put("levels", panel);
+    const synced = window.BDSync.statusLine();
+    if (synced) panel.appendChild(synced);
+    root.appendChild(panel);
     // a section for each of your other computers' levels
-    const others = makerTab === "levels" && window.BDSync.others();
-    if (others) put("levels", others);
-    if (official) put("official", official);
-
-    // ---- share codes ----
-    const imp = el("div", "panel");
-    imp.appendChild(el("h2", null, "Level code"));
-    imp.appendChild(el("p", "hint",
-      "Paste a level code someone shared with you, then press Import."));
-    const ta = el("textarea");
-    ta.placeholder = "paste code here…";
-    imp.appendChild(ta);
-    const impBtn = el("button", "small", "Import");
-    impBtn.style.marginTop = "8px";
-    impBtn.onclick = () => {
-      try {
-        const lvl = normalizeLevel(decodeLevel(ta.value));
-        const all = loadLevels();
-        all.push(lvl);
-        saveLevels(all);
-        toast("Level imported!");
-        makerTab = "levels"; // to see it in My levels
-        showMenu();
-      } catch (e) {
-        toast("That code didn't work");
-      }
-    };
-    imp.appendChild(impBtn);
-    put("code", imp);
-    if (makerTab === "code") {
-      const sync = window.BDSync.panel();
-      if (sync) put("code", sync);
-    }
+    const others = window.BDSync.others();
+    if (others) root.appendChild(others);
+    if (official) root.appendChild(official);
+    const sync = window.BDSync.panel();
+    if (sync) root.appendChild(sync);
 
     // ---- dev tools: turn saved levels into the game's built-in pack ----
-    const pack = el("details", "panel");
+    const pack = el("details", "panel pack-tools");
     const sum = el("summary", null, "Level pack tools");
     sum.style.cursor = "pointer";
     sum.style.letterSpacing = "1px";
     sum.style.textTransform = "uppercase";
     pack.appendChild(sum);
     pack.appendChild(el("p", "hint",
-      "<b>Download all</b> saves every level in My levels as one " +
+      "<b>Download all</b> saves every level in My Levels as one " +
       "<code>blockdash-levels.json</code> file, in the order listed above. Use it " +
       "as a backup, or to pick which levels become the game's official ones. " +
-      "<b>Load file</b> reads a <code>.json</code> file back into My levels."));
+      "<b>Load file</b> reads a <code>.json</code> file back into My Levels."));
 
     const packRow = el("div", "row");
     packRow.style.marginTop = "8px";
@@ -3683,7 +3614,7 @@
         `Currently shipping ${builtin.length} built-in ` +
         `level${builtin.length === 1 ? "" : "s"}.`));
     }
-    put("code", pack);
+    root.appendChild(pack);
 
 
     const legal = el("p", "hint",
@@ -3691,36 +3622,6 @@
       "endorsed by, or connected to Mojang, Microsoft, or any other game.");
     legal.style.textAlign = "center";
     root.appendChild(legal);
-  };
-
-  const showShare = (lvl) => {
-    window.BDStats?.screen("level code");
-    clear("level code");
-    root.appendChild(el("h1", null, "Level code"));
-    const p = el("div", "panel");
-    p.appendChild(el("p", "hint",
-      `Copy this code to share <b>${lvl.name}</b> with someone else.`));
-    const ta = el("textarea");
-    ta.value = encodeLevel(lvl);
-    ta.readOnly = true;
-    p.appendChild(ta);
-    const row = el("div", "row");
-    row.style.marginTop = "8px";
-    const copy = el("button", "green small", "Copy");
-    copy.onclick = () => {
-      ta.select();
-      try {
-        navigator.clipboard ? navigator.clipboard.writeText(ta.value) : document.execCommand("copy");
-        toast("Copied!");
-      } catch (e) {
-        toast("Select the text and copy it");
-      }
-    };
-    const back = el("button", "small", "← Back");
-    back.onclick = showMenu;
-    row.append(copy, back);
-    p.appendChild(row);
-    root.appendChild(p);
   };
 
   // ---------- screen: art studio ----------
@@ -3776,19 +3677,33 @@
     const scale = Math.min(boxW / sw, boxH / sh);
     const w = Math.round(sw * scale);
     const h = Math.round(sh * scale);
-    cx.drawImage(sp, Math.round((boxW - w) / 2), boxH - h, w, h);
+    Art.drawCrisp(cx, sp, Math.round((boxW - w) / 2), boxH - h, w, h);
     return c;
   };
 
+  // The chestplate off the Armor drawing, as a little picture to put in text
+  // (his rule: an icon has to be blocky and fit the game)
+  const armorPic = () => {
+    const c = el("canvas");
+    c.width = 16;
+    c.height = 8;
+    c.getContext("2d").drawImage(Art.SPRITES.armorSuit, 0, 8, 16, 8, 0, 0, 16, 8);
+    return `<img class="text-pic" src="${c.toDataURL()}" alt="Armor">`;
+  };
+
   // onBack: where "back" goes, when the studio was opened from the Level Maker
+  // (then there's no menu bar, so you can't wander off from your level)
   const showArtStudio = (startKey, onBack) => {
     window.BDStats?.screen("art studio");
     clear("art studio");
+    if (!onBack) menuTop("art");
 
     const mine = Art.customBlocks();
     const mineBy = Object.fromEntries(mine.map((b) => [b.key, b]));
     const madeHere = mine.filter((b) => !b.shipped).length;
-    const info = Art.SPRITE_INFO.concat(mine);
+    // menu icons: the ones that have a picture, and the one being drawn
+    const icons = Art.ICONS.filter((i) => i.key === startKey || Art.iconDrawn(i.key));
+    const info = Art.SPRITE_INFO.concat(icons, mine);
     const reopen = (k) => showArtStudio(k, onBack);
     let key = info.some((s) => s.key === startKey) ? startKey : info[0].key;
     let img = Art.getPixels(key);
@@ -3800,9 +3715,12 @@
     const header = el("div", "row");
     header.appendChild(el("h1", null, "Art Studio"));
     header.appendChild(el("div", "spacer"));
-    const backBtn = el("button", "small", onBack ? "← Back to my level" : "← Levels");
-    backBtn.onclick = onBack || showMenu;
-    header.appendChild(backBtn);
+    let backBtn = null;
+    if (onBack) {
+      backBtn = el("button", "small", "← Back to my level");
+      backBtn.onclick = onBack;
+      header.appendChild(backBtn);
+    }
     root.appendChild(header);
     root.appendChild(el("p", "sub",
       "Repaint the blocks and the player. It saves itself in this browser — " +
@@ -3872,7 +3790,29 @@
     bgForm.el.style.display = "none";
     pickPanel.appendChild(bgForm.el);
     newBgBtn.onclick = () => { bgForm.el.style.display = ""; bgForm.focus(); };
+    // ---- an icon for a menu button: pick the button, then paint it (his idea) ----
+    const newIconBtn = el("button", "green small", "＋ New icon");
+    newRow.insertBefore(newIconBtn, newBgBtn.nextSibling);
+    const iconForm = el("div", "icon-form");
+    iconForm.hidden = true;
+    iconForm.appendChild(el("h2", null, "Which button is it for?"));
+    const iconRow = el("div", "row tight");
+    for (const { key: k, tab, name } of Art.ICONS) {
+      const b = el("button", "small");
+      b.append(iconLabel(tab, name));
+      b.onclick = () => {
+        reopen(k);
+        document.getElementById("art-canvas").scrollIntoView({ block: "center" });
+        toast(Art.iconDrawn(k) ? "Change it here. The button changes as you paint" : "Paint it! It shows on the button as you go");
+      };
+      iconRow.appendChild(b);
+    }
+    iconForm.appendChild(iconRow);
+    pickPanel.appendChild(iconForm);
+    newIconBtn.onclick = () => { iconForm.hidden = !iconForm.hidden; };
     root.appendChild(pickPanel);
+    // the menu bar shows an icon the moment it's painted
+    const showIcon = () => { if (!onBack && Art.ICONS.some((i) => i.key === key)) root.querySelector(".menu-nav").replaceWith(menuNav("art")); };
 
     const refreshThumbs = () => {
       info.forEach(({ key: k }) => {
@@ -3949,6 +3889,7 @@
     resetBtn.onclick = () => {
       if (!confirm(`Put ${pickItems[key].label} back the way it was?`)) return;
       Art.resetSprite(key);
+      showIcon();
       undoStack = [];
       img = Art.getPixels(key);
       render();
@@ -4027,8 +3968,7 @@
         c.width = size;
         c.height = Math.round((size * sh) / sw);
         const cx = c.getContext("2d");
-        cx.imageSmoothingEnabled = false;
-        cx.drawImage(sp, 0, 0, c.width, c.height);
+        Art.drawCrisp(cx, sp, 0, 0, c.width, c.height);
         preview.appendChild(c);
       });
     };
@@ -4141,6 +4081,7 @@
     // Save straight away — a kid shouldn't have to remember a save button.
     const commit = () => {
       if (!Art.setPixels(key, img)) toast("Could not save (storage full?)");
+      showIcon();
       render();
       refreshThumbs();
       renderPreview();
@@ -4405,10 +4346,10 @@
     };
     // until one is opened, the level uses its starting grid (nothing is saved for it)
     const drawn = Object.fromEntries(PLACES.map((p) => [p.key, !!(existing && drawnRows(existing[p.field]))]));
-    // the Tiny arena's cracks and tiny diamonds (carved with the ⛏ Crack pen)
+    // the Tiny arena's cracks and tiny diamonds (carved with the ⛏ Carving pen)
     const tinyCracks = cleanCracks(existing && existing.tinyCracks);
     let tinyGems = cleanGems(existing && existing.tinyGems);
-    const tinyMinis = cleanMinis(existing && existing.tinyMinis); // mini blocks, placed with the Crack pen's 🧱 Mini block
+    const tinyMinis = cleanMinis(existing && existing.tinyMinis); // mini blocks, placed with the Carving pen's 🧱 Mini block
     const gridOf = (m) => (editing === m ? grid : parked[m]);
     const levelG = () => gridOf("level");
     // every drawn place's rows, by the level's field names
@@ -4428,6 +4369,7 @@
     let dialogText = "";
     let signText = "", signDir = "N";
     let faceDir = "R"; // which way a Piston or Red energy block faces
+    let saveFor = SAVE_ALL; // which modes a new Save point is for
     let darkness = "1"; // how dark a Sculk sensor makes it
     let sel = "g";
     let mode = "draw"; // draw | pan
@@ -4460,7 +4402,7 @@
       const lvl = levelData({ name: (name || "").trim() || "Untitled", rows: gridToRows(levelG()), bg, notes,
         ...placeRows(), arenaBg, crashBg, back: backRows(), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num });
       syncPlaceTabs();
-      if (!sid) { sid = window.BDSync.newId(); window.BDSync.editing(sid); }
+      if (!sid) { sid = window.BDSync.newId(); window.BDSync.editing(sid); window.BDUsage?.newLevel(sid, !!existing); }
       lvl.sid = sid;
       const at = all.findIndex((l) => l.sid === sid); // never by its place: another tab can change the list
       if (at >= 0) all[at] = lvl; else all.push(lvl);
@@ -4478,9 +4420,15 @@
       if (window.BDShare && window.BDShare.on()) {
         lvl.onShare = () => { autosave(); window.BDShare.showShare(savedLevel(sid), () => showEditor(savedLevel(sid), sid)); };
       }
-      showPlay(lvl, () => showEditor(lvl, sid), true);
+      window.BDUsage?.tested(sid);
+      showPlay(lvl, () => showEditor(lvl, sid), { mode: testMode });
     };
-    nameRow.append(nameInput, testBtn);
+    // which mode ▶ Test plays in, so its save points can be tried
+    const testPick = el("select", "music-pick");
+    testPick.title = "Which mode to test in";
+    for (const [k, m] of Object.entries(MODES)) { const o = el("option", null, "in " + m.name); o.value = k; o.selected = k === testMode; testPick.appendChild(o); }
+    testPick.onchange = () => { testMode = testPick.value; };
+    nameRow.append(nameInput, testBtn, testPick);
     // 🌍 Share (blockdash-share.js): saves first, so it shares exactly what's here
     if (window.BDShare && window.BDShare.on()) {
       nameRow.append(window.BDShare.shareButton(() => { autosave(); return savedLevel(sid); },
@@ -4641,6 +4589,7 @@
           else if (lvl.music === "custom") delete lvl.music;
           all[at] = Object.assign(levelData(lvl), { sid });
           saveLevels(all);
+          if (made) window.BDUsage?.did("song");
         }
         showEditor(savedLevel(sid), sid);
       });
@@ -5039,6 +4988,24 @@
     const showOpts = () => {
       optRow.innerHTML = "";
       const kind = baseOf(sel);
+      if (kind === "C") {
+        optRow.style.display = "";
+        optRow.append(el("span", "hint", "Save point for:"));
+        for (const [k, bit, colour] of SAVE_MODES) {
+          const b = el("button", "small" + (saveFor & bit ? " green" : ""));
+          const dot = el("span", "save-dot");
+          dot.style.background = colour;
+          b.append(dot, MODES[k].name);
+          b.onclick = () => {
+            if (saveFor === bit) { toast("Pick at least one mode"); return; }
+            saveFor ^= bit;
+            showOpts();
+          };
+          optRow.append(b);
+        }
+        optRow.append(el("span", "hint", "Pick, then tap the grid. Tap one again to change it."));
+        return;
+      }
       if (kind === SCULK_SENSOR) {
         optRow.style.display = "";
         darkPick.value = darkness;
@@ -5102,8 +5069,8 @@
             "Put 🌀 Fan blocks where the fans spin, and any blocks you like as junk in there. Just for looks: you don't walk in here."
         : editing === "tiny"
           ? "🧪 This is the Tiny arena: where a Mysterious potion takes you. When you play it, every block here is GIANT: " +
-            "each pixel of a block is one square, and you're 1 pixel tall. Build it, then use ⛏ Crack pen to carve tunnels " +
-            "and cracks through the blocks (that's the only way through!) and hide 💎 tiny diamonds. A Grow potion is always " +
+            "each pixel of a block is one square, and you're 1 pixel tall. Build it, then use ⛏ Carving pen to carve tunnels " +
+            "and gaps through the blocks (that's the only way through!) and hide 💎 tiny diamonds. A Grow potion is always " +
             "at the far end. Put the Start where you land."
         : editing === "sift"
           ? "🌸 This is the Sift: where a 🌑 Deep Dark portal takes you. Put the Start where you arrive and a Sift portal " +
@@ -5320,12 +5287,12 @@
 
     const lenLabel = el("span", "hint");
 
-    // ⛏ Crack pen, only in the Tiny arena tab: tap a block and it
+    // ⛏ Carving pen, only in the Tiny arena tab: tap a block and it
     // opens big under the level, 16 by 16 pixels, to carve tunnels and
     // cracks in (the only way through when you're tiny) and hide tiny diamonds.
     let crackOn = false, crackAt = null, crackTool = "carve";
-    const crackBtn = el("button", "small", "⛏ Crack pen");
-    crackBtn.title = "Tap a block in the Tiny arena to carve cracks and tunnels in it";
+    const crackBtn = el("button", "small", "⛏ Carving pen");
+    crackBtn.title = "Tap a block in the Tiny arena to carve tunnels and gaps in it";
     crackBtn.style.display = "none";
     const crackPanel = el("div", "panel");
     crackPanel.style.cssText = "display:none;margin-top:8px";
@@ -5358,7 +5325,7 @@
       if (!on) { crackAt = null; crackPanel.style.display = "none"; }
       else {
         filling = false; fillBtn.classList.remove("green"); stopPicking();
-        toast("⛏ Crack pen: tap a block in the Tiny arena to open it up big");
+        toast("⛏ Carving pen: tap a block in the Tiny arena to open it up big");
       }
     };
     crackBtn.onclick = () => setCrack(!crackOn);
@@ -5571,7 +5538,7 @@
       if (ch === "h" && TRAP_OVER[cur]) ch = TRAP_OVER[cur];
       else if (TRAP_OVER[ch] && isHiddenTnt(cur)) ch = TRAP_OVER[ch];
       const kind = baseOf(ch);
-      const want = kind === "O" ? stopSecs : kind === "K" ? (dialogText.trim() || "Hello!") : kind === UP_LIFT_SHORT ? upBlocks : kind === BG_CHANGE ? changeBg : kind === MINIGAME ? miniGame + ":" + miniOpp : kind === SIGN ? window.BDSigns.make(signDir, signText) : kind === PISTON || kind === RED_ENERGY ? faceDir : kind === SCULK_SENSOR ? darkness : undefined;
+      const want = kind === "O" ? stopSecs : kind === "K" ? (dialogText.trim() || "Hello!") : kind === UP_LIFT_SHORT ? upBlocks : kind === BG_CHANGE ? changeBg : kind === MINIGAME ? miniGame + ":" + miniOpp : kind === SIGN ? window.BDSigns.make(signDir, signText) : kind === PISTON || kind === RED_ENERGY ? faceDir : kind === SCULK_SENSOR ? darkness : kind === "C" && editing === "level" ? saveFor : undefined;
       // re-tapping a Stop or Dialog block with a new setting updates it
       if (cur === ch && (want === undefined || notes[noteKey(cx, cy)] === want)) return false;
       if (want !== undefined) notes[noteKey(cx, cy)] = want;
@@ -5598,6 +5565,7 @@
           notes[noteKey(cx + dx, cy + dy)] = want;
         }
         autosave();
+        window.BDUsage?.block(sid);
         return true;
       }
       if (baseOf(cur) === MINIGAME && ch !== cur) {
@@ -5605,6 +5573,7 @@
       }
       grid[cy][cx] = ch;
       autosave();
+      if (ch !== AIR) window.BDUsage?.block(sid);
       return true;
     };
 
@@ -5845,6 +5814,25 @@
           ctx.fillText(label, lx, ly);
         }
       }
+      // which modes a save point is for: a square of each mode's colour
+      if (editing === "level") {
+        const q = Math.round(TS / 6);
+        for (let y = 0; y < grid.length; y++) {
+          for (let x = 0; x < w; x++) {
+            if (baseOf(grid[y][x]) !== "C") continue;
+            const on = saveModesAt(notes, x, y);
+            if (on === SAVE_ALL) continue; // for every mode: just the block
+            SAVE_MODES.filter(([, bit]) => on & bit).forEach(([, , colour], i) => {
+              const px = x * TS + 3 + i * (q + 2), py = y * TS + 3;
+              ctx.fillStyle = "#000000";
+              ctx.fillRect(px - 1, py - 1, q + 2, q + 2);
+              ctx.fillStyle = colour;
+              ctx.fillRect(px, py, q, q);
+            });
+          }
+        }
+        ctx.fillStyle = "#ffffff";
+      }
       // which boss fight each boss block leads to, once a level has two of a kind
       if (editing === "level") {
         const count = {};
@@ -5905,7 +5893,7 @@
 
   // blockdash.js's own names that the play files (blockdash-play-*.js) use
   const BD = {
-    CODE0, fightAt, fightField, AIR, APPLE_DETECTOR, APPLE_DETECTOR_ON, ARENA_W, arenaBgOf, arenaGrid, ARROW_SPEED, Art,
+    CODE0, fightAt, fightField, AIR, APPLE_DETECTOR, APPLE_DETECTOR_ON, ARENA_W, arenaBgOf, arenaGrid, armorPic, ARROW_SPEED, Art,
     baseOf, bestKey, BG_CHANGE, bgOf, BLAZE_DRIFT, BLAZE_MAX, BLAZE_REACH, BLAZE_SHOOT,
     BLINK_TIME, blinkOn, BLOCK_STEP, BOSS_BODY, BOSS_HP, BOSS_PX, BOSS_SHOT_SPEED,
     BOSS_STAGE, BOSS_TOP, BOSS_X, BOUNCE_V, BOX, BOX_OPEN, boxArenaGrid, builtinLevels,
@@ -5950,6 +5938,7 @@
 
   // `chain` links a level to the ones after it: { i, count, carried, playNext }.
   // Absent when a level is played on its own (from the editor's Test button).
+  // fromEditor: true, or { mode } to test in that mode (also how the robot picks one).
   const showPlay = (level, onExit, fromEditor, chain) => {
     // S: this play's changing values, shared with the play files.
     // P: functions and fixed values shared between them.
@@ -5958,9 +5947,9 @@
     // offPage: only drawing a picture of the level (drawOffPage): no stats,
     // no counts, no music, and the screen the player is on stays as it is
     const offPage = !!(chain && chain.review && chain.review.offPage);
-    // the mode (see MODES): not for the Level Maker's test play, Endless,
-    // Creative mode or pictures, which always play as normal
-    const mode = fromEditor || offPage || level.endless || (creative().on && !level.daily) ? "normal" : modeNow();
+    // the mode (see MODES): ▶ Test has its own; not for Endless, Creative
+    // mode or pictures, which always play as normal
+    const mode = fromEditor && MODES[fromEditor.mode] ? fromEditor.mode : fromEditor || offPage || level.endless || (creative().on && !level.daily) ? "normal" : modeNow();
     const MODE = MODES[mode];
     const gKey = ghostKey(level, mode); // before Hard picks its save point, so it's the same every time
     level = modeLevel(level, mode);
@@ -5968,6 +5957,7 @@
       window.BDStats?.screen(fromEditor ? "test play" : "play");
       clear(fromEditor ? "test play" : "play");
       window.BDStats?.started(level, fromEditor, mode);
+      window.BDUsage?.started(level, fromEditor, creative().on && !level.daily ? "creative" : mode);
       if (!fromEditor) window.BDPlayCounts?.record(level, "start");
       window.BDMusic.custom(cleanSong(level.song));
       window.BDMusic.level(musicOf(level));
@@ -6170,7 +6160,7 @@
     S.creative = !!creative().on && !level.daily && !fromEditor;
     // the mode's parts the play files use (see MODES)
     S.runMul = MODE.run;
-    S.autoSaves = MODE.saves === "auto";
+    S.shotMul = MODE.shots || 1;
     P.showHits = () => { hitsEl.textContent = "❤ " + (S.hitsLeft + 1); };
 
     const showItems = () => {
@@ -6178,7 +6168,7 @@
       pearlsEl.textContent = "🔮 " + S.pearls;
       eyesEl.textContent = "👁 " + S.eyes;
       keysEl.textContent = "🔑 " + S.keys;
-      armorEl.textContent = "🪖 " + S.armor;
+      if (galaxyWon()) armorEl.innerHTML = armorPic() + " " + S.armor;
     };
 
     // toasts for things you stand in for many frames: once per attempt
@@ -6294,13 +6284,6 @@
       }
       S.runStep++;
       S.lifeStep++;
-      // Noob: a spot you landed on becomes your save point once you've
-      // lived 1.5 s past it, so coming back there won't kill you straight
-      // away, and it's a little way back from where things went wrong.
-      if (S.autoSave && S.state === "run" && S.lifeStep - S.autoSave.at >= AUTO_SAVE_AFTER / STEP) {
-        S.checkpoint = S.autoSave.cp;
-        S.autoSave = null;
-      }
       if (S.state === "run" && !S.warp) {
         trail.push(S.player.x, S.player.y);
         if (trail.length > PET_LAG * 2) trail.splice(0, 2);
@@ -6428,7 +6411,6 @@
       S.hp = HEALTH_MAX;
       S.hurtT = 0;
       S.hitsLeft = MODE.hits - 1; // the mode's extra hits, back each time you come back
-      S.autoSave = null;
       hitsEl.textContent = "❤ " + MODE.hits;
       S.arrows = [];
       S.plats = [];
@@ -6492,6 +6474,7 @@
       S.attempts++;
       attEl.textContent = "Attempt " + S.attempts;
       counter?.attempt();
+      if (!offPage) window.BDUsage?.tried();
       msgSlot.innerHTML = "";
       jumpBtn.disabled = false;
       S.knock = 0;
@@ -6633,8 +6616,8 @@
     const clickedDoor = (e) => {
       if (e.currentTarget !== canvas || S.state !== "run") return false;
       const r = canvas.getBoundingClientRect();
-      const gx = Math.floor(S.camX + ((e.clientX - r.left) / r.width) * canvas.width / TS);
-      const gy = Math.floor(S.camY + ((e.clientY - r.top) / r.height) * canvas.height / TS);
+      const gx = Math.floor(S.camX + ((e.clientX - r.left) / r.width) * canvas.width / TS / S.zoom);
+      const gy = Math.floor(S.camY + ((e.clientY - r.top) / r.height) * canvas.height / TS / S.zoom);
       if (!S.grid[gy] || S.grid[gy][gx] !== CAT_DOOR) return false;
       const near = Math.hypot(S.player.x + PLAYER_W / 2 - (gx + 0.5), S.player.y + PLAYER_H / 2 - (gy + 0.5)) < DOOR_REACH;
       if (!S.box) toast("🚪 Cat doors take you out of a box");
@@ -6722,17 +6705,16 @@
   };
 
   // what blockdash-share.js needs to build its screens and read level codes
-  window.BDGame = { root, clear, toast, showMenu, showPlay, drawOffPage, normalizeLevel, encodeLevel, decodeLevel, encodeArt, decodeArt,
+  window.BDGame = { root, clear, toast, showMenu, menuTop, showPlay, drawOffPage, normalizeLevel, encodeLevel, decodeLevel, encodeArt, decodeArt,
     el, builtinLevels, ART_COLORS, PLACES, loadLevels, saveLevels };
 
   // ---------- go ----------
   window.BDMusic.setUpgrades(loadBag().songs);
   window.BDMusic.mine(loadMySongs());
-  // blockdash.html?gallery opens straight to the levels by players (the
-  // homepage's Player Levels portal), when the gallery is set up
-  if (!editMode && new URLSearchParams(location.search).has("gallery") && window.BDShare && window.BDShare.on()) {
-    setTimeout(() => window.BDShare.showGallery(), 0); // right after the menu below
-  }
-  if (editMode && new URLSearchParams(location.search).has("sync")) makerTab = "code"; // ☁ straight to its panel
+  // blockdash.html?gallery opens Shared Levels (the homepage's portal), when
+  // sharing is set up; ?edit&sync scrolls down to the ☁ panel
+  const asked = new URLSearchParams(location.search);
+  if (!editMode && asked.has("gallery") && window.BDShare && window.BDShare.on()) menuTab = "shared";
+  if (editMode && asked.has("sync")) requestAnimationFrame(() => root.querySelector(".sync-panel")?.scrollIntoView());
   showMenu();
 })();

@@ -222,7 +222,7 @@ window.BDPlayPhysics = (S, P, BD) => {
     if (S.shieldT > 0) S.shieldT -= dt;
 
     let speed = S.effect === "fast" ? SPEED_FAST : S.effect === "slow" ? SPEED_SLOW : SPEED_BASE;
-    speed *= S.runMul || 1; // Easy mode: half running speed (jumps and falls stay the same)
+    if (S.player.onGround) speed *= S.runMul || 1; // Easy mode: half speed on the ground, normal in the air
     const wet = swimming();
     if (wet) speed *= WATER_SLOW;
     // in a cobweb: slow going, every way
@@ -407,12 +407,6 @@ window.BDPlayPhysics = (S, P, BD) => {
             // somewhere to come back to (Nine lives): real ground, not the bottom of a pit
             if (footRow < S.grid.length && !isLava(S.grid[footRow - 1] ? S.grid[footRow - 1][x] : AIR)) {
               S.safe = { x: S.player.x, y: S.player.y };
-              // Noob mode: a save point here, if you live a moment past it (blockdash.js's afterStep)
-              if (S.autoSaves && !S.autoSave && !S.inBoss && !S.box && !S.sift && !S.tiny && !S.inside && !S.flying && !S.free && !S.warp
-                && (!S.checkpoint || S.player.x > S.checkpoint.x + 3)) {
-                const cx = Math.floor(S.player.x), cy = footRow - 1;
-                S.autoSave = { at: S.lifeStep, cp: { x: cx, y: cy, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.grid.map((r) => r.slice()), bg: S.bgNow, yarn: S.yarnGot } };
-              }
             }
             S.player.vy = 0;
             S.player.onGround = true;
@@ -630,7 +624,6 @@ window.BDPlayPhysics = (S, P, BD) => {
           setBoost(false);
           setFree(false); // like wings, free moving ends at a save point
           S.grid[y][x] = "checkpointOn";
-          S.autoSave = null; // Noob: an older spot still waiting mustn't replace this one
           S.checkpoint = { x, y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.grid.map((r) => r.slice()), bg: S.bgNow, yarn: S.yarnGot };
           // glitchy iron still falling goes back where it is, to fall again after a respawn
           for (const f of S.fallers) {
@@ -751,13 +744,15 @@ window.BDPlayPhysics = (S, P, BD) => {
     }
     if (S.player.x > S.width) { win(); return; }
 
-    S.camX = clamp(S.player.x - VIEW_COLS * 0.32, 0, Math.max(0, S.width - VIEW_COLS));
+    const cols = VIEW_COLS / S.zoom, rows = H / S.zoom; // zoom: further back in the Tiny arena
+    S.camX = clamp(S.player.x - cols * 0.32, 0, Math.max(0, S.width - cols));
     // In a level taller than the screen, the screen follows you up and down,
     // keeping you at least 3 blocks from its top and 4 from its bottom.
     if (S.grid.length > H) {
-      if (S.player.y < S.camY + 3) S.camY = S.player.y - 3;
-      else if (S.player.y + PLAYER_H > S.camY + H - 4) S.camY = S.player.y + PLAYER_H - (H - 4);
-      S.camY = clamp(S.camY, 0, S.grid.length - H);
+      const up = 3, down = rows - 4;
+      if (S.player.y < S.camY + up) S.camY = S.player.y - up;
+      else if (S.player.y + PLAYER_H > S.camY + down) S.camY = S.player.y + PLAYER_H - down;
+      S.camY = clamp(S.camY, 0, S.grid.length - rows);
     } else S.camY = 0;
 
     const pct = clamp(Math.round((S.player.x / S.width) * 100), 0, 100);

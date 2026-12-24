@@ -106,7 +106,7 @@ const openTab = async (host) => {
 const A = await openTab("localhost"), B = await openTab("127.0.0.1");
 const TABS = ".menu-tabs", NAME = 'input[placeholder="Level name"]', MINE = ".my-level", CARD = "details .level-card", PC = 'input[placeholder^="this computer"]';
 const join_ = async (tab, name) => {
-  await tab.press("Level code", TABS);
+  await tab.press("My Levels", TABS);
   await tab.type(name, PC);
   await tab.press("Sync my levels");
   await until(async () => (await tab.state()).words);
@@ -115,7 +115,7 @@ const join_ = async (tab, name) => {
 const letIn = async (tab, words) => {
   await server("allow " + words);
   const ok = await until(async () => (await tab.state()).ok);
-  await tab.press("My levels", TABS);
+  await tab.press("My Levels", TABS);
   return ok;
 };
 // opens one of My levels with its real ✏ button
@@ -303,7 +303,7 @@ try {
   await A.js("localStorage.removeItem('blockdash_levels_v1')"); await A.sync();
   check("levels this browser lost come back", (await A.levels()).length === n, `${n} -> ${(await A.levels()).length}`);
   const mine = (await A.names()).join();
-  await A.press("Level code", TABS); await A.press("Stop syncing here");
+  await A.press("My Levels", TABS); await A.press("Stop syncing here");
   await letIn(A, await join_(A, "Laptop again")); await A.js("BDGame.showMenu()"); await until(() => A.js("return BDSync.run()"), 6000);
   check("stopping and joining again: same levels, no copies", (await A.names()).join() === mine, mine + "\n" + (await A.names()).join());
   await server("remove " + (await B.state()).words);
@@ -313,7 +313,7 @@ try {
   await A.js("BDGame.showMenu(); await BDSync.run()");
   check("a removed computer's levels can be moved out", await moveHere(A, "Rocky"));
   await A.js("localStorage.clear(); BDGame.showMenu()");
-  check("no sections or status without joining", !(await A.text()).includes("synced") && !(await A.js("return !!document.querySelector('details')")));
+  check("no sections or status without joining", !(await A.text()).includes("synced") && !(await A.js("return !!document.querySelector('details:not(.pack-tools)')")));
 } catch (e) {
   check("the test ran to the end", false, e.stack);
 }

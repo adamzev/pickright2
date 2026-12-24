@@ -6,7 +6,7 @@
 window.BDPlayLife = (S, P, BD) => {
   "use strict";
   const {
-    bestKey, builtinLevels, dailyLevelDone, dailyNote, dayKey, el, GALAXY_KEY, galaxyWon,
+    armorPic, bestKey, builtinLevels, dailyLevelDone, dailyNote, dayKey, el, GALAXY_KEY, galaxyWon,
     getBest, GHOST_BONUS, H, JUMP_V, loadBag, loadPets, musicOf, NINE_SAFE, noteKey,
     PLAYER_H, PLAYER_W, saveBag, savePets, setBest, SHIELD_TIME, TELEPORT, toast, unlockPet
   } = BD;
@@ -65,7 +65,7 @@ window.BDPlayLife = (S, P, BD) => {
       S.armor--;
       showItems();
       S.shieldT = SHIELD_TIME;
-      toast("🪖 Your armor saved you! It broke off");
+      toast(armorPic() + " Your armor saved you! It broke off");
       // it cracks and falls off in starry pieces
       explode(S.player.x + PLAYER_W / 2, S.player.y + PLAYER_H / 2, ["#1a1850", "#2b2a7a", "#7ee8ff", "#ffffff"]);
       return true;
@@ -228,7 +228,7 @@ window.BDPlayLife = (S, P, BD) => {
     box.innerHTML =
       `<div class="big">${more || !chain ? "Level Complete!" : "You Finished!"}</div>` +
       (galaxyFirst || galaxyPet ? `<div class="big" style="font-size:1.1rem">🌌 You escaped! Unlocked: ${[
-        galaxyFirst && "🪖 Armor (survive 1 hit every level)", galaxyFirst && "the Galaxy skin",
+        galaxyFirst && armorPic() + " Armor (survive 1 hit every level)", galaxyFirst && "the Galaxy skin",
         galaxyPet && "a mini Galactic Monstrosity pet"].filter(Boolean).join(", ")}. Pick them on the menu!</div>` : "") +
       (beatGhost ? `<div class="big" style="font-size:1.1rem">👻 NEW BEST! You beat your ghost! +${GHOST_BONUS} coins</div>` : "") +
       (epic ? `<div class="big" style="font-size:1.1rem">🍀 You survived Code 0's epic level!${epic.capeFirst ? " 🦸 You won the CAPE!" : ""}</div>` : "") +

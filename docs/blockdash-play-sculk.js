@@ -60,7 +60,7 @@ window.BDPlaySculk = (S, P, BD) => {
     const k = Math.min(1, gone / FADE, left / FADE);
     const { black, see } = LEVELS[S.darkLevel] || LEVELS[1];
     // (drawn after the camera's up-and-down shift is undone, so take camY off here)
-    const px = (S.player.x + PLAYER_W / 2 - S.camX) * TS, py = (S.player.y + PLAYER_H / 2 - S.camY) * TS;
+    const px = (S.player.x + PLAYER_W / 2 - S.camX) * TS * S.zoom, py = (S.player.y + PLAYER_H / 2 - S.camY) * TS * S.zoom;
     const g = ctx.createRadialGradient(px, py, TS * see * 0.5, px, py, TS * see);
     g.addColorStop(0, "rgba(0, 0, 0, 0)");
     g.addColorStop(1, `rgba(2, 6, 10, ${(black * k).toFixed(3)})`);

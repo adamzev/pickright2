@@ -640,7 +640,7 @@
       await moveHere(r.id);
       lastRun = 0; // a new name goes out right away
       if (!c.isConnected) return;
-      G().toast("☁ It's yours to edit now! Look in My levels");
+      G().toast("☁ It's yours to edit now! Look in My Levels");
       G().showMenu();
     });
     c.append(title, play, move);
@@ -671,11 +671,11 @@
       else if (times > 1) watch(p, note, times - 1);
     }, times === LOOK_TIMES ? 0 : LOOK_EVERY);
   };
-  // on the 🔗 Level code tab (null for everyone who has no use for it)
+  // at the bottom of My Levels (null for everyone who has no use for it)
   const panel = () => {
     if (!visible()) return null;
-    const p = el("div", "panel");
-    p.appendChild(el("h2", null, "☁ My levels from every computer"));
+    const p = el("div", "panel sync-panel");
+    p.appendChild(el("h2", null, "☁ My Levels from every computer"));
     const row = el("div", "row");
     const { code, pc, words } = state();
     const stop = (label, sure) => {
@@ -691,7 +691,6 @@
     };
     if (connected()) {
       p.appendChild(el("p", "hint", `This computer: ${pc} (${words})`));
-      p.appendChild(statusLine());
       const now = el("button", "green small", "☁ Sync now");
       now.onclick = run;
       row.append(now, stop("Stop syncing here", "Stop syncing on this computer? Your levels stay here, but you'll have to ask again to start syncing, and your other computers will see this one's levels as they are now."));

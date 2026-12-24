@@ -50,7 +50,7 @@ window.BDPlayHazards = (S, P, BD) => {
     return x1 > S.player.x + inset && x0 < S.player.x + PLAYER_W - inset &&
       y1 > S.player.y + inset && y0 < S.player.y + PLAYER_H - inset;
   };
-  const onScreen = (x) => x >= S.camX - 1 && x < S.camX + VIEW_COLS + 0.5;
+  const onScreen = (x) => x >= S.camX - 1 && x < S.camX + VIEW_COLS / S.zoom + 0.5;
 
   // Moving lava, shooters and their stars. Returns true if you died.
   const updateHazards = (dt) => {
@@ -93,8 +93,9 @@ window.BDPlayHazards = (S, P, BD) => {
       let diff = want - b.a;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      if (!b.straight) b.a += clamp(diff, -BULLET_TURN * dt, BULLET_TURN * dt);
-      const sp = b.ender ? ENDER_BULLET_SPEED : b.straight ? BOSS_SHOT_SPEED : BULLET_SPEED;
+      const slow = b.straight ? 1 : S.shotMul || 1; // Easy: slower stars, same curves
+      if (!b.straight) b.a += clamp(diff, -BULLET_TURN * slow * dt, BULLET_TURN * slow * dt);
+      const sp = b.ender ? ENDER_BULLET_SPEED : b.straight ? BOSS_SHOT_SPEED : BULLET_SPEED * slow;
       b.x += Math.cos(b.a) * sp * dt;
       b.y += Math.sin(b.a) * sp * dt;
       b.life -= dt;
@@ -804,7 +805,7 @@ window.BDPlayHazards = (S, P, BD) => {
     }
     S.slides = S.slides.filter((s) => s.left > 0);
     const x0 = Math.max(0, Math.floor(S.camX) - 2);
-    const x1 = Math.min(S.width - 1, Math.ceil(S.camX + VIEW_COLS) + 2);
+    const x1 = Math.min(S.width - 1, Math.ceil(S.camX + VIEW_COLS / S.zoom) + 2);
     for (let x = x0; x <= x1; x++) {
       for (let y = S.grid.length - 2; y >= 0; y--) {
         if (!isPushy(S.grid[y][x]) || !roomAt(x, y + 1)) continue;
@@ -847,7 +848,7 @@ window.BDPlayHazards = (S, P, BD) => {
   // first solid square below, or drops out of the level.
   const updateFallers = (dt) => {
     const x0 = Math.max(0, Math.floor(S.camX) - 1);
-    const x1 = Math.min(S.width - 1, Math.ceil(S.camX + VIEW_COLS));
+    const x1 = Math.min(S.width - 1, Math.ceil(S.camX + VIEW_COLS / S.zoom));
     for (let x = x0; x <= x1; x++) {
       if (!onScreen(x)) continue;
       for (let y = S.grid.length - 1; y >= 0; y--) {

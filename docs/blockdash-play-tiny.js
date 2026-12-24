@@ -20,11 +20,18 @@ window.BDPlayTiny = (S, P, BD) => {
     AIR, Art, baseOf, drawTile, GROW_POTION, isSolid, JUMP_V, PLAYER_H, PLAYER_W, POTION, TILES,
     tinyArenaGrid, TINY_BG, TINY_PX
   } = BD;
-  const { ctx, level, setFree, TS } = P;
+  const { canvas, ctx, level, setFree, TS, VIEW_COLS } = P;
 
   const PX = 16; // a block's picture is 16 by 16 pixels; in the Tiny arena each is one square
   const REACH = 1.6; // how near you run to the potion to drink it, in blocks
-  const DRINK_T = 1.8; // seconds: reach, grab, drink, shrink
+  const DRINK_T = 1.6; // seconds: reach, grab, drink
+  // Then the giant world, first at the size of ordinary blocks (as in the Level
+  // Maker) with you your usual size in it. You shrink, and the camera follows
+  // you down, so you can tell how small you've got.
+  const SHRINK_T = 1.1, ZOOM_T = 1.5; // seconds: you shrink, then the camera zooms in
+  // How big a square is drawn while you're tiny (1 = a block's usual size).
+  // Far enough back that a whole giant block (16 squares) fits on the screen.
+  const TINY_ZOOM = 0.6;
   const GROW_FROM_END = 6; // the Grow potion stands this many squares before the far end
 
   // the level is put aside while you're tiny (as for the Sift)
@@ -37,13 +44,16 @@ window.BDPlayTiny = (S, P, BD) => {
   S.potions = [];
   S.drink = null; // the drinking animation, while it plays
   S.tiny = null; // while you're in the Tiny arena: what to put back
-  S.shrink = 1; // how big the player is drawn (the shrinking at the end of a drink)
+  S.shrink = 1; // how big the player is drawn (the shrinking after a drink)
+  S.zoom = 1; // how big the world is drawn
+  let pic = null; // the whole giant world, one dot a square, for while the camera is far away
 
   const addPotion = (ch, x, y) => S.potions.push({ ch, x, y });
   const resetPotions = () => {
     S.potions = [];
     S.drink = null;
     S.shrink = 1;
+    S.zoom = 1;
   };
 
   // ---- the giant pixels ----
@@ -144,10 +154,37 @@ window.BDPlayTiny = (S, P, BD) => {
     S.flying = false;
     S.climb = null;
     S.warp = null;
-    S.shrink = 1;
-    S.tiny = { back, colors: t.colors, W: t.W };
+    S.shrink = PX;
+    S.zoom = 1 / PX;
+    pic = null;
+    S.tiny = { back, colors: t.colors, W: t.W, intro: 0 };
+    lookAtYou();
     P.sparkle(S.player.x, S.player.y, ["#c48bff", "#7af0ff", "#ffffff"]);
-    BD.toast("🧪 You're TINY! Find the way through to the Grow potion");
+  };
+  // point the camera at you, whatever the zoom
+  const lookAtYou = () => {
+    const cols = VIEW_COLS / S.zoom, rows = canvas.height / TS / S.zoom;
+    S.camX = Math.max(0, Math.min(S.player.x - cols * 0.32, S.width - cols));
+    S.camY = Math.max(0, Math.min(S.player.y + PLAYER_H - (rows - 4), S.grid.length - rows));
+  };
+  // the shrinking: you, then the camera
+  const introStep = (dt) => {
+    const t = S.tiny;
+    t.intro += dt;
+    S.stopT = Math.max(S.stopT, 0.05); // stand still for it
+    S.holding = false;
+    const ease = (k) => k * k * (3 - 2 * k);
+    const a = ease(Math.min(1, t.intro / SHRINK_T)), b = ease(Math.min(1, Math.max(0, (t.intro - SHRINK_T) / ZOOM_T)));
+    S.shrink = Math.pow(PX, 1 - a);
+    S.zoom = Math.pow(PX, b - 1) * Math.pow(TINY_ZOOM, b);
+    if (t.intro >= SHRINK_T + ZOOM_T) {
+      t.intro = null;
+      S.shrink = 1;
+      S.zoom = TINY_ZOOM;
+      S.stopT = 0;
+      BD.toast("🧪 You're TINY! Find the way through to the Grow potion");
+    }
+    lookAtYou();
   };
 
   // Where to put you back in the level, in column x: the free spot (with
@@ -174,6 +211,7 @@ window.BDPlayTiny = (S, P, BD) => {
     S.tiny = null;
     S.climb = null;
     S.shrink = 1;
+    S.zoom = 1;
     if (!home) return;
     // as far along as you got: 16 squares in there is one block out here
     let x = Math.min(S.width - 2, t.back.x + 1 + Math.floor(tinyX / PX));
@@ -198,7 +236,6 @@ window.BDPlayTiny = (S, P, BD) => {
       d.t += dt;
       S.stopT = Math.max(S.stopT, 0.05); // stand still while you drink
       S.player.vy = Math.min(S.player.vy, 0);
-      S.shrink = d.t < DRINK_T - 0.4 ? 1 : Math.max(0.15, 1 - (d.t - (DRINK_T - 0.4)) / 0.4);
       if (d.t >= DRINK_T) {
         S.drink = null;
         S.stopT = 0;
@@ -214,6 +251,7 @@ window.BDPlayTiny = (S, P, BD) => {
       }
       return;
     }
+    if (S.tiny.intro != null) { introStep(dt); return; }
     // touching the Grow potion?
     const p = S.player;
     for (let y = Math.floor(p.y); y <= Math.floor(p.y + PLAYER_H - 0.01); y++) {
@@ -239,7 +277,23 @@ window.BDPlayTiny = (S, P, BD) => {
     const c = S.tiny && S.tiny.colors[y * S.tiny.W + x];
     if (!c) return;
     ctx.fillStyle = c;
-    ctx.fillRect(px, py, TS + 0.5, TS + 0.5); // (+0.5: no hairline gaps between pixels)
+    const s = TS + 0.5 / S.zoom; // (a bit over: no hairline gaps between pixels)
+    ctx.fillRect(px, py, s, s);
+  };
+  // From far away there are too many squares to draw one by one, so it's all
+  // one picture. Returns false up close.
+  const drawFar = () => {
+    if (!S.tiny || S.zoom > 0.3) return false;
+    if (!pic) {
+      const { W, colors } = S.tiny;
+      pic = document.createElement("canvas");
+      pic.width = W;
+      pic.height = colors.length / W;
+      const c = pic.getContext("2d");
+      colors.forEach((col, i) => { if (col) { c.fillStyle = col; c.fillRect(i % W, Math.floor(i / W), 1, 1); } });
+    }
+    Art.drawCrisp(ctx, pic, -S.camX * TS, 0, pic.width * TS, pic.height * TS);
+    return true;
   };
   const drawPotions = () => {
     for (const pot of S.potions) {
@@ -294,5 +348,5 @@ window.BDPlayTiny = (S, P, BD) => {
     }
   };
 
-  return { addPotion, drawPixel, drawPotions, leaveTiny, resetPotions, startTiny, tinyStep };
+  return { addPotion, drawFar, drawPixel, drawPotions, leaveTiny, resetPotions, startTiny, tinyStep };
 };

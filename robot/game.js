@@ -74,9 +74,10 @@ function boot({ seed = 12345, profile = {} } = {}) {
     levels: w.BLOCKDASH_LEVELS,
     T,
     // Start playing a level. Returns the play screen's handles.
-    start(level) {
+    // mode: noob, easy, normal, hard or pro (blockdash.js's MODES)
+    start(level, mode = "normal") {
       game = null;
-      w.__robotRules(() => T.showPlay(level, () => {}, true)); // "from the editor": no ghosts, no run records
+      w.__robotRules(() => T.showPlay(level, () => {}, { mode })); // "from the editor": no ghosts, no run records
       if (!game) throw new Error("robot: the play screen didn't start");
       return makePlayer(game, rng, w);
     },

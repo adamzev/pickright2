@@ -137,7 +137,7 @@ function solve(level, opts = {}) {
   const maxTicks = (opts.maxGameSeconds || 600) * 120;
   const q = opts.grain || 8; // 8 = spots an eighth of a block apart
   const g = boot({ seed: opts.seed || 12345, profile: opts.profile });
-  const player = g.start(level);
+  const player = g.start(level, opts.mode);
   const { S } = player;
   const start = player.snapshot();
   const record = { lines: [], deaths: [] };
@@ -277,7 +277,7 @@ function furthestOf(level, trace, opts) {
  */
 function replay(level, trace, opts = {}) {
   const g = boot({ seed: opts.seed || 12345, profile: opts.profile });
-  const player = g.start(level);
+  const player = g.start(level, opts.mode);
   const { S } = player;
   const endTick = trace[trace.length - 1][0];
   let i = 0, state = "run";

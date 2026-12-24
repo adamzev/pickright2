@@ -183,8 +183,7 @@ window.BDPlayDraw = (S, P, BD) => {
     if (STILL_PETS.includes(petBase)) {
       // sits on the start block of whatever you're playing (the boss arena too)
       ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(sp, (S.spawn.x + 0.5 - S.camX) * TS - w / 2, (S.spawn.y + 1) * TS - h, w, h);
+      Art.drawCrisp(ctx, sp, (S.spawn.x + 0.5 - S.camX) * TS - w / 2, (S.spawn.y + 1) * TS - h, w, h);
       ctx.restore();
       return;
     }
@@ -192,8 +191,7 @@ window.BDPlayDraw = (S, P, BD) => {
     const fly = FLYING_PETS.includes(petBase);
     const lift = fly ? TS * (0.55 + 0.08 * Math.sin(S.time * 6)) : 0;
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(sp, (trail[0] + PLAYER_W / 2 - S.camX) * TS - w / 2 - TS * 0.3,
+    Art.drawCrisp(ctx, sp, (trail[0] + PLAYER_W / 2 - S.camX) * TS - w / 2 - TS * 0.3,
       (trail[1] + PLAYER_H) * TS - h - lift, w, h);
     ctx.restore();
   };
@@ -628,18 +626,21 @@ window.BDPlayDraw = (S, P, BD) => {
 
     // A level taller than the screen slides up and down under it: everything
     // in the level is drawn moved up by camY, the HUD on top isn't.
+    const z = S.zoom; // below 1: further back (the Tiny arena)
+    if (z !== 1) { ctx.save(); ctx.scale(z, z); }
     const lifted = S.camY !== 0;
     if (lifted) { ctx.save(); ctx.translate(0, -S.camY * TS); }
     const startX = Math.max(0, Math.floor(S.camX) - 1);
-    const endX = Math.min(S.width - 1, Math.ceil(S.camX + VIEW_COLS) + 1);
+    const endX = Math.min(S.width - 1, Math.ceil(S.camX + VIEW_COLS / z) + 1);
     const startY = Math.max(0, Math.floor(S.camY) - 1);
-    const endY = Math.min(S.grid.length - 1, Math.ceil(S.camY + H) + 1);
+    const endY = Math.min(S.grid.length - 1, Math.ceil(S.camY + H / z) + 1);
     if (P.backGrid && !S.inBoss) drawBackLayer(ctx, P.backGrid, startX, endX, startY, endY, TS, -S.camX * TS, S.time);
+    const far = P.drawFar(); // the Tiny arena from far away, in one go
     for (let x = startX; x <= endX; x++) {
       for (let y = startY; y <= endY; y++) {
         const ch = S.grid[y][x];
         // the Tiny arena's giant pixels (blockdash-play-tiny.js); its Grow potion is drawn there too
-        if (ch === BD.TINY_PX || ch === BD.TINY_BG) { P.drawPixel(x, y, (x - S.camX) * TS, y * TS); continue; }
+        if (ch === BD.TINY_PX || ch === BD.TINY_BG) { if (!far) P.drawPixel(x, y, (x - S.camX) * TS, y * TS); continue; }
         if (ch === BD.GROW_POTION) continue;
         if (baseOf(ch) === MINIGAME) {
           drawMiniQuarter(ctx, S.grid, x, y, (x - S.camX) * TS, y * TS, TS);
@@ -855,7 +856,7 @@ window.BDPlayDraw = (S, P, BD) => {
       if (k > 0) {
         const pw = PLAYER_W * TS * k, ph = PLAYER_H * TS * k;
         // shrinking keeps your feet where they are
-        const mid = S.shrink < 1 ? (S.player.y + PLAYER_H) * TS - ph / 2 : (S.player.y + PLAYER_H / 2) * TS;
+        const mid = S.shrink !== 1 ? (S.player.y + PLAYER_H) * TS - ph / 2 : (S.player.y + PLAYER_H / 2) * TS;
         P.drawCape((S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2, mid - ph / 2, pw, ph); // won in Code 0's epic level
         drawPlayer(ctx, (S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2,
           mid - ph / 2, pw, ph, S.rot, hero);
@@ -863,7 +864,7 @@ window.BDPlayDraw = (S, P, BD) => {
         // cat and on the Galaxy skin
         if (S.armor > 0) {
           drawPlayer(ctx, (S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2,
-            (S.player.y + PLAYER_H / 2) * TS - ph / 2, pw, ph, S.rot,
+            mid - ph / 2, pw, ph, S.rot,
             hero === CAT_LOOK || hero === GALAXY_LOOK ? "armorCat" : "armorSuit");
         }
         if (window.BDBadges.has("master")) drawCrown(S.rot, pw, ph);
@@ -901,6 +902,7 @@ window.BDPlayDraw = (S, P, BD) => {
     }
     ctx.globalAlpha = 1;
     if (lifted) ctx.restore();
+    if (z !== 1) ctx.restore();
 
     if (S.warp) {
       ctx.fillStyle = "rgba(150, 80, 230, " + (0.35 * Math.sin(Math.PI * clamp(S.warp.t / WARP_TIME, 0, 1))).toFixed(3) + ")";
@@ -953,7 +955,7 @@ window.BDPlayDraw = (S, P, BD) => {
     }
     if (S.mini) drawMiniHud();
 
-    if (S.state === "run" && !S.mini && (S.stopT > 0 || (S.free && !S.boss))) {
+    if (S.state === "run" && !S.mini && !S.drink && !(S.tiny && S.tiny.intro != null) && (S.stopT > 0 || (S.free && !S.boss))) {
       const y = 16 + (S.effect ? 36 : 0) + (S.flying ? 36 : 0);
       ctx.fillStyle = S.stopT > 0 ? "#ff8a80" : "#8ff09a";
       ctx.font = "bold 26px ui-monospace, monospace";
@@ -972,9 +974,9 @@ window.BDPlayDraw = (S, P, BD) => {
         // drawn over the darkening, so after the level's camY shift is undone:
         // shift it here too, or in a tall level it misses the player
         drawExplosion(ctx,
-          (S.player.x + PLAYER_W / 2 - S.camX) * TS,
-          (S.player.y + PLAYER_H / 2 - S.camY) * TS,
-          TS * (S.deathKind === "megaboom" ? 6.5 : 3.2), S.deadT);
+          (S.player.x + PLAYER_W / 2 - S.camX) * TS * z,
+          (S.player.y + PLAYER_H / 2 - S.camY) * TS * z,
+          TS * z * (S.deathKind === "megaboom" ? 6.5 : 3.2), S.deadT);
       }
       ctx.fillStyle = "#ff6b6b";
       ctx.font = "bold 46px ui-monospace, monospace";

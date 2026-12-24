@@ -23,7 +23,7 @@ function apply(player, what) {
  */
 function savePoints(level, trace, opts = {}) {
   const g = boot({ seed: opts.seed || 12345, profile: opts.profile });
-  const player = g.start(level);
+  const player = g.start(level, opts.mode);
   const { S } = player;
   const endTick = trace[trace.length - 1][0];
 

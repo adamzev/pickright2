@@ -173,7 +173,7 @@
   // ---------- steps 1 to 3: nothing to paint yet ----------
   const steps = (p) => {
     const root = p.root;
-    [...root.children].filter((n) => n !== p.header).forEach((n) => { n.style.display = "none"; });
+    [...root.children].filter((n) => n !== p.header && !n.matches(".menu-head, .menu-nav")).forEach((n) => { n.style.display = "none"; });
     const box = el("div", "panel");
     root.appendChild(box);
     const head = el("h2");
@@ -201,7 +201,7 @@
     navRow.style.marginTop = "12px";
     const back = el("button", "small", "← Back");
     const cancel = el("button", "small", "Cancel");
-    cancel.onclick = () => (p.onBack ? p.onBack() : p.backBtn.onclick());
+    cancel.onclick = () => (p.onBack ? p.onBack() : p.reopen());
     // or change a block that's already there
     const repaint = el("button", "small", "🖌 Repaint a block that's already there");
     repaint.onclick = () => p.reopen(p.getKey());

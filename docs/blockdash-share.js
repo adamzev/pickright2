@@ -2,7 +2,7 @@
 //
 //   🌍 Share (My levels) -> sent to the moderators -> a moderator checks it
 //   (a model looks first, then a person) -> approved or featured levels show
-//   in 🌍 Levels by players; official ones become the game's own levels.
+//   in Shared Levels; official ones become the game's own levels.
 //
 // No accounts. Each shared level comes with a secret "owner key", kept in this
 // browser, which lets it take the level down or send a new version. Players
@@ -217,6 +217,7 @@
         all.push({ id: res.body.id, owner: res.body.ownerKey, name: lvl.name });
       }
       write(SHARED_KEY, all);
+      window.BDUsage?.shared(lvl.sid);
       showShare(lvl, back);
       toast("✓ Sent!");
     };
@@ -276,14 +277,14 @@
     return p;
   };
 
-  // ---------- 🌍 Levels by players ----------
+  // ---------- Shared Levels ----------
 
   const showGallery = () => {
     const g = G();
     Art().giveBack();
     window.BDStats?.screen("levels by players");
     g.clear("levels by players");
-    g.root.appendChild(header("🌍 Levels by players", g.showMenu));
+    g.menuTop("shared");
     const p = el("div", "panel");
     p.appendChild(el("p", "hint", "These are levels other people made. Go check them out or make your own."));
     const list = el("div");
@@ -295,7 +296,7 @@
       list.innerHTML = "";
       const levels = status === 200 && Array.isArray(body.levels) ? body.levels : null;
       if (!levels) { list.appendChild(el("p", "hint", "Couldn't load them right now. Try again later.")); return; }
-      if (!levels.length) { list.appendChild(el("p", "hint", "No levels yet. Share one of yours from the Level Maker!")); return; }
+      if (!levels.length) { list.appendChild(el("p", "hint", "No levels yet. Share one of yours from My Levels!")); return; }
       for (const lv of levels) list.appendChild(galleryCard(lv));
     });
   };
@@ -383,7 +384,7 @@
 
   const galleryPanel = () => {
     const p = el("div", "panel");
-    p.appendChild(el("h2", null, "🌍 Levels by players"));
+    p.appendChild(el("h2", null, "Shared Levels"));
     const b = el("button", "green", "Browse");
     b.onclick = showGallery;
     p.appendChild(b);

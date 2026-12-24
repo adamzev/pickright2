@@ -3847,6 +3847,31 @@ window.BDArt = (() => {
     ".....BBB...",
   ], { B: "#111111", W: "#ffffff" });
 
+  // The menu buttons' icons, 16x16. An empty one means the button is just words.
+  // His rule: an icon has to look right inside a blocky game. Shared Levels is
+  // his square world (his marker drawing, 2026-12-23): land, rivers, an island.
+  const iconShared = paintMap([
+    "DDDDDDDBBBDDDDDD",
+    "DGGGGGGBBBGGGGGD",
+    "DGGGGGBBBBGGGGGD",
+    "DGGGGBBBBBGGGGGD",
+    "DGGGGBGGGGBGGGGD",
+    "BBBBBBGGGGBBBBGD",
+    "BBBBBBGGGGBBBBGD",
+    "BBBBBBGGGGBBBBBB",
+    "DGGGGBBGGGBBBBBB",
+    "DGGGGGBBBBBGGGGD",
+    "DGGGGGBBBBGGGGGD",
+    "DGGGGGBBGGGGGGGD",
+    "DGGGGGBBGGGGGGGD",
+    "DGGGGGBBGGGGGGGD",
+    "DGGGGGBBGGGGGGGD",
+    "DDDDDDBBDDDDDDDD",
+  ], { D: "#1d3a12", G: "#3c7023", B: "#2f65b8" });
+  const ICONS = [["Play", "play"], ["Shared Levels", "shared"], ["Me", "me"], ["Shop", "shop"], ["My Levels", "mine"], ["More", "more"],
+    ["Art", "art"], ["Music", "music"], ["Pictures", "pictures"], ["Tutorial", "tutorial"]]
+    .map(([name, tab]) => ({ key: "icon_" + tab, tab, name, label: name + " icon" }));
+
   // The armor you get for escaping the Galactic Monstrosity, drawn over the
   // player (same size): a starry helmet, chestplate and boots.
   const armorSuit = paintMap([
@@ -4496,6 +4521,9 @@ window.BDArt = (() => {
     SPRITE_INFO.push({ key: m, label: "Mega " + label });
   }
 
+  for (const { key } of ICONS) SPRITES[key] = mk(16, 16, () => {});
+  SPRITES.icon_shared = iconShared;
+
   const ORIGINALS = Object.assign({}, SPRITES);
 
   const registerSprite = (key, source) => {
@@ -4780,6 +4808,11 @@ window.BDArt = (() => {
   };
 
   const customArt = () => readStore();
+  // has this menu icon got a picture, or is it still empty?
+  const iconDrawn = (key) => {
+    const own = readStore()[key] || (window.BDArtPack || {})[key];
+    return own && Array.isArray(own.px) ? own.px.flat().some(Boolean) : key === "icon_shared";
+  };
   const isCustom = (key) => key in readStore();
 
   // Art shipped with the game (docs/blockdash-artpack.js) loads first; anything
@@ -4791,10 +4824,21 @@ window.BDArt = (() => {
   for (const k of Object.keys(CUSTOM)) CUSTOM[k].shipped = true;
   applyPack(readStore(), false);
 
+  // Draw a whole sprite at any size with its pixels' edges straight. At sizes
+  // like 4.5x an edge can land exactly halfway between two screen pixels, and
+  // the graphics card then rounds it both ways, which cut a notch out of the
+  // blaze's eye. Starting a hair inside the picture means it's never a tie.
+  const NUDGE = 0.01;
+  const drawCrisp = (ctx, sp, x, y, w, h) => {
+    const sw = sp.width || sp.naturalWidth, sh = sp.height || sp.naturalHeight;
+    ctx.imageSmoothingEnabled = false;
+    if (!sw || !sh) return;
+    ctx.drawImage(sp, NUDGE, NUDGE, sw - NUDGE, sh - NUDGE, x, y, w, h);
+  };
+
   const blit = (ctx, sprite, x, y, w, h) => {
     if (!sprite) return;
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(sprite, Math.round(x), Math.round(y), Math.ceil(w), Math.ceil(h));
+    drawCrisp(ctx, sprite, Math.round(x), Math.round(y), Math.ceil(w), Math.ceil(h));
   };
 
   // covered = something solid sits directly above, so grass shows as plain dirt
@@ -4933,8 +4977,7 @@ window.BDArt = (() => {
     ctx.save();
     ctx.translate(x + w / 2, y + h / 2);
     ctx.rotate(rot);
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(SPRITES[look] || SPRITES.player, -w / 2, -h / 2, w, h);
+    drawCrisp(ctx, SPRITES[look] || SPRITES.player, -w / 2, -h / 2, w, h);
     ctx.restore();
   };
 
@@ -5945,8 +5988,11 @@ window.BDArt = (() => {
     drawSprite,
     registerSprite,
     loadSprites,
+    drawCrisp,
     SPRITES,
     SPRITE_INFO,
+    ICONS,
+    iconDrawn,
     getPixels,
     setPixels,
     applyPack,

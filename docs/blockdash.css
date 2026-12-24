@@ -134,15 +134,22 @@ button.small { padding: 7px 10px; font-size: 0.75rem; }
 button.wide { width: 100%; text-align: center; }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 
-/* the game's menu: PLAY | ME | SHOP | MAKE tabs (his pick, 2026-12-18) */
+/* the menu bar, the same on every page, and the row More opens (his design, 2026-12-22) */
 .menu-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 8px; border-bottom: 4px solid var(--grass); }
-.menu-tabs button { flex: 1 1 120px; margin: 0; font-family: "Press Start 2P", ui-monospace, monospace; font-size: 0.8rem; padding: 14px 10px; }
+.menu-tabs button { flex: 1 1 auto; margin: 0; font-family: "Press Start 2P", ui-monospace, monospace; font-size: 0.8rem; padding: 14px 10px; }
 .menu-tabs button.on { background: var(--grass); color: #10240a; border-top-color: #8ddc63; border-left-color: #8ddc63; border-bottom-color: var(--grass); border-right-color: var(--grass-dk); }
-/* Play's search box: thin, close to the tabs and the levels */
+@media (max-width: 760px) { .menu-tabs button { font-size: 0.6rem; padding: 12px 6px; } }
+.menu-more { justify-content: flex-end; margin-top: 0; border-bottom: 0; }
+.menu-more[hidden] { display: none; }
+.menu-more button { flex: 0 1 170px; }
+@media (max-width: 760px) { .menu-more { flex-wrap: nowrap; } .menu-more button { flex: 1 1 0; } }
 /* the menus' search box with the Creative switch on its right */
 .search-row { display: flex; align-items: stretch; gap: 8px; margin-bottom: 10px; }
 .search-row input { flex: 1; min-width: 0; }
 .search-row button { margin: 0; flex: none; }
+/* a menu button's icon */
+.menu-icon { width: 24px; height: 24px; margin: -7px 8px -7px 0; vertical-align: middle; image-rendering: pixelated; }
+.icon-form { margin-top: 12px; }
 /* Play's: thin, close to the tabs and the levels */
 .search-row.menu-search { margin-bottom: 8px; }
 .search-row.menu-search input[type="search"] { padding: 4px 10px; }
@@ -396,6 +403,7 @@ html:fullscreen #play-canvas { width: 100%; height: 100%; object-fit: contain; b
 .mode-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
 .mode-row .mode-label { font-size: 0.8rem; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; margin-right: 4px; }
 .mode-row button { margin: 0; }
+.save-dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 1px solid #000; }
 .play-bar .mode-tag { color: var(--diamond); }
 
 /* "Level 2 of 5" while running a chained series */
@@ -473,6 +481,10 @@ html:fullscreen #play-canvas { width: 100%; height: 100%; object-fit: contain; b
   letter-spacing: 2px;
   margin-bottom: 6px;
 }
+
+/* a little picture from the game's art, inside a line of text */
+/* (with a light edge, so dark drawings show up on the dark boxes) */
+.text-pic { width: 32px; height: 16px; margin: 0 3px; vertical-align: -3px; image-rendering: pixelated; filter: drop-shadow(2px 0 0 #c8c8dc) drop-shadow(-2px 0 0 #c8c8dc) drop-shadow(0 2px 0 #c8c8dc) drop-shadow(0 -2px 0 #c8c8dc); }
 
 .toast {
   position: fixed;
