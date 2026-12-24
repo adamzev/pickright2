@@ -32,7 +32,7 @@
       background: #000; display: flex; align-items: center; justify-content: center; }
     /* fills the screen without stretching; any spare edge is black */
     body.phone-play #play-canvas { width: 100vw; height: 100vh; height: 100dvh; object-fit: contain; border: 0; background: #000; }
-    body.phone-play .phone-top { position: fixed; z-index: 60; top: 4px; right: max(8px, env(safe-area-inset-right, 0px)); margin: 0; }
+    body.phone-play .phone-top { position: fixed; z-index: 60; top: 4px; right: calc(46px + env(safe-area-inset-right, 0px)); margin: 0; padding-right: 8px; }
     body.phone-play .phone-top h1 { display: none; }
     body.phone-play .phone-top button { padding: 4px 8px; font-size: 11px; opacity: 0.85; }
     /* the score sits on the game; taps go through it to jump */
@@ -62,7 +62,8 @@
     const hint = document.createElement("div");
     hint.className = "phone-rotate";
     hint.textContent = "📱↻ Turn your phone sideways to play full screen";
-    root.prepend(hint);
+    // inside the part that Fullscreen shows, or it's hidden behind it
+    (root.querySelector(".play-wrap") || root).prepend(hint);
     els.header.classList.add("phone-top");
     els.panel.classList.add("phone-panel");
     els.msgSlot.classList.add("phone-msg");

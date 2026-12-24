@@ -662,6 +662,9 @@
     if (screenNow === "level maker") makerY = scrollY;
     const backToMaker = screen === "level maker" && (screenNow === "test play" || screenNow === "art studio");
     root.innerHTML = "";
+    document.title = ["menu", "play"].includes(screen) ? "Block Dash"
+      : ({ "level maker menu": "My Levels", "levels by players": "Shared Levels" }[screen]
+        || screen.replace(/\b[a-z]/g, (c) => c.toUpperCase())) + " · Block Dash";
     if (screen !== screenNow) {
       scrollTo(0, 0);
       // (once the Level Maker is drawn again, so there's room to scroll)
@@ -3423,7 +3426,17 @@
         const text = name ? name.firstChild.textContent : card.textContent;
         card.classList.toggle("search-hide", !!q && !text.toLowerCase().includes(q));
       }
+      none.hidden = !q || !!root.querySelector(".level-card:not(.search-hide)");
     };
+    // nothing found: say so, and point at the levels this box doesn't look through
+    const none = el("div", "row search-none");
+    none.hidden = true;
+    none.appendChild(el("span", "hint", "No levels here with that name."));
+    if (window.BDShare && window.BDShare.on()) {
+      const look = el("button", "small", "Look in Shared Levels");
+      look.onclick = () => showTab("shared");
+      none.appendChild(look);
+    }
     // one row: the search box, and the Creative switch to its right
     const out = el("div", "search-row");
     out.appendChild(levelSearch);
@@ -3434,7 +3447,7 @@
       sw.onclick = () => { setCreative({ ...creative(), on: !creative().on }); showMenu(); };
       out.appendChild(sw);
     }
-    return [out];
+    return [out, none];
   };
 
   const showMenu = () => {
@@ -6746,7 +6759,17 @@
       raf = requestAnimationFrame(loop);
     };
 
+    const release = (e) => { if (e.pointerId === jumpPointer) { jumpPointer = null; S.holding = false; } };
+    // switched to another window: it won't hear the keys come up
+    const letGo = () => { jumpPointer = null; S.holding = S.moveL = S.moveR = false; };
+    const stopHolds = () => {
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
+      window.removeEventListener("blur", letGo);
+    };
+
     const stop = () => {
+      stopHolds();
       window.BDPhone?.leave();
       running = false;
       cancelAnimationFrame(raf);
@@ -6814,8 +6837,10 @@
       else P.leaveBox(true);
       return true;
     };
+    let jumpPointer = null; // the finger or mouse that's holding jump
     const press = (e) => {
       e.preventDefault();
+      jumpPointer = e.pointerId;
       if (titleOn()) { titleT = TITLE_T; return; }
       if (clickedDoor(e)) return;
       if (S.creative && e.currentTarget === canvas && P.placeBlock(e)) return; // Creative: a click places a block
@@ -6827,13 +6852,12 @@
     };
     hold(leftBtn, (v) => { S.moveL = v; });
     hold(rightBtn, (v) => { S.moveR = v; });
-    const release = () => { S.holding = false; };
     canvas.addEventListener("pointerdown", press);
-    canvas.addEventListener("pointerup", release);
-    canvas.addEventListener("pointercancel", release);
     jumpBtn.addEventListener("pointerdown", press);
-    jumpBtn.addEventListener("pointerup", release);
-    jumpBtn.addEventListener("pointercancel", release);
+    // letting go counts anywhere, not just over the game, or you'd keep jumping
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    window.addEventListener("blur", letGo);
     boostBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); if (!titleOn()) boost(); });
 
     Object.assign(P, {
@@ -6846,6 +6870,7 @@
       // way the game draws it, every effect included, from one end to the other
       // and top to bottom, then nothing runs.
       running = false;
+      stopHolds();
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       if (!offPage) window.BDMusic.level(null);

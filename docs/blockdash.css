@@ -178,7 +178,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .level-card.locked .level-pic img { filter: grayscale(1) brightness(0.7); }
 .lock-note { flex: none; max-width: 150px; font-size: 0.75rem; color: var(--dim); text-align: right; }
 .menu-cols .level-card .name { min-width: 0; }
-@media (max-width: 420px) { .level-pic { width: 96px; } .menu-cols .level-card { flex-wrap: wrap; } .menu-cols .level-card .name { min-width: 5.5em; word-break: normal; } }
+@media (max-width: 420px) { .level-pic { width: 96px; } .menu-cols .level-card { flex-wrap: wrap; } .menu-cols .level-card .name { min-width: 5.5em; word-break: normal; overflow-wrap: anywhere; } }
 /* Me: how many badges, as a bar */
 .badge-bar { flex: 1; min-width: 120px; height: 16px; background: #15151c; border: 2px solid var(--border); }
 .badge-bar > div { height: 100%; background: var(--gold); }
@@ -368,6 +368,13 @@ button.tool-btn.sel {
 .play-bar .play-step { margin: 0; white-space: nowrap; flex: none; }
 .play-bar .play-hud { flex: 0 1 auto; justify-content: flex-start; gap: 14px; white-space: nowrap; min-width: 0; overflow: hidden; }
 .play-bar button { flex: none; margin: 0; }
+/* a phone held upright: the counters get a row of their own */
+@media (max-width: 600px) and (orientation: portrait) {
+  .play-bar { flex-wrap: wrap; gap: 6px 10px; }
+  .play-bar h1 { flex: 1 1 0; }
+  .play-bar .spacer { display: none; }
+  .play-bar .play-hud { order: 1; flex: 1 0 100%; flex-wrap: wrap; gap: 4px 14px; }
+}
 .play-wrap > .panel { padding-top: 0; margin-top: 8px; }
 .play-wrap .progress { height: 6px; border: 0; margin: 0; }
 /* the game, with Level Complete and Pause laid over it */
@@ -641,6 +648,14 @@ html:fullscreen #play-canvas { width: 100%; height: 100%; object-fit: contain; b
   opacity: 0.35;
 }
 .bd-speaker:hover, .bd-speaker:focus-visible { opacity: 0.9; background: rgba(255, 255, 255, 0.08); }
+/* where the page is as wide as the window, the top row stops short of the
+   sound button, so it can't take taps meant for another button (Side by side
+   already leaves most of the room) */
+@media (max-width: 1000px) {
+  #bd-root:not(:has(> .lay-switch[data-l="side"])) > .row:first-child, .play-bar { padding-right: 44px; }
+}
+#bd-root:has(> .lay-switch[data-l="side"]) > .row:first-child { padding-right: 10px; }
+.search-none[hidden] { display: none; }
 
 /* tutorial pages */
 .tutorial-scene { display: block; width: 100%; max-width: 480px; margin: 0 auto; image-rendering: pixelated; border-radius: 6px; }

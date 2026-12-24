@@ -6,7 +6,7 @@ window.BDTutorial = (() => {
   // The words for each page. Change them here.
   const PAGES = [
     { title: "Moving and jumping", scene: "jump",
-      words: "Press Space to jump over holes!" },
+      words: window.matchMedia?.("(pointer: coarse)").matches ? "Tap the screen to jump over holes!" : "Press Space to jump over holes!" },
     { title: "Stuff to grab", scene: "diamonds",
       words: "Grab diamonds 💎 as you go. Each one turns into 10 coins when you finish an official level. " +
         "Look out for rods 🪄, pearls 🔮, eyes 👁 and keys 🔑 too!" },
