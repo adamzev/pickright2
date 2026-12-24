@@ -3544,6 +3544,20 @@
           const now = savedLevel(lvl.sid);
           if (now) showEditor(now, now.sid); else showMenu();
         };
+        // a second one just like it, right under it, to change however you like
+        const copy = el("button", "small", "📋 Copy");
+        copy.title = "Make another level just like this one";
+        copy.onclick = () => {
+          const all = loadLevels(), at = all.findIndex((l) => l.sid === lvl.sid);
+          if (at < 0) { showMenu(); return; }
+          const twin = { ...window.BDSync.copyOf(all[at]), sid: window.BDSync.newId() };
+          all.splice(at + 1, 0, twin);
+          if (!saveLevels(all)) return;
+          window.BDUsage?.newLevel(twin.sid, true);
+          window.BDSync.changed();
+          showMenu();
+          toast(`Made "${twin.name}"`);
+        };
         const file = el("button", "small", "⬇ File");
         file.onclick = () => {
           download(slug(lvl.name) + ".json", levelJson(lvl));
@@ -3564,7 +3578,7 @@
         // small on the left, and Delete sits apart at the far end, behind a line.
         const sep = el("span", "card-sep");
         sep.setAttribute("aria-hidden", "true");
-        const card = levelCard(lvl, [play, edit, ...shareAll, file, sep, del], i + 1);
+        const card = levelCard(lvl, [play, edit, copy, ...shareAll, file, sep, del], i + 1);
         card.classList.add("my-level");
         if (order.length) {
           const arrows = el("div", "card-move");

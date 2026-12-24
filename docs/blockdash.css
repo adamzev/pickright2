@@ -171,7 +171,8 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .card-move { display: flex; flex-direction: column; gap: 2px; flex: none; }
 .card-move button { margin: 0; padding: 1px 7px !important; font-size: 0.6rem; min-height: 0; line-height: 1.2; }
 .card-sep { flex: none; align-self: stretch; width: 3px; margin: 0 10px; background: var(--border); }
-@media (max-width: 760px) { .level-card.my-level { flex-wrap: wrap; } .card-sep { display: none; } }
+/* small screens: the name gets the first row, the buttons go under it */
+@media (max-width: 860px) { .level-card.my-level { flex-wrap: wrap; } .level-card.my-level .name { flex: 1 1 calc(100% - 100px); } .card-sep { display: none; } }
 /* a level that isn't open yet: grey, with what opens it */
 .level-card.locked { opacity: 0.6; }
 .level-card.locked .level-pic img { filter: grayscale(1) brightness(0.7); }
