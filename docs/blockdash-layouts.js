@@ -1,6 +1,7 @@
 // The Level Maker's layouts, picked with the Layout row at the top; the choice
-// is remembered in this browser.
-//   Default:      the Level Maker as it always was.
+// is remembered in this browser. Until you pick one, a phone or tablet starts
+// with Hotbar and a computer with Side by side.
+//   Classic:      the Level Maker as it always was.
 //   Side by side: the blocks in a column next to the level (the column can be
 //                 hidden to see more of the level). Settings behind a button.
 //   Hotbar:       the level first, with your last 8 blocks under it and the
@@ -14,7 +15,7 @@
   const HIDE_KEY = "blockdash_blocks_hidden";
   const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
   const LAYOUTS = [
-    ["default", "Default"],
+    ["default", "Classic"],
     ["side", "Side by side"],
     ["hotbar", "Hotbar"],
   ].concat(LOCAL ? [["cursed", "➡️ CURSED ⬅️"]] : []);
@@ -24,9 +25,13 @@
   };
   // (the layout tried out before it had a name: a, b, c)
   const OLD = { a: "side", b: "hotbar", c: "cursed" };
+  // Fingers, or a screen too narrow for two columns (.lay-body's 800px, below):
+  // checked once, so making the window smaller doesn't swap the page under you
+  const SMALL = !!window.matchMedia && window.matchMedia("(pointer: coarse), (max-width: 800px)").matches;
+  const START = SMALL ? "hotbar" : "side";
   const getLayout = () => {
     const v = store.get(KEY) || OLD[store.get("blockdash_spike_layout")];
-    return LAYOUTS.some(([k]) => k === v) ? v : "default";
+    return LAYOUTS.some(([k]) => k === v) ? v : START;
   };
 
   // Hotbar: the blocks you used last, newest first (kept while the page is open)
@@ -85,7 +90,7 @@
     sw.appendChild(el("span", "hint", "Layout:"));
     for (const [k, label] of LAYOUTS) {
       const b = el("button", "small" + (k === layout ? " green" : ""), label);
-      b.onclick = () => { if (k !== layout) { store.set(KEY, k); p.reopen(); } };
+      b.onclick = () => { store.set(KEY, k); if (k !== layout) p.reopen(); };
       sw.appendChild(b);
     }
     p.header.insertAdjacentElement("afterend", sw);
