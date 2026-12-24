@@ -1012,6 +1012,7 @@
   const speaker = document.createElement("button");
   speaker.className = "bd-speaker";
   const setMuted = (m) => {
+    if (muted && !m) window.BDUsage?.did("music-on");
     muted = m;
     speaker.textContent = m ? "🔇" : "🔊";
     speaker.title = m ? "Sound is off. Click to turn it on" : "Sound is on. Click to turn it off";

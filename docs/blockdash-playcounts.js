@@ -125,5 +125,10 @@
 
   window.BDPlayCounts = { record, show, forPlay };
   // the same backend takes feedback notes (blockdash-feedback.js)
-  window.BDBackend = { API, headers, live };
+  // Where usage and visits go (blockdash-usage.js, blockdash-visit.js). The game
+  // on this computer sends them to the admin pages here (npm run servers), to
+  // try them out. (No fetch: the replay test and the robot, which send nothing.)
+  const local = !live && !!window.fetch && /^(localhost|127\.0\.0\.1):8765$/.test(location.host);
+  const usageAt = live ? API : local ? "http://127.0.0.1:8790/local" : "";
+  window.BDBackend = { API, headers, live, local, usageAt };
 })();
