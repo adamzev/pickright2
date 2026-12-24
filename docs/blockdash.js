@@ -3738,7 +3738,11 @@
 
   // The chestplate off the Armor drawing, as a little picture to put in text
   // (his rule: an icon has to be blocky and fit the game)
+  // 🛡️ for now, until the other icons are drawn too (his choice, 2026-12-23).
+  // Set this to "" to go back to the chestplate.
+  const ARMOR_FOR_NOW = "🛡️";
   const armorPic = () => {
+    if (ARMOR_FOR_NOW) return ARMOR_FOR_NOW;
     const c = el("canvas");
     c.width = 16;
     c.height = 8;
@@ -6298,7 +6302,7 @@
       pearlsEl.textContent = "🔮 " + S.pearls;
       eyesEl.textContent = "👁 " + S.eyes;
       keysEl.textContent = "🔑 " + S.keys;
-      if (galaxyWon()) armorEl.innerHTML = armorPic() + " " + S.armor;
+      if (galaxyWon()) armorEl.innerHTML = armorPic() + (ARMOR_FOR_NOW ? " Armor " : " ") + S.armor; // (the word: the Shop's shields are 🛡 too)
     };
 
     // toasts for things you stand in for many frames: once per attempt
