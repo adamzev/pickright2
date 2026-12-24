@@ -4434,6 +4434,7 @@
     let darkness = "1"; // how dark a Sculk sensor makes it
     let sel = "g";
     let mode = "draw"; // draw | pan
+    let panFrom = null; // dragging along the level with the mouse
     const undoStack = [], redoStack = [];
 
     const TS = 36; // editor block size in px
@@ -4719,6 +4720,7 @@
       if (m !== "tiny" && crackOn) setCrack(false);
       crackBtn.style.display = roomBtn.style.display = m === "tiny" ? "" : "none";
       if (linking) { linking = false; linkSel = null; linkBtn.classList.remove("green"); }
+      showErase();
       undoStack.length = redoStack.length = 0; // undo steps belong to the grid they were made on
       levelTab.classList.toggle("green", LAYERS.includes(m));
       layerBtn.classList.toggle("green", m === "back");
@@ -5197,11 +5199,29 @@
     const tools = el("div", "row tight");
     tools.style.marginTop = "8px";
 
-    const modeBtn = el("button", "small", "✏ Draw");
-    modeBtn.onclick = () => {
-      mode = mode === "draw" ? "pan" : "draw";
-      modeBtn.textContent = mode === "draw" ? "✏ Draw" : "✋ Scroll";
-      canvas.classList.toggle("draw-mode", mode === "draw");
+    // Draw lights up like the other tools: green means it's the one you're
+    // using. Press it while it's green to turn it off; with nothing green,
+    // dragging moves along the level.
+    const drawBtn = el("button", "small", "✏ Draw");
+    drawBtn.title = "Draw with your block; press again to turn it off, then drag to move along the level";
+    const setMode = (m) => {
+      mode = m;
+      canvas.classList.toggle("draw-mode", m === "draw");
+    };
+    const drawing = () => mode === "draw" && sel !== ERASER && !filling && !linking && !picking && !(crackOn && editing === "tiny");
+    const showDraw = () => {
+      drawBtn.classList.toggle("green", drawing());
+      drawBtn.setAttribute("aria-pressed", drawing() ? "true" : "false");
+    };
+    drawBtn.onclick = () => {
+      if (drawing()) { setMode("pan"); toast("✋ Drawing is off: drag to move along the level"); return; }
+      setMode("draw");
+      filling = false;
+      fillBtn.classList.remove("green");
+      if (linking) { linking = false; linkSel = null; linkBtn.classList.remove("green"); render(); }
+      if (crackOn) setCrack(false);
+      stopPicking();
+      if (sel === ERASER) eraseBtn.onclick(); // back to the block you had
     };
 
     // Link tool: tap an Auto teleport (it glows), then another, to link the
@@ -5285,16 +5305,25 @@
     const eraseBtn = el("button", "small", "🧽 Erase");
     eraseBtn.title = "Draw with the eraser; tap again to go back to your block";
     // while Pick is on, your next tap picks instead of erasing, so only Pick lights up
-    const showErase = () => eraseBtn.classList.toggle("green", sel === ERASER && !picking);
+    const showErase = () => { eraseBtn.classList.toggle("green", mode === "draw" && sel === ERASER && !picking); showDraw(); };
     eraseBtn.onclick = () => {
+      if (mode !== "draw" && sel === ERASER) { setMode("draw"); showErase(); return; } // it was off, so on again
       if (picking) { stopPicking(); if (sel === ERASER) return; }
       if (sel !== ERASER) { beforeErase = sel; palItems[ERASER].click(); }
       else if (beforeErase && palItems[beforeErase]) palItems[beforeErase].click();
       else palItems.g.click();
       showErase();
     };
-    palPanel.addEventListener("click", () => setTimeout(showErase, 0));
-    showErase();
+    // picking a block means you want to draw with it
+    palPanel.addEventListener("click", (e) => {
+      if (e.target.closest(".pal-item")) setMode("draw");
+      setTimeout(showErase, 0);
+    });
+    // and so does any other tool that you tap the level with
+    tools.addEventListener("click", (e) => {
+      if ([fillBtn, linkBtn, pickBtn, eraseBtn, crackBtn].includes(e.target.closest("button"))) setMode("draw");
+      showErase();
+    });
     const fillFrom = (cx, cy) => {
       if (cy < 0 || cy >= grid.length || cx < 0 || cx >= grid[0].length) return;
       const want = sel === ERASER ? AIR : sel;
@@ -5560,14 +5589,15 @@
     crackCanvas.addEventListener("pointerup", () => { crackDrag = false; });
     crackCanvas.addEventListener("pointercancel", () => { crackDrag = false; });
 
-    tools.append(modeBtn, crackBtn, roomBtn, fillBtn, linkBtn, pickBtn, eraseBtn, undoBtn, redoBtn, leftBtn, rightBtn, floorBtn,
+    showErase();
+    tools.append(drawBtn, crackBtn, roomBtn, fillBtn, linkBtn, pickBtn, eraseBtn, undoBtn, redoBtn, leftBtn, rightBtn, floorBtn,
       shorterBtn, longerBtn, lowerBtn, higherBtn, deeperBtn, clearBtn, lenLabel);
     gridPanel.appendChild(tools);
     gridPanel.appendChild(crackPanel);
     gridPanel.appendChild(
       el("p", "hint",
         "Tap or drag on the grid to place the selected block. " +
-        "Switch to <b>✋ Scroll</b> if you want to swipe along the level instead of drawing. " +
+        "Turn <b>✏ Draw</b> off if you want to drag along the level instead of drawing. " +
         "Every level needs a <b>Start</b> block and an <b>End</b> portal.")
     );
     root.appendChild(gridPanel);
@@ -5723,7 +5753,14 @@
     };
 
     canvas.addEventListener("pointerdown", (e) => {
-      if (mode !== "draw") return;
+      if (mode !== "draw") {
+        // a finger scrolls by itself; a mouse needs a hand
+        if (e.pointerType === "mouse" && e.button === 0) {
+          panFrom = { x: e.clientX, left: wrap.scrollLeft };
+          canvas.setPointerCapture(e.pointerId);
+        }
+        return;
+      }
       e.preventDefault();
       if (filling) { const c = cellFrom(e); fillFrom(c.x, c.y); return; }
       if (linking) { const c = cellFrom(e); linkTap(c.x, c.y); return; }
@@ -5738,6 +5775,7 @@
     });
 
     canvas.addEventListener("pointermove", (e) => {
+      if (panFrom) { wrap.scrollLeft = panFrom.left - (e.clientX - panFrom.x); return; }
       if (!painting || mode !== "draw") return;
       const c = cellFrom(e);
       if (lastCell && c.x === lastCell.x && c.y === lastCell.y) return;
@@ -5756,7 +5794,7 @@
       paint(c.x, c.y);
     });
 
-    const endPaint = () => { painting = false; lastCell = null; };
+    const endPaint = () => { painting = false; lastCell = null; panFrom = null; };
     canvas.addEventListener("pointerup", endPaint);
     canvas.addEventListener("pointercancel", endPaint);
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
