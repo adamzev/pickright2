@@ -60,6 +60,8 @@
     .lay-two > .lay-wide { grid-column: 1 / -1; }
     @media (max-width: 600px) { .lay-two { grid-template-columns: 1fr; } }
     .lay-settings { margin-top: 4px; }
+    /* on a phone the level's name gets a line of its own, or you only see "My" */
+    @media (max-width: 600px) { .lay-name > input[type="text"] { flex: 1 0 100% !important; width: 100%; max-width: none !important; } }
     .lay-hotbar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: stretch; }
     .lay-hotbar .pal-item { width: 74px; }
     .lay-hotbar .lay-more { min-width: 90px; }
@@ -83,6 +85,7 @@
   const apply = (p) => {
     addCss();
     const layout = getLayout();
+    p.nameRow.classList.add("lay-name");
 
     // ---- the Layout row ----
     const sw = el("div", "row tight lay-switch");
