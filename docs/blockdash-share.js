@@ -248,6 +248,7 @@
         if (!confirm(`Take "${r.name}" out of the gallery? Nobody else will be able to play it.`)) return;
         for (const id of [r.pending, r.id]) if (id) await Robot().call("DELETE", `/levels/${id}`, null, ownerHeader(r));
         write(SHARED_KEY, records().filter((x) => x.id !== r.id));
+        Ahead().forget(r.id);
         redraw();
       };
       item.append(words, down);
@@ -279,6 +280,9 @@
 
   // ---------- Shared Levels ----------
 
+  // the levels fetched ahead of time, on every page (blockdash-levels-ahead.js)
+  const Ahead = () => window.BDLevelsAhead;
+
   const showGallery = () => {
     const g = G();
     Art().giveBack();
@@ -292,12 +296,41 @@
     p.appendChild(list);
     g.root.appendChild(p);
 
-    Robot().call("GET", "/levels").then(({ status, body }) => {
-      list.innerHTML = "";
-      const levels = status === 200 && Array.isArray(body.levels) ? body.levels : null;
-      if (!levels) { list.appendChild(el("p", "hint", "Couldn't load them right now. Try again later.")); return; }
-      if (!levels.length) { list.appendChild(el("p", "hint", "No levels yet. Share one of yours from My Levels!")); return; }
-      for (const lv of levels) list.appendChild(galleryCard(lv));
+    // Cards that didn't change stay where they are, so a fresh list doesn't
+    // blink or close a 🚩 report someone is filling in.
+    const cards = new Map();
+    const show = (levels) => {
+      if (!levels.length) { cards.clear(); list.replaceChildren(el("p", "hint", "No levels yet. Share one of yours from My Levels!")); return; }
+      const want = levels.map((lv) => [JSON.stringify(lv), lv]);
+      const keys = new Set(want.map(([k]) => k));
+      for (const [k, card] of cards) if (!keys.has(k)) cards.delete(k);
+      const stay = new Set(cards.values());
+      for (const n of [...list.childNodes]) if (!stay.has(n)) n.remove();
+      let at = list.firstChild;
+      for (const [k, lv] of want) {
+        if (!cards.has(k)) cards.set(k, galleryCard(lv));
+        const card = cards.get(k);
+        if (card === at) at = at.nextSibling;
+        else list.insertBefore(card, at);
+      }
+    };
+    // What this browser has first, then always a fresh one behind it, in case
+    // something just changed. (A featured level can get a new version without
+    // its line in the list changing, so those are asked for again too.)
+    const had = Ahead().list();
+    if (had) show(had);
+    Ahead().freshList().then(async (levels) => {
+      if (!list.isConnected) return; // left already
+      if (levels) {
+        show(levels);
+        if (!had) return; // nothing old on the screen
+        for (const lv of levels.filter((l) => l.status === "featured")) {
+          if (!list.isConnected) return;
+          const res = await Ahead().freshData(lv);
+          const box = res.changed && cards.get(JSON.stringify(lv))?.querySelector(".gallery-pic-box");
+          if (box) picture(lv, box);
+        }
+      } else if (!cards.size) list.replaceChildren(el("p", "hint", "Couldn't load them right now. Try again later."));
     });
   };
 
@@ -307,7 +340,7 @@
   const picture = (lv, box) => {
     drawing = drawing.then(async () => {
       if (!box.isConnected) return; // left the gallery
-      const res = await Robot().call("GET", `/levels/${lv.id}`);
+      const res = await Ahead().data(lv);
       if (res.status !== 200 || !box.isConnected) return;
       try {
         const lvl = G().decodeLevel(res.body.code);
@@ -335,7 +368,7 @@
     const play = el("button", "green small", "▶ Play");
     play.onclick = async () => {
       play.disabled = true;
-      const res = await Robot().call("GET", `/levels/${lv.id}`);
+      const res = await Ahead().data(lv);
       play.disabled = false;
       if (res.status !== 200) { toast("Couldn't open that level"); return; }
       let level;
