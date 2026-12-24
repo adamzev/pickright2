@@ -427,7 +427,8 @@
   const FLOWERS = ["\u01a4", "\u01a5", "\u01a6", "\u01a7"]; // red, yellow, blue, tulip
   const DECOR = ["\u0193", "\u0194", "\u0195", "\u0196", ...FLOWERS, "\u01ba", "\u01e2", "\u01e3", "\u01eb", "\u01ec", "\u01ed", "\u01f5", SIGN];
   // The background layer: blocks drawn darker behind the level, just for
-  // looks. Nothing in it is solid or does anything. These can't go in it.
+  // looks. Nothing in it is solid or does anything. The foreground layer (his
+  // idea) is the opposite: in front of the level and of you. These can't go in either.
   const BACK_HIDE = "PKOMhCGE" + CRASH;
   const BLOCK_STEP = 0.06; // seconds for a pushed, shoved or dropping block to move one square
   const GALAXY_KEY = "blockdash_galaxy"; // "1" once you've escaped: armor and the skin are yours
@@ -853,6 +854,21 @@
     }
   };
 
+  // The foreground layer, the same way but bright and in front of everything.
+  // It hides you completely when you're behind it (his choice: secret passages).
+  const drawFrontLayer = (ctx, g, x0, x1, y0, y1, ts, ox, t) => {
+    for (let y = Math.max(0, y0); y <= Math.min(g.length - 1, y1); y++) {
+      for (let x = Math.max(0, x0); x <= Math.min(g[0].length - 1, x1); x++) {
+        const ch = g[y][x];
+        if (ch === AIR) continue;
+        const tree = baseOf(ch) === TREE, tall = isDoor(ch) || baseOf(ch) === ELEV_DOOR;
+        if (tree) drawTree(ctx, ch, x * ts + ox, y * ts, ts);
+        else if (tall) Art.drawSprite(ctx, ch, x * ts + ox, (y - 1) * ts, ts, ts * 2);
+        else drawTile(ctx, overOf(ch) || ch, x * ts + ox, y * ts, ts, t, false);
+      }
+    }
+  };
+
   const resizeGrid = (g, width) =>
     g.map((row) =>
       Array.from({ length: width }, (_, x) => (x < row.length ? row[x] : AIR)),
@@ -1076,7 +1092,7 @@
   const placesData = (l) => {
     const o = {};
     for (const p of PLACES) if (drawnRows(l[p.field])) o[p.field] = l[p.field];
-    for (const k of ["arenaBg", "crashBg", "back", "tinyCracks", "tinyGems", "tinyMinis"]) if (l[k] !== undefined) o[k] = l[k];
+    for (const k of ["arenaBg", "crashBg", "back", "front", "tinyCracks", "tinyGems", "tinyMinis"]) if (l[k] !== undefined) o[k] = l[k];
     return o;
   };
   // ----- 🎼 Music Maker -----
@@ -1628,7 +1644,7 @@
     for (const p of PLACES) if (drawnRows(l[p.field])) o[p.field] = l[p.field];
     if (arenaBgOf(l) !== bgOf(l)) o.arenaBg = l.arenaBg;
     if (crashBgOf(l) !== "end") o.crashBg = l.crashBg;
-    if (Array.isArray(l.back) && l.back.some((r) => /[^.]/.test(r))) o.back = l.back;
+    for (const k of ["back", "front"]) if (Array.isArray(l[k]) && l[k].some((r) => /[^.]/.test(r))) o[k] = l[k];
     if (Object.keys(cleanCracks(l.tinyCracks)).length) o.tinyCracks = cleanCracks(l.tinyCracks);
     if (cleanGems(l.tinyGems).length) o.tinyGems = cleanGems(l.tinyGems);
     if (Object.keys(cleanMinis(l.tinyMinis)).length) o.tinyMinis = cleanMinis(l.tinyMinis);
@@ -1669,9 +1685,9 @@
       ...(Object.keys(cleanCracks(o.tinyCracks)).length ? { tinyCracks: cleanCracks(o.tinyCracks) } : {}),
       ...(cleanGems(o.tinyGems).length ? { tinyGems: cleanGems(o.tinyGems) } : {}),
       ...(Object.keys(cleanMinis(o.tinyMinis)).length ? { tinyMinis: cleanMinis(o.tinyMinis) } : {}),
-      // the background layer, made the level's size
-      ...(Array.isArray(o.back) && o.back.length
-        ? { back: gridToRows(fitLayer(rowsToGrid(o.back.map(String)), clean[0].length, clean.length)) } : {}),
+      // the background and foreground layers, made the level's size
+      ...Object.fromEntries(["back", "front"].filter((k) => Array.isArray(o[k]) && o[k].length)
+        .map((k) => [k, gridToRows(fitLayer(rowsToGrid(o[k].map(String)), clean[0].length, clean.length))])),
     };
   };
 
@@ -1727,7 +1743,7 @@
   // ---------- share codes ----------
 
   const encodeLevel = (lvl) => {
-    const json = JSON.stringify({ n: lvl.name, r: lvl.rows, b: bgOf(lvl), x: cleanNotes(lvl.rows, lvl.notes), ...Object.fromEntries(PLACES.map((p) => [p.share, lvl[p.field]])), ab: lvl.arenaBg, cb: lvl.crashBg, k: lvl.back, tc: lvl.tinyCracks, tg: lvl.tinyGems, tm: lvl.tinyMinis, h: lvl.hero, m: musicOf(lvl) || undefined, sg: cleanSong(lvl.song) || undefined, em: cleanEmoji(lvl.emoji) || undefined, nm: cleanNum(lvl.num) || undefined });
+    const json = JSON.stringify({ n: lvl.name, r: lvl.rows, b: bgOf(lvl), x: cleanNotes(lvl.rows, lvl.notes), ...Object.fromEntries(PLACES.map((p) => [p.share, lvl[p.field]])), ab: lvl.arenaBg, cb: lvl.crashBg, k: lvl.back, fg: lvl.front, tc: lvl.tinyCracks, tg: lvl.tinyGems, tm: lvl.tinyMinis, h: lvl.hero, m: musicOf(lvl) || undefined, sg: cleanSong(lvl.song) || undefined, em: cleanEmoji(lvl.emoji) || undefined, nm: cleanNum(lvl.num) || undefined });
     const bytes = new TextEncoder().encode(json);
     let s = "";
     for (const b of bytes) s += String.fromCharCode(b);
@@ -1739,7 +1755,7 @@
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
     const o = JSON.parse(new TextDecoder().decode(bytes));
     if (!o || !Array.isArray(o.r) || !o.r.length) throw new Error("bad code");
-    return { name: String(o.n || "Imported level"), rows: o.r.map(String), bg: o.b, notes: o.x, ...Object.fromEntries(PLACES.map((p) => [p.field, o[p.share]])), arenaBg: o.ab, crashBg: o.cb, back: o.k, tinyCracks: o.tc, tinyGems: o.tg, tinyMinis: o.tm, hero: o.h, music: o.m, song: o.sg, emoji: o.em, num: o.nm };
+    return { name: String(o.n || "Imported level"), rows: o.r.map(String), bg: o.b, notes: o.x, ...Object.fromEntries(PLACES.map((p) => [p.field, o[p.share]])), arenaBg: o.ab, crashBg: o.cb, back: o.k, front: o.fg, tinyCracks: o.tc, tinyGems: o.tg, tinyMinis: o.tm, hero: o.h, music: o.m, song: o.sg, emoji: o.em, num: o.nm };
   };
 
   // Art codes are much bigger than level codes, so each drawing is stored as
@@ -4368,6 +4384,7 @@
       ...Object.fromEntries(PLACES.map((p) => [p.key, p.build(existing && existing[p.field], arenaBg || bg)])),
       // the level's background layer, always the level's size (see syncLayers)
       back: fitLayer(existing && existing.back ? rowsToGrid(existing.back) : [[AIR]], grid[0].length, grid.length),
+      front: fitLayer(existing && existing.front ? rowsToGrid(existing.front) : [[AIR]], grid[0].length, grid.length), // and its foreground
     };
     // until one is opened, the level uses its starting grid (nothing is saved for it)
     const drawn = Object.fromEntries(PLACES.map((p) => [p.key, !!(existing && drawnRows(existing[p.field]))]));
@@ -4380,12 +4397,13 @@
     // every drawn place's rows, by the level's field names
     const placeRows = () => Object.fromEntries(PLACES.map((p) => [p.field, drawn[p.key] ? gridToRows(gridOf(p.key)) : undefined]));
     const backRows = () => layerRows(gridOf("back"));
-    // The level and its background layer stay the same size: whichever one
-    // you're editing leads (Higher, Longer and so on), the other follows.
+    const frontRows = () => layerRows(gridOf("front"));
+    const LAYERS = ["level", "back", "front"];
+    // The level and its background and foreground stay the same size: whichever
+    // one you're editing leads (Higher, Longer and so on), the others follow.
     const syncLayers = () => {
-      if (editing !== "level" && editing !== "back") return;
-      const other = editing === "level" ? "back" : "level";
-      parked[other] = fitLayer(parked[other], grid[0].length, grid.length);
+      if (!LAYERS.includes(editing)) return;
+      for (const k of LAYERS) if (k !== editing) parked[k] = fitLayer(parked[k], grid[0].length, grid.length);
     };
     let stopSecs = STOP_DEFAULT;
     let upBlocks = UP_DEFAULT;
@@ -4425,7 +4443,7 @@
       syncLayers();
       const all = loadLevels();
       const lvl = levelData({ name: (name || "").trim() || "Untitled", rows: gridToRows(levelG()), bg, notes,
-        ...placeRows(), arenaBg, crashBg, back: backRows(), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num });
+        ...placeRows(), arenaBg, crashBg, back: backRows(), front: frontRows(), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num });
       syncPlaceTabs();
       if (!sid) { sid = window.BDSync.newId(); window.BDSync.editing(sid); window.BDUsage?.newLevel(sid, !!existing); }
       lvl.sid = sid;
@@ -4440,7 +4458,7 @@
     testBtn.onclick = () => {
       const lvl = { name: (nameInput.value || "Untitled").trim(), rows: gridToRows(levelG()), bg,
         notes: cleanNotes(levelG(), notes), ...placeRows(), arenaBg, crashBg,
-        back: (syncLayers(), backRows()), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num };
+        back: (syncLayers(), backRows()), front: frontRows(), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num };
       // beating it offers 🌍 Share it (blockdash-play-life.js): the saved level, then back here
       if (window.BDShare && window.BDShare.on()) {
         lvl.onShare = () => { autosave(); window.BDShare.showShare(savedLevel(sid), () => showEditor(savedLevel(sid), sid)); };
@@ -4684,9 +4702,11 @@
       crackBtn.style.display = roomBtn.style.display = m === "tiny" ? "" : "none";
       if (linking) { linking = false; linkSel = null; linkBtn.classList.remove("green"); }
       undoStack.length = redoStack.length = 0; // undo steps belong to the grid they were made on
-      levelTab.classList.toggle("green", m === "level" || m === "back");
+      levelTab.classList.toggle("green", LAYERS.includes(m));
       layerBtn.classList.toggle("green", m === "back");
       layerBtn.textContent = m === "back" ? "🖼 Background: on" : "🖼 Background: off";
+      frontBtn.classList.toggle("green", m === "front");
+      frontBtn.textContent = m === "front" ? "🌿 Foreground: on" : "🌿 Foreground: off";
       for (const [k, tab] of Object.entries(placeTabs)) tab.classList.toggle("green", m === k);
       showArenaInTab();
       showBg();
@@ -4700,11 +4720,19 @@
     // the level's background layer: blocks placed while it's on go behind
     const layerBtn = el("button", "small", "🖼 Background: off");
     layerBtn.onclick = () => {
-      if (editing !== "level" && editing !== "back") { toast(editing === "sift" ? "Background blocks are for the level, not the Sift" : "Background blocks are for the level, not the arenas"); return; }
+      if (!LAYERS.includes(editing)) { toast(editing === "sift" ? "Background blocks are for the level, not the Sift" : "Background blocks are for the level, not the arenas"); return; }
       syncLayers();
       setEditing(editing === "back" ? "level" : "back");
     };
-    editRow.append(levelTab, layerBtn, ...Object.values(groupEls), editHint);
+    // and its foreground layer: the same, but in front of you
+    const frontBtn = el("button", "small", "🌿 Foreground: off");
+    frontBtn.title = "Blocks in front of the level: you run behind them";
+    frontBtn.onclick = () => {
+      if (!LAYERS.includes(editing)) { toast("Foreground blocks are for the level, not the other places"); return; }
+      syncLayers();
+      setEditing(editing === "front" ? "level" : "front");
+    };
+    editRow.append(levelTab, layerBtn, frontBtn, ...Object.values(groupEls), editHint);
     namePanel.appendChild(editRow);
 
     // Background and Arenas each show just what's picked, on one button that
@@ -4746,7 +4774,7 @@
     // The player's own blocks share one palette button, so the palette stays
     // the same size however many they make; a tray under it picks which one.
     const hiddenNow = () => (placeOf(editing) ? placeOf(editing).hide()
-      : editing === "back" ? BACK_HIDE + ARENA_ONLY : ARENA_ONLY);
+      : editing === "back" || editing === "front" ? BACK_HIDE + ARENA_ONLY : ARENA_ONLY);
     // player looks aren't blocks; they're picked with Player look above
     const myBlocks = Art.customBlocks().filter((b) => b.base !== "player" && b.base !== Art.BG_BASE && !PET_SOUND[b.base])
       .map((b) => ({ key: b.key, label: b.label, base: baseOf(b.key) }));
@@ -5092,6 +5120,9 @@
         : editing === "back"
           ? "🖼 Background is on: blocks you place now go BEHIND the level, darker, and you run right past them. " +
             "Your level shows faded on top. Click 🖼 Background again to go back."
+        : editing === "front"
+          ? "🌿 Foreground is on: blocks you place now go IN FRONT of the level, and they HIDE you when you run behind them. They're just for looks, " +
+            "so you can't stand on them. Your level shows faded underneath. Click 🌿 Foreground again to go back."
         : editing === "vac"
           ? "🌀 Inside the giant vacuum: what you see when it sucks you in and you spam Space to get out. " +
             "Put 🌀 Fan blocks where the fans spin, and any blocks you like as junk in there. Just for looks: you don't walk in here."
@@ -5573,10 +5604,9 @@
         pushUndo(true);
         const more = (g) => [...g, ...Array.from({ length: add }, () => Array(g[0].length).fill(AIR))];
         grid = more(grid);
-        // the background layer grows underneath too, so it stays lined up (not for the Sift: it has none)
+        // the other layers grow underneath too, so they stay lined up (not for the Sift: it has none)
         if (!sift) {
-          const other = editing === "level" ? "back" : "level";
-          parked[other] = more(parked[other]);
+          for (const k of LAYERS) if (k !== editing) parked[k] = more(parked[k]);
         }
         autosave();
         render();
@@ -5736,7 +5766,14 @@
         ctx.restore();
       }
       syncLayers();
-      if (editing === "level") drawBackLayer(ctx, parked.back, 0, w - 1, 0, grid.length - 1, TS, 0, animT);
+      if (editing === "level" || editing === "front") drawBackLayer(ctx, parked.back, 0, w - 1, 0, grid.length - 1, TS, 0, animT);
+      const fadedLevel = () => { // under or over the layer you're editing
+        ctx.save();
+        ctx.globalAlpha = editing === "front" ? 0.5 : 0.35;
+        drawFrontLayer(ctx, parked.level, 0, w - 1, 0, parked.level.length - 1, TS, 0, animT); // (doors and trees at their full height)
+        ctx.restore();
+      };
+      if (editing === "front") fadedLevel();
 
       for (let y = 0; y < grid.length; y++) {
         for (let x = 0; x < w; x++) {
@@ -5798,13 +5835,11 @@
           ctx.restore();
         }
       }
-      if (editing === "back") {
+      if (editing === "back") fadedLevel();
+      if (editing === "level") { // see-through here, so you can still see your level behind it
         ctx.save();
-        ctx.globalAlpha = 0.35;
-        const lv = parked.level;
-        for (let y = 0; y < lv.length; y++) {
-          for (let x = 0; x < w; x++) if (lv[y][x] !== AIR) drawTile(ctx, overOf(lv[y][x]) || lv[y][x], x * TS, y * TS, TS, animT, false);
-        }
+        ctx.globalAlpha = 0.45;
+        drawFrontLayer(ctx, parked.front, 0, w - 1, 0, grid.length - 1, TS, 0, animT);
         ctx.restore();
       }
 
@@ -5981,7 +6016,7 @@
     BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA,
     CHASE_SPEED, CHEST, CHEST_OPEN, clamp, CLIMB_V, CLIMBABLE, COBWEB, COIN_VALUE, CONCRETES,
     COYOTE, CRASH, crashArenaGrid, crashBgOf, CRITTERS, CUT_END, dailyLevelDone, dailyNote,
-    dayKey, DEEP_PORTAL, DOOR_REACH, DOOR_SWING, drawBackLayer, drawCone, drawExplosion,
+    dayKey, DEEP_PORTAL, DOOR_REACH, DOOR_SWING, drawBackLayer, drawFrontLayer, drawCone, drawExplosion,
     drawMiniQuarter, drawPlayer, drawTile, drawTree, EFFECT_TIME, el, ELEV_DOOR,
     ELEV_DOOR_OPEN, ELEVATOR, ELEVATOR_BOOST, ENDER_AHEAD, ENDER_BULLET_SPEED, ENDER_NOTICE,
     ENTER, ENTER_DONE, FALL_ACCEL, FALL_MAX, FALL_PUSH, FAN, findSpawn, firstPotion, MINI_MOBS, tinyArenaGrid, tinyCopy, tinyDrawn, tinySpot, TREE_H, TREE_W, FIREBALL_SPEED, FLIP,
@@ -6072,6 +6107,7 @@
     const home = { template: S.template, width: S.width, spawn: S.spawn, looks: S.looks };
     // the level's background layer (just for looks), the level's size
     P.backGrid = level.back ? fitLayer(rowsToGrid(level.back), S.width, S.template.length) : null;
+    P.frontGrid = level.front ? fitLayer(rowsToGrid(level.front), S.width, S.template.length) : null; // and its foreground
 
     // The play screen (his and Adam's pick, 2026-12-18, from a ChatGPT mockup):
     // one slim bar on top (name, Level i of n, counters, Pause, Fullscreen), a

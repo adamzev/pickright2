@@ -18,7 +18,7 @@
 window.BDPlayTiny = (S, P, BD) => {
   "use strict";
   const {
-    AIR, Art, baseOf, clamp, CRITTERS, drawBackLayer, drawTile, drawTree, ELEV_DOOR, firstPotion, GROW_POTION, H, isDoor, isHidden, isMob, isSolid, makeCritter, MINI_MOBS, JUMP_V, noteKey, overOf, PLAYER_H, PLAYER_W, POTION, TILES,
+    AIR, Art, baseOf, clamp, CRITTERS, drawBackLayer, drawFrontLayer, drawTile, drawTree, ELEV_DOOR, firstPotion, GROW_POTION, H, isDoor, isHidden, isMob, isSolid, makeCritter, MINI_MOBS, JUMP_V, noteKey, overOf, PLAYER_H, PLAYER_W, POTION, TILES,
     tinyArenaGrid, TINY_BG, tinyCopy, tinyDrawn, TINY_PX, tinySpot, TREE, TREE_H, TREE_W
   } = BD;
   const { canvas, ctx, level, setFree, TS, VIEW_COLS } = P;
@@ -407,12 +407,15 @@ window.BDPlayTiny = (S, P, BD) => {
     return S.zoom <= 0.3;
   };
   // the level's background blocks, giant too
-  const drawTinyBack = () => {
+  const drawTinyBack = () => drawGiant(P.backGrid, drawBackLayer);
+  // and its foreground blocks
+  const drawTinyFront = () => drawGiant(P.frontGrid, drawFrontLayer);
+  const drawGiant = (layer, draw) => {
     const at = S.tiny.at, k = TS * PX;
-    if (!at || !P.backGrid) return;
+    if (!at || !layer) return;
     ctx.save();
     ctx.translate(0, -at.y * k);
-    drawBackLayer(ctx, P.backGrid, Math.floor(S.camX / PX) + at.x, Math.ceil((S.camX + VIEW_COLS / S.zoom) / PX) + at.x,
+    draw(ctx, layer, Math.floor(S.camX / PX) + at.x, Math.ceil((S.camX + VIEW_COLS / S.zoom) / PX) + at.x,
       Math.floor(S.camY / PX) + at.y, Math.ceil((S.camY + H / S.zoom) / PX) + at.y + 1, k, -(S.camX + at.x * PX) * TS, S.time);
     ctx.restore();
   };
@@ -474,5 +477,5 @@ window.BDPlayTiny = (S, P, BD) => {
     }
   };
 
-  return { addPotion, drawFar, drawPixel, drawPotions, drawTinyBack, leaveTiny, levelCamX, resetPotions, startTiny, tinyStep };
+  return { addPotion, drawFar, drawPixel, drawPotions, drawTinyBack, drawTinyFront, leaveTiny, levelCamX, resetPotions, startTiny, tinyStep };
 };

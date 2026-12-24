@@ -7,7 +7,7 @@ window.BDPlayDraw = (S, P, BD) => {
   "use strict";
   const {
     AIR, arenaBgOf, Art, baseOf, bgOf, BLINK_TIME, blinkOn, BOSS_PX, BOSS_TOP, CAT_LOOK,
-    CAT_MOB, CAT_MOBS, clamp, crashBgOf, DOOR_SWING, drawBackLayer, drawCone, drawExplosion,
+    CAT_MOB, CAT_MOBS, clamp, crashBgOf, DOOR_SWING, drawBackLayer, drawFrontLayer, drawCone, drawExplosion,
     drawMiniQuarter, drawPlayer, drawTile, drawTree, el, ELEV_DOOR, ELEV_DOOR_OPEN, FAN,
     FLIP, FLOWED, FLYING_PETS, GALAXY_H, GALAXY_LOOK, GALAXY_W, GHOST_EVERY, GLITCH_COLORS,
     GLITCH_SIZE, GLITCH_STONE, glitchLookOn, H, HEALTH_MAX, isDoor, isHidden, isLogged,
@@ -904,6 +904,11 @@ window.BDPlayDraw = (S, P, BD) => {
       ctx.fillRect((p.x - S.camX) * TS, p.y * TS, ps, ps);
     }
     ctx.globalAlpha = 1;
+    // the foreground layer, over you and everything else in the level itself
+    if (S.tiny) P.drawTinyFront();
+    else if (P.frontGrid && !S.inBoss && !S.sift && !S.box && !S.mini && !S.zombie) {
+      drawFrontLayer(ctx, P.frontGrid, startX - 1, endX + 1, startY, endY + 3, TS, -S.camX * TS, S.time);
+    }
     if (lifted) ctx.restore();
     if (z !== 1) ctx.restore();
 

@@ -247,7 +247,7 @@
   const understands = (got) => { const ok = !!openBorrowed(got); giveBack(); return ok; };
   // A level saved here by a newer version (the game was switched back to an
   // older one): are there parts or blocks in it this version would drop?
-  const FINE = ["sid", "statId", "notes", "back"];
+  const FINE = ["sid", "statId", "notes", "back", "front"];
   const isNewer = (raw) => {
     try {
       const has = (v) => v != null && v !== "" && (typeof v !== "object" || Object.keys(v).length > 0);

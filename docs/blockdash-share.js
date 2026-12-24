@@ -41,7 +41,7 @@
   const REPORTED_KEY = "blockdash_reported_v1"; // ids of gallery levels this player reported: once each
   // every grid a level can have
   // the level, its background layer, and every boss arena, place and dimension (PLACES in blockdash.js)
-  const gridsOf = () => ["rows", "back", ...window.BDGame.PLACES.map((p) => p.field)];
+  const gridsOf = () => ["rows", "back", "front", ...window.BDGame.PLACES.map((p) => p.field)];
 
   const G = () => window.BDGame;
   const Art = () => window.BDArt;
