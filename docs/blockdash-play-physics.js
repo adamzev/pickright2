@@ -212,6 +212,7 @@ window.BDPlayPhysics = (S, P, BD) => {
     if (S.state === "code0in") { P.updateCode0Intro(dt); return; }
     if (S.state === "armageddon") { P.updateArmageddon(dt); return; }
     if (S.state === "essence") { P.updateEssence(dt); return; }
+    if (S.state === "untech") { P.updateUntech(dt); return; }
     if (S.state === "link" || S.state === "code") { P.updateCode(dt); return; }
     if (S.state === "cut") { updateCut(dt); return; }
     if (S.state === "zombie") { P.updateZombieIntro(dt); return; }
@@ -514,7 +515,7 @@ window.BDPlayPhysics = (S, P, BD) => {
       const [tx, ty] = S.tpSkip.split(",").map(Number);
       if (!(tx >= ix0 && tx <= ix1 && ty >= iy0 && ty <= iy1)) S.tpSkip = null;
     }
-    if (P.touchEssence()) return;
+    if (P.touchEssence() || P.nearCode()) return;
     for (let y = iy0; y <= iy1; y++) {
       for (let x = ix0; x <= ix1; x++) {
         if (x < 0 || x >= S.width || y < 0 || y >= S.grid.length) continue;
@@ -782,6 +783,6 @@ window.BDPlayPhysics = (S, P, BD) => {
   };
 
   return {
-    pressJump, solidAt, update
+    pressJump, solidAt, onMovingElevator, update
   };
 };

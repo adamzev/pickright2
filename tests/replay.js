@@ -105,6 +105,7 @@ function boot(profile) {
   w.HTMLCanvasElement.prototype.toDataURL = () => "data:,";
 
   code.forEach((c, i) => w.eval(c + "\n//# sourceURL=" + scripts[i]));
+  w.BDEffects.warn = () => false; // the flashing-lights warning would wait for a click
   prefix = "cv";
   log = []; // drawing done while loading isn't part of play
   return {

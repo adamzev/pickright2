@@ -17,7 +17,7 @@ window.BDPlayHazards = (S, P, BD) => {
     PLAT_SIDE, PLAT_STEP, PLAT_UPDOWN, PLAYER_H, PLAYER_W, PUSH, RED_ENERGY, REINFORCED,
     SHOOT_EVERY, SHOVE, SKELETON, SKELETON_SHOOT, SKELETON_SPEED, SLIME_MOB, SLIME_SIZES,
     SOLDIER_BLAST, SOLDIER_FUSE, SOLDIER_SPEED, SPAWN_EVERY, TELEPORT, TNT_SOLDIER, toast,
-    UP_DEFAULT, UP_LIFT, UP_LIFT_SHORT, UP_SPEED, VAC_DIRT, VAC_ESCAPE, VAC_FAN, VAC_HP,
+    UP_DEFAULT, UP_DOOR, UP_LIFT, UP_LIFT_SHORT, UP_SPEED, VAC_DIRT, VAC_ESCAPE, VAC_FAN, VAC_HP,
     VAC_LOW, VAC_PULL, VAC_REACH, VAC_SUCK, VACUUM, VILLAGER, VILLAGER_SPEED, WATCH_CYCLE,
     WATCH_OPEN, WIRE, ZOMBIE_TRAP, ZOMBIE_TRAP_USED
   } = BD;
@@ -612,7 +612,7 @@ window.BDPlayHazards = (S, P, BD) => {
     }
     return false;
   };
-  const isUpLift = (ch) => baseOf(ch || AIR) === UP_LIFT || baseOf(ch || AIR) === UP_LIFT_SHORT;
+  const isUpLift = (ch) => [UP_LIFT, UP_LIFT_SHORT, UP_DOOR].includes(baseOf(ch || AIR));
   // Lifts out every Up elevator block joined to (x, y) as one rising elevator.
   const startRise = (x, y) => {
     const blocks = [], seen = new Set([noteKey(x, y)]), todo = [[x, y]];
@@ -621,7 +621,10 @@ window.BDPlayHazards = (S, P, BD) => {
       const ch = S.grid[cy][cx];
       blocks.push({ x: cx, y: cy, ch });
       // a short one goes as far as its number says (the shortest one in the group wins)
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const beside = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      if (baseOf(ch) === UP_DOOR) beside.push([1, -1], [-1, -1], [0, -2]); // its top half touches things too
+      else beside.push(...[[1, 1], [-1, 1], [0, 2]].filter(([dx, dy]) => S.grid[cy + dy] && baseOf(S.grid[cy + dy][cx + dx] || AIR) === UP_DOOR));
+      for (const [dx, dy] of beside) {
         const nx = cx + dx, ny = cy + dy, k = noteKey(nx, ny);
         if (seen.has(k) || !S.grid[ny] || !isUpLift(S.grid[ny][nx])) continue;
         seen.add(k);
@@ -633,8 +636,18 @@ window.BDPlayHazards = (S, P, BD) => {
       S.grid[b.y][b.x] = AIR;
       if (baseOf(b.ch) === UP_LIFT_SHORT) far = Math.min(far, +P.notes[noteKey(b.x, b.y)] || UP_DEFAULT);
     }
+    // A door shuts. It's two squares tall, so its top half rises as a block of
+    // its own (half: the bottom one draws both, and is the one that lands). If
+    // you're in the doorway, you step in first.
+    const p = S.player, mid = blocks.reduce((sum, b) => sum + b.x + 0.5, 0) / blocks.length;
+    for (const b of blocks.filter((d) => baseOf(d.ch) === UP_DOOR)) {
+      blocks.push({ x: b.x, y: b.y - 1, ch: b.ch, half: true });
+      if (p && p.x < b.x + 1 && p.x + PLAYER_W > b.x && p.y < b.y + 1 && p.y + PLAYER_H > b.y - 1) {
+        p.x = mid > b.x + 0.5 ? b.x + 1.01 : b.x - PLAYER_W - 0.01;
+      }
+    }
     const ys = blocks.map((b) => b.y);
-    S.risers.push(...blocks.map((b) => ({ x: b.x, y: b.y, ch: b.ch, elevator: true, up: true, group: blocks, top: Math.min(...ys), from: b.y })));
+    S.risers.push(...blocks.map((b) => ({ x: b.x, y: b.y, ch: b.ch, half: b.half, elevator: true, up: true, group: blocks, top: Math.min(...ys), from: b.y })));
     blocks.far = far;
     blocks.moved = 0;
   };
@@ -716,7 +729,7 @@ window.BDPlayHazards = (S, P, BD) => {
         // stopped: blocks again, where they ended up
         for (const r of mine) {
           const at = Math.round(r.y);
-          if (at >= 0 && S.grid[at] && S.grid[at][r.x] === AIR) S.grid[at][r.x] = r.ch;
+          if (!r.half && at >= 0 && S.grid[at] && S.grid[at][r.x] === AIR) S.grid[at][r.x] = r.ch;
           r.done = true;
         }
       }
@@ -859,8 +872,9 @@ window.BDPlayHazards = (S, P, BD) => {
         const ch = S.grid[y][x];
         const kind = baseOf(ch);
         if (kind !== GLITCH_IRON && kind !== LIFT && kind !== ELEV_DOOR) continue;
-        // resting on something, or on an opened Elevator door (that counts as the floor it landed on)
-        if (P.solidAt(x, y + 1) || (S.grid[y + 1] && S.grid[y + 1][x] === ELEV_DOOR_OPEN)) continue;
+        // resting on something, or on an opened Elevator door (that counts as the
+        // floor it landed on; its letter is in its bottom square, so its top is one higher)
+        if (P.solidAt(x, y + 1) || [1, 2].some((d) => S.grid[y + d] && S.grid[y + d][x] === ELEV_DOOR_OPEN)) continue;
         S.grid[y][x] = AIR;
         S.fallers.push({ x, y, vy: 0, ch, elevator: kind !== GLITCH_IRON, tall: kind === ELEV_DOOR });
       }
@@ -871,6 +885,7 @@ window.BDPlayHazards = (S, P, BD) => {
     const fastNow = S.holding && S.fallers.some((f) => f.elevator && f.x < p.x + PLAYER_W && f.x + 1 > p.x &&
       Math.abs(p.y + PLAYER_H - (f.tall ? f.y - 1 : f.y)) < 0.1);
     for (const f of S.fallers) {
+      if (f.done) continue; // it just landed with the rest of its elevator (or it would land twice, one square up)
       const fast = fastNow && f.elevator;
       f.vy = fast ? Math.min(f.vy + FALL_ACCEL * 4 * dt, FALL_MAX * ELEVATOR_BOOST)
         : f.vy > FALL_MAX ? Math.max(FALL_MAX, f.vy - FALL_ACCEL * 4 * dt) : Math.min(f.vy + FALL_ACCEL * dt, FALL_MAX);

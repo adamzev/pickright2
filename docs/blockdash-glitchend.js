@@ -29,7 +29,7 @@
   .glitch-end button, .glitch-end button:hover, .glitch-end button:disabled { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); margin: 0; padding: 0;
     border: 0; background: transparent; box-shadow: none; opacity: 1; cursor: pointer; touch-action: manipulation; }
   .glitch-end button:focus-visible { outline: 3px solid #52eee5; outline-offset: 4px; }
-  @media (prefers-reduced-motion: reduce) { .glitch-end, .glitch-end main { transition: none; } }`;
+  .calm .glitch-end, .calm .glitch-end main { transition: none; }`;
   let styled = false;
 
   const paths = GLYPHS.map((s) => s.match(/../g).map((hex, y) => {
@@ -142,7 +142,7 @@
       btn.style.width = 560 * scale + "px";
       btn.style.height = Math.max(44, 136 * scale) + "px";
     };
-    const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = window.BDEffects.calm();
     const timer = setInterval(() => {
       if (document.hidden || still || !main.classList.contains("on")) return;
       t = (t + 1) % 48;

@@ -150,7 +150,7 @@
     const place = () => { road.replaceChild(picture(Art.SPRITES[block]), road.children[n]); n++; show(); };
     show();
     // the last one never goes in
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) while (n < BLOCKS - 1) place();
+    if (window.BDEffects.calm()) while (n < BLOCKS - 1) place();
     const timer = n < BLOCKS - 1 ? setInterval(() => {
       if (!page.isConnected || n >= BLOCKS - 1) { clearInterval(timer); return; }
       place();

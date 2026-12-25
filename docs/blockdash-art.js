@@ -1268,6 +1268,13 @@ window.BDArt = (() => {
     "ffmmmmmkkmmmmmff",
     "ffmmmmmkkmmmmmff",
   ], { f: "#3a3a44", m: "#9a9aa8", l: "#c9c9d6", k: "#2a2a30", y: "#ffd54a", g: "#6dff7a" });
+  // the Up elevator door: the same, with a green up arrow over the gap
+  const upDoor = mk(16, 32, (c) => {
+    c.drawImage(elevDoor, 0, 0);
+    c.fillStyle = "#2a2a30"; c.fillRect(4, 5, 8, 8);
+    c.fillStyle = "#6dff7a";
+    [[7, 6, 2], [6, 7, 4], [5, 8, 6], [7, 9, 2], [7, 10, 2], [7, 11, 2]].forEach(([x, y, w]) => c.fillRect(x, y, w, 1));
+  });
   // the Elevator door, slid open (its light turns green)
   const elevDoorOpen = paintMap([
     "ffffggggggggffff",
@@ -3163,6 +3170,45 @@ window.BDArt = (() => {
     "................",
     "................",
   ], { k: "#2a2440", p: "#6a4fc4", w: "#f4f0ff", r: "#ff3b3b", b: "#6ab8ff", g: "#3dff6e", c: "#21e6ff", m: "#ff2bd6" });
+  // Computer screen (his design): the palette's little picture; in the level it's
+  // drawn big, by drawScreen in blockdash.js
+  const screenMark = paintMap([
+    "................",
+    ".ffffffffffffff.",
+    ".fssssssssssssf.",
+    ".fsggsgsggsgssf.",
+    ".fssssssssssssf.",
+    ".fsssmmssssssscc",
+    ".fsGGsGGsGGsGGf.",
+    ".fsGssGsssGssGf.",
+    ".fsGGsGGsGGsGGf.",
+    "mfssGssGsGsssGf.",
+    ".fsGGsGGsGGsGGf.",
+    ".ffffffffffffrf.",
+    "......dddd......",
+    "......dddd......",
+    "....dddddddd....",
+    "................",
+  ], { f: "#8b8f9c", d: "#5c606e", s: "#06160d", g: "#1f9c48", G: "#3dff6e", r: "#ff3b3b", c: "#21e6ff", m: "#ff2bd6" });
+  // Secret code screen: the same in gold
+  const codeMark = paintMap([
+    "................",
+    ".ffffffffffffff.",
+    ".fssssssssssssf.",
+    ".fsggsgsggsgssf.",
+    ".fssssssssssssf.",
+    ".fsssmmssssssscc",
+    ".fsGGsGGsGGsGGf.",
+    ".fsGssGsssGssGf.",
+    ".fsGGsGGsGGsGGf.",
+    "mfssGssGsGsssGf.",
+    ".fsGGsGGsGGsGGf.",
+    ".ffffffffffffrf.",
+    "......dddd......",
+    "......dddd......",
+    "....dddddddd....",
+    "................",
+  ], { f: "#e0b030", d: "#8a6414", s: "#06160d", g: "#1f9c48", G: "#3dff6e", r: "#ff3b3b", c: "#21e6ff", m: "#ff2bd6" });
   // Cutscene block: a film clapper (only the Level Maker shows it)
   const cutsceneMark = paintMap([
     "................",
@@ -4408,6 +4454,7 @@ window.BDArt = (() => {
     "\u0192": fallElevator,
     "\u01a0": elevDoor,
     "\u01a1": elevDoorOpen,
+    "\u0224": upDoor,
     "\u01a2": zombieTrap,
     "\u01a3": zombieTrapUsed,
     zombie: zombie,
@@ -4524,6 +4571,8 @@ window.BDArt = (() => {
     "\u021f": darkestShadow,
     "\u0220": cutsceneMark,
     "\u0221": linkMark,
+    "\u0222": screenMark,
+    "\u0223": codeMark,
     "\u01fa": signBlock,
     "\u01e0": castleWall,
     "\u01e1": battlements,
@@ -4652,6 +4701,7 @@ window.BDArt = (() => {
     { key: "\u0192", label: "Elevator" },
     { key: "\u01a0", label: "Elevator door" },
     { key: "\u01a1", label: "Elevator door (open)" },
+    { key: "\u0224", label: "Up elevator door" },
     { key: "\u01a2", label: "Zombie trap" },
     { key: "\u01a3", label: "Zombie trap (used)" },
     { key: "zombie", label: "Zombie" },
@@ -4764,6 +4814,8 @@ window.BDArt = (() => {
     { key: "\u021f", label: "Darkest shadow block" },
     { key: "\u0220", label: "Cutscene block" },
     { key: "\u0221", label: "Glitchy link" },
+    { key: "\u0222", label: "Computer screen" },
+    { key: "\u0223", label: "Secret code screen" },
     { key: "\u01fa", label: "Sign" },
     { key: "\u01e0", label: "Castle wall" },
     { key: "\u01e1", label: "Battlements" },
@@ -5737,14 +5789,17 @@ window.BDArt = (() => {
     ctx.fillRect(fx - px * 3, fy - px * 3, px * 6, px * 6);
   };
 
-  const drawBackground = (ctx, kind, W, H, scroll, ts, t, effect) => {
+  // rise: how far up an elevator has taken you, in pixels. The overworld,
+  // mushroom and space ones move down past you by it, near things faster, so
+  // you can tell you're going up.
+  const drawBackground = (ctx, kind, W, H, scroll, ts, t, effect, rise = 0) => {
     if (CUSTOM[kind] && CUSTOM[kind].base === BG_BASE && SPRITES[kind]) {
       // a painted background stays still: as tall as the screen, centred,
       // repeated sideways if the screen is wider than the picture
-      const s = H / BG_H, w = BG_W * s;
+      const s = H / BG_H, w = Math.round(BG_W * s); // (whole pixels, so no thin line shows where it repeats)
       const was = ctx.imageSmoothingEnabled;
       ctx.imageSmoothingEnabled = false;
-      for (let x = (W - w) / 2 - Math.ceil((W - w) / 2 / w) * w; x < W; x += w) ctx.drawImage(SPRITES[kind], x, 0, w, H);
+      for (let x = Math.round((W - w) / 2) - Math.ceil((W - w) / 2 / w) * w; x < W; x += w) ctx.drawImage(SPRITES[kind], x, 0, w, H);
       ctx.imageSmoothingEnabled = was;
       if (effect) {
         ctx.fillStyle = effect === "fast" ? "rgba(255, 190, 60, 0.25)" : "rgba(40, 40, 60, 0.4)";
@@ -5761,7 +5816,14 @@ window.BDArt = (() => {
       }
       return;
     }
-    const groundY = H - ts;
+    const groundY = H - ts, landY = groundY + rise * 0.6; // (the hills sink out of sight)
+    // a cloud, and the ones higher up that come into view as you rise
+    const cloudsAt = (base, rate, span, y, size) => {
+      const down = rise * 0.45;
+      for (let k = Math.max(0, Math.floor((down - H) / 250)); y + down - k * 250 > -120; k++) {
+        drawCloud(ctx, wrapX(base + k * 190, scroll, rate, span, 200), y + down - k * 250, size);
+      }
+    };
     if (kind === "nether") {
       ctx.fillStyle = skyGrad(ctx, H, "#1e0303", "#6a1a0e");
       ctx.fillRect(0, 0, W, H);
@@ -6021,10 +6083,11 @@ window.BDArt = (() => {
       const RATE = 0.2;
       block(0, 0, W, H, "#5a5a64");
       const bw = ts * 1.2, bh = ts * 0.6, off = -(scroll * RATE) % (bw * 2);
+      const first = Math.floor(scroll * RATE / (bw * 2)) * 2 - 1; // counted along the wall, so each brick keeps its colour as it slides by
       for (let row = 0; row * bh < H; row++) {
         const sx = off + (row % 2 ? bw / 2 : 0) - bw;
-        for (let x = sx; x < W + bw; x += bw) {
-          block(x + px / 2, row * bh + px / 2, bw - px, bh - px, (row * 7 + Math.floor((x - off) / bw)) % 5 ? "#6a6a74" : "#727280");
+        for (let i = 0, x = sx; x < W + bw; i++, x += bw) {
+          block(x + px / 2, row * bh + px / 2, bw - px, bh - px, (row * 7 + first + i) % 5 ? "#6a6a74" : "#727280");
         }
       }
       // a stone beam along the ceiling
@@ -6124,9 +6187,8 @@ window.BDArt = (() => {
         ctx.fillRect(x, 0, ts, H);
         ctx.fillStyle = "rgba(160, 100, 60, 0.25)";
         for (let y = ts; y < H - ts * 2; y += ts * 2) {
-          const py = y + (Math.floor(x / ts) % 2) * ts;
-          ctx.fillRect(x + px * 2, py, px * 3, px * 3); // the pad
-          for (let k = 0; k < 3; k++) ctx.fillRect(x + px * (1 + k * 2), py - px * 2, px, px); // toes
+          ctx.fillRect(x + px * 2, y, px * 3, px * 3); // the pad
+          for (let k = 0; k < 3; k++) ctx.fillRect(x + px * (1 + k * 2), y - px * 2, px, px); // toes
         }
       }
       const span = W + 1200;
@@ -6164,9 +6226,11 @@ window.BDArt = (() => {
       // planets, the Earth, and a shooting star now and then
       ctx.fillStyle = skyGrad(ctx, H, "#02010a", "#0a0620");
       ctx.fillRect(0, 0, W, H);
+      // off the bottom, and back in at the top
+      const sink = (y, rate, pad) => (rise ? ((y + pad + rise * rate) % (H + pad * 2)) - pad : y);
       const nspan = W + 600;
       for (const [i, c] of [[0, "rgba(180, 60, 200, 0.16)"], [1, "rgba(60, 120, 230, 0.14)"], [2, "rgba(230, 80, 140, 0.12)"]]) {
-        const nx = wrapX(i * 520 + 120, scroll, 0.06, nspan, 300), ny = H * (0.2 + i * 0.22);
+        const nx = wrapX(i * 520 + 120, scroll, 0.06, nspan, 300), ny = sink(H * (0.2 + i * 0.22), 0.12, 200);
         for (let k = 0; k < 6; k++) {
           ctx.fillStyle = c;
           const r = ts * (2.2 + ((k * 37 + i * 11) % 7) * 0.4);
@@ -6176,7 +6240,7 @@ window.BDArt = (() => {
       const sspan = W + 300;
       for (let i = 0; i < 110; i++) {
         const x = wrapX(i * 89, scroll, 0.05 + (i % 3) * 0.03, sspan, 20);
-        const y = (i * 61) % H;
+        const y = sink((i * 61) % H, 0.15 + (i % 3) * 0.2, 4);
         ctx.globalAlpha = 0.4 + 0.5 * Math.sin(t * 2.5 + i * 1.3);
         ctx.fillStyle = i % 9 ? "#ffffff" : i % 2 ? "#a8d0ff" : "#ffd6f0";
         ctx.fillRect(x, y, i % 6 ? 2 : 3, i % 6 ? 2 : 3);
@@ -6198,7 +6262,7 @@ window.BDArt = (() => {
       };
       const snap = (v) => Math.round(v / px) * px;
       // a big ringed planet, with stripes and a blocky ring
-      const rx = Math.round(wrapX(W * 0.25 + 300, scroll, 0.1, pspan, 300)), ry = Math.round(H * 0.3), rr = snap(ts * 1.6);
+      const rx = Math.round(wrapX(W * 0.25 + 300, scroll, 0.1, pspan, 300)), ry = Math.round(sink(H * 0.3, 0.3, 160)), rr = snap(ts * 1.6);
       blockyBall(rx, ry, rr, "#c98a4a");
       ctx.fillStyle = "#e0a868"; ctx.fillRect(rx - rr + px, ry - snap(rr * 0.4), rr * 2 - px * 2, px * 2);
       ctx.fillStyle = "#a8683a"; ctx.fillRect(rx - rr + px, ry + snap(rr * 0.2), rr * 2 - px * 2, px * 2);
@@ -6210,7 +6274,7 @@ window.BDArt = (() => {
         ctx.fillRect(rx + snap(x), ry + snap(y), px, px);
       }
       // the Earth: blue, with blocky land and a cloud
-      const ex = Math.round(wrapX(W * 0.78 + 300, scroll, 0.08, pspan, 300)), ey = Math.round(H * 0.22), er = snap(ts * 1.1);
+      const ex = Math.round(wrapX(W * 0.78 + 300, scroll, 0.08, pspan, 300)), ey = Math.round(sink(H * 0.22, 0.25, 160)), er = snap(ts * 1.1);
       blockyBall(ex, ey, er + px, "rgba(120, 180, 255, 0.3)");
       blockyBall(ex, ey, er, "#2a6ae0");
       ctx.fillStyle = "#4fb53a";
@@ -6219,7 +6283,7 @@ window.BDArt = (() => {
       ctx.fillStyle = "rgba(255, 255, 255, 0.8)"; ctx.fillRect(ex - px * 5, ey - px * 6, px * 5, px);
       // little planets
       for (const [i, col] of [[0, "#8a6ae0"], [1, "#e06a6a"], [2, "#6ae0c0"]]) {
-        const lx = Math.round(wrapX(i * 640 + W * 0.55 + 120, scroll, 0.14, pspan, 120)), ly = Math.round(H * (0.55 - i * 0.12));
+        const lx = Math.round(wrapX(i * 640 + W * 0.55 + 120, scroll, 0.14, pspan, 120)), ly = Math.round(sink(H * (0.55 - i * 0.12), 0.4, 160));
         blockyBall(lx, ly, snap(ts * (0.35 + i * 0.12)) || px * 2, col);
       }
       // a shooting star every few seconds
@@ -6279,7 +6343,7 @@ window.BDArt = (() => {
       ctx.globalAlpha = 0.6;
       for (let i = 0; i < 5; i++) {
         const size = 100 + (i % 3) * 50;
-        drawCloud(ctx, wrapX(i * 377, scroll, 0.2, span, 200), 20 + ((i * 71) % 90), size);
+        cloudsAt(i * 377, 0.2, span, 20 + ((i * 71) % 90), size);
       }
       ctx.globalAlpha = 1;
       // giant mushrooms on far mycelium hills
@@ -6288,10 +6352,10 @@ window.BDArt = (() => {
         const x = wrapX(i * 230, scroll, 0.35, mspan, 200);
         const h = 70 + ((i * 41) % 60);
         ctx.globalAlpha = 0.75;
-        drawMushroom(ctx, x, groundY, h, 70 + (i % 3) * 20, i % 2 === 0);
+        drawMushroom(ctx, x, landY, h, 70 + (i % 3) * 20, i % 2 === 0);
         ctx.globalAlpha = 1;
       }
-      jagged(ctx, W, groundY + ts * 0.3, -1, scroll, 0.5, 60, 14, 36, 9, "#7a6a80");
+      jagged(ctx, W, landY + ts * 0.3, -1, scroll, 0.5, 60, 14, 36, 9, "#7a6a80");
       // floating spores
       ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
       for (let i = 0; i < 16; i++) {
@@ -6308,16 +6372,16 @@ window.BDArt = (() => {
       const span = W + 400;
       for (let i = 0; i < 7; i++) {
         const size = 110 + (i % 3) * 55;
-        drawCloud(ctx, wrapX(i * 337, scroll, 0.22, span, 200), 20 + ((i * 71) % 110), size);
+        cloudsAt(i * 337, 0.22, span, 20 + ((i * 71) % 110), size);
       }
       const hspan = W + 520;
       for (let i = 0; i < 10; i++) {
         const x = wrapX(i * 260, scroll, 0.5, hspan, 260);
         const hgt = 40 + ((i * 53) % 70);
         ctx.fillStyle = "rgba(72, 116, 58, 0.45)";
-        ctx.fillRect(x, groundY - hgt, 200, hgt + ts);
+        ctx.fillRect(x, landY - hgt, 200, hgt + ts);
         ctx.fillStyle = "rgba(110, 170, 80, 0.45)";
-        ctx.fillRect(x, groundY - hgt, 200, 10);
+        ctx.fillRect(x, landY - hgt, 200, 10);
       }
       return;
     }

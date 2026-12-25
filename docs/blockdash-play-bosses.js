@@ -282,7 +282,7 @@ window.BDPlayBosses = (S, P, BD) => {
 
     if (g.shakeT > 0) {
       g.shakeT -= dt;
-      canvas.style.transform = g.shakeT > 0
+      canvas.style.transform = g.shakeT > 0 && !window.BDEffects.calm()
         ? `translate(${(Math.random() - 0.5) * 12}px, ${(Math.random() - 0.5) * 8}px)` : "";
     }
     if (g.fakeT > 0) {

@@ -21,6 +21,11 @@ window.BDPlayDraw = (S, P, BD) => {
     trail, TS, VIEW_COLS
   } = P;
 
+  const calm = window.BDEffects.calm; // Special effects: low (blockdash-effects.js)
+  // blinking after a hit: on is true while it's hidden (low effects: it never hides)
+  const blink = (on) => !calm() && on;
+  let sparks = 0; // counts them, to pick which ones low effects show
+
   // A cat: asleep (with Zzz), scared (with !), or walking, facing the way it
   // goes, with hearts once it's made friends and a "meow!" when bumped.
   const drawCat = (c) => {
@@ -92,12 +97,12 @@ window.BDPlayDraw = (S, P, BD) => {
         ctx.fillRect((d.x - S.camX) * TS - TS * 0.1, d.y * TS - TS * 0.1, TS * 0.2, TS * 0.15);
       }
     }
-    if (b && b.hurtT > 0 && Math.floor(b.hurtT * 20) % 2) return; // flashes when stomped
+    if (b && b.hurtT > 0 && blink(Math.floor(b.hurtT * 20) % 2)) return; // flashes when stomped
     ctx.save();
     ctx.translate(x + w / 2, y + h);
     ctx.rotate(Math.sin(c.step * 14) * 0.04);
     if (face < 0) ctx.scale(-1, 1); // the art faces right
-    if (b && b.stage === 3) ctx.rotate(Math.sin(S.time * 25) * 0.025); // shaking as it spits dirt
+    if (b && b.stage === 3 && !calm()) ctx.rotate(Math.sin(S.time * 25) * 0.025); // shaking as it spits dirt
     // stage 2: its low battery look (flashing); stage 3: its handle comes down.
     // Both can be repainted in the Art Studio.
     const look = !b ? VACUUM : b.stage === 2 ? (Math.floor(S.time * 3) % 2 ? "vacuumLow" : VACUUM)
@@ -122,6 +127,18 @@ window.BDPlayDraw = (S, P, BD) => {
   };
 
   // --- rendering ---
+  // How far up elevators have taken you, in pixels: the background moves down
+  // past you by that much, so you can tell you're moving even with nothing but
+  // sky around. Going back down undoes it. Teleports on the way don't count.
+  let rise = 0, rideY = null, riseT = 0;
+  const elevatorRise = () => {
+    if (S.time < riseT) rise = 0; // started again
+    riseT = S.time;
+    const y = S.state === "run" && P.onMovingElevator() ? S.player.y : null;
+    if (y !== null && rideY !== null && Math.abs(rideY - y) < 1) rise = Math.max(0, rise + (rideY - y) * TS);
+    rideY = y;
+    return rise;
+  };
   const drawBackground = () => {
     const camX = P.levelCamX(); // (tiny: where that is in the level, so the sky stays the same)
     Art.drawBackground(ctx, S.box ? "box" : S.sift ? "sift" : S.mini ? ({ meteor: "space", pvp: "overworld" }[S.mini.game] || "night")
@@ -129,7 +146,7 @@ window.BDPlayDraw = (S, P, BD) => {
       : S.inBoss ? (S.crash ? crashBgOf(level) : arenaBgOf(level))
       : S.bgNow ? S.bgNow // a Background change block switched it
       : level.zones ? level.zones[Math.floor((camX + VIEW_COLS / 2) / level.zoneW) % level.zones.length]
-      : bgOf(level), canvas.width, canvas.height, camX * TS, TS, S.time, S.effect);
+      : bgOf(level), canvas.width, canvas.height, camX * TS, TS, S.time, S.effect, elevatorRise());
   };
 
   // The ghost: you, tinted glowing blue on a scratch canvas, see-through.
@@ -164,7 +181,7 @@ window.BDPlayDraw = (S, P, BD) => {
   const glitchFx = glitchLookOn();
   const fxCv = el("canvas");
   const drawGlitchFx = (angle, pw, ph) => {
-    if (Math.random() < 0.5) return;
+    if (calm() || Math.random() < 0.5) return;
     fxCv.width = Math.ceil(pw);
     fxCv.height = Math.ceil(ph);
     const f = fxCv.getContext("2d");
@@ -260,11 +277,17 @@ window.BDPlayDraw = (S, P, BD) => {
   const drawGlitch = () => {
     const g = S.boss;
     if (g.gone) return;
+    const still = calm();
     const rnd = () => GLITCH_COLORS[(Math.random() * GLITCH_COLORS.length) | 0];
     // glitched squares: fizzing pixels and a pink outline
     for (const c of g.broken) {
       if (c.fixed) continue;
       for (let i = 0; i < 6; i++) {
+        if (still) { // the same pixels every time, so they don't fizz
+          ctx.fillStyle = GLITCH_COLORS[i % GLITCH_COLORS.length];
+          ctx.fillRect((c.x - S.camX) * TS + (i % 3) * TS * 0.3 + TS * 0.08, c.y * TS + (i > 2 ? 0.55 : 0.15) * TS, TS * 0.25, TS * 0.2);
+          continue;
+        }
         ctx.fillStyle = rnd();
         ctx.fillRect((c.x - S.camX) * TS + Math.random() * TS * 0.75, c.y * TS + Math.random() * TS * 0.8, TS * 0.25, TS * 0.2);
       }
@@ -275,17 +298,17 @@ window.BDPlayDraw = (S, P, BD) => {
     const solid = g.mode === "solid";
     const body = (x, top, real) => {
       const px = (x - S.camX) * TS, py = top * TS, size = GLITCH_SIZE * TS, n = 8, cell = size / n;
-      const seed = Math.floor(S.time * 10);
+      const seed = still ? 0 : Math.floor(S.time * 10);
       ctx.save();
       if (S.state === "bossdown") ctx.globalAlpha = clamp(1.2 - S.downT / 1.8, 0, 1);
-      else if (!solid) ctx.globalAlpha = 0.45 + 0.2 * Math.sin(S.time * 13);
-      else if (real && g.hurtT > 0 && Math.sin(S.time * 40) > 0) ctx.globalAlpha = 0.35;
+      else if (!solid) ctx.globalAlpha = still ? 0.5 : 0.45 + 0.2 * Math.sin(S.time * 13);
+      else if (real && g.hurtT > 0 && (still || Math.sin(S.time * 40) > 0)) ctx.globalAlpha = 0.35;
       for (let yy = 0; yy < n; yy++) {
         for (let xx = 0; xx < n; xx++) {
           const h = (xx * 73 + yy * 151 + seed * 197 + (real ? 0 : 31)) % 97;
           if (h < 12 && !solid) continue; // holes while it's not solid
           ctx.fillStyle = GLITCH_COLORS[h % GLITCH_COLORS.length];
-          const jx = h % 7 === 0 ? (Math.random() - 0.5) * cell : 0;
+          const jx = h % 7 === 0 && !still ? (Math.random() - 0.5) * cell : 0;
           ctx.fillRect(px + xx * cell + jx, py + yy * cell, cell + 1, cell + 1);
         }
       }
@@ -306,10 +329,10 @@ window.BDPlayDraw = (S, P, BD) => {
     body(g.x, g.top, true);
     for (const c of g.clones) body(c.x, c.top, false);
     for (const r of g.rain) {
-      ctx.fillStyle = Math.floor(S.time * 20 + r.x0 * 7) % 2 ? "#ff2bd6" : "#21e6ff";
+      ctx.fillStyle = Math.floor((still ? 0 : S.time * 20) + r.x0 * 7) % 2 ? "#ff2bd6" : "#21e6ff";
       ctx.fillRect((r.x - S.camX) * TS + TS * 0.2, r.y * TS + TS * 0.2, TS * 0.6, TS * 0.6);
     }
-    if (g.shakeT > 0) {
+    if (g.shakeT > 0 && !still) {
       // coloured static all over the screen
       ctx.save();
       ctx.globalAlpha = 0.5;
@@ -320,7 +343,7 @@ window.BDPlayDraw = (S, P, BD) => {
       ctx.restore();
     }
     if (g.rewindFx > 0) {
-      ctx.fillStyle = `rgba(120, 200, 255, ${Math.min(0.5, g.rewindFx).toFixed(2)})`;
+      ctx.fillStyle = `rgba(120, 200, 255, ${Math.min(still ? 0.15 : 0.5, g.rewindFx).toFixed(2)})`;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
   };
@@ -368,7 +391,7 @@ window.BDPlayDraw = (S, P, BD) => {
       zy = PLAINS_PORTAL.y + k * 0.5;
     }
     if (z.phase === "won") return;
-    if (z.hurtT > 0 && Math.floor(z.hurtT * 20) % 2) return; // blinks when stomped
+    if (z.hurtT > 0 && blink(Math.floor(z.hurtT * 20) % 2)) return; // blinks when stomped
     Art.drawSprite(ctx, "zombie", (zx - S.camX) * TS - TS * 0.1, zy * TS, TS * (MOB_W + 0.2), TS * MOB_H);
     // your health: four bars above your head
     if (z.phase === "fight") {
@@ -433,7 +456,7 @@ window.BDPlayDraw = (S, P, BD) => {
         }
       }
     }
-    if (p2.alive && !(p2.safeT > 0 && Math.floor(p2.safeT * 20) % 2)) {
+    if (p2.alive && !(p2.safeT > 0 && blink(Math.floor(p2.safeT * 20) % 2))) {
       Art.drawPlayer(ctx, (p2.x - S.camX) * TS, (p2.y - S.camY) * TS, PLAYER_W * TS, PLAYER_H * TS, 0, "playerGalaxy");
       ctx.fillStyle = "#e2dcf2"; ctx.font = "bold 14px ui-monospace, monospace";
       ctx.textAlign = "center"; ctx.textBaseline = "bottom";
@@ -471,7 +494,7 @@ window.BDPlayDraw = (S, P, BD) => {
   const drawZombieHud = () => {
     const z = S.zombie;
     if (z.phase === "flash") {
-      ctx.fillStyle = `rgba(255, 30, 30, ${(0.55 * (1 - Math.abs(z.t / 0.3 - 1))).toFixed(3)})`;
+      ctx.fillStyle = `rgba(255, 30, 30, ${((calm() ? 0.12 : 0.55) * (1 - Math.abs(z.t / 0.3 - 1))).toFixed(3)})`;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
     if (z.phase === "fight") {
@@ -493,20 +516,20 @@ window.BDPlayDraw = (S, P, BD) => {
       // once it's been hit it shakes and flickers
       const hit = S.cutT > 1.8;
       ctx.save();
-      if (hit && Math.sin(S.time * 50) > 0) ctx.globalAlpha = 0.45;
+      if (hit && (calm() || Math.sin(S.time * 50) > 0)) ctx.globalAlpha = 0.45;
       const flap = 1 + Math.sin(S.time * 14) * 0.12;
-      Art.drawSprite(ctx, "dragon", (d.x - S.camX) * TS + (hit ? Math.sin(S.time * 70) * 5 : 0),
+      Art.drawSprite(ctx, "dragon", (d.x - S.camX) * TS + (hit && !calm() ? Math.sin(S.time * 70) * 5 : 0),
         d.y * TS + (1 - flap) * 9 * px, 32 * px, 18 * px * flap);
       ctx.restore();
     }
     if (b.gone || (S.state === "cut" && S.cutT < 2.8)) return;
     const walking = S.state === "cut" && S.cutT < 4.4;
     const bob = walking ? Math.abs(Math.sin(S.time * 9)) * -5 : Math.sin(S.time * 3) * 2;
-    const shake = S.state === "bossdown" ? Math.sin(S.time * 80) * 5 : 0;
+    const shake = S.state === "bossdown" && !calm() ? Math.sin(S.time * 80) * 5 : 0;
     ctx.save();
     if (S.state === "cut") ctx.globalAlpha = clamp((S.cutT - 2.8) / 0.9, 0, 1);
     else if (S.state === "bossdown") ctx.globalAlpha = clamp(1.2 - S.downT / 1.8, 0, 1);
-    else if (b.hurtT > 0 && Math.sin(S.time * 40) > 0) ctx.globalAlpha = 0.35;
+    else if (b.hurtT > 0 && (calm() || Math.sin(S.time * 40) > 0)) ctx.globalAlpha = 0.35;
     Art.drawSprite(ctx, "boss", (b.x - S.camX) * TS + shake, BOSS_TOP * TS + bob, 24 * px, 32 * px);
     ctx.restore();
 
@@ -556,9 +579,9 @@ window.BDPlayDraw = (S, P, BD) => {
       const y = canvas.height / 2 - 40;
       // drawn three times, a little apart, like a broken screen
       ctx.fillStyle = "#21e6ff";
-      ctx.fillText(text, canvas.width / 2 - 3 + (Math.random() - 0.5) * 4, y);
+      ctx.fillText(text, canvas.width / 2 - 3 + (calm() ? 0 : (Math.random() - 0.5) * 4), y);
       ctx.fillStyle = "#ff2bd6";
-      ctx.fillText(text, canvas.width / 2 + 3 + (Math.random() - 0.5) * 4, y);
+      ctx.fillText(text, canvas.width / 2 + 3 + (calm() ? 0 : (Math.random() - 0.5) * 4), y);
       ctx.fillStyle = "#ffffff";
       ctx.fillText(text, canvas.width / 2, y);
     }
@@ -656,7 +679,7 @@ window.BDPlayDraw = (S, P, BD) => {
     ctx.fillStyle = "#ffffff"; ctx.font = "bold 24px ui-monospace, monospace";
     ctx.fillText("CONSTANTLY CLICK TO GET OUT!", W / 2, by + 30);
     ctx.font = "bold 16px ui-monospace, monospace";
-    ctx.fillStyle = ins.t < 2 ? (Math.floor(S.time * 8) % 2 ? "#ff4a4a" : "#ffffff") : "#ffd54a";
+    ctx.fillStyle = ins.t < 2 ? (calm() || Math.floor(S.time * 8) % 2 ? "#ff4a4a" : "#ffffff") : "#ffd54a";
     ctx.fillText(`spam SPACE!   ⏱ ${Math.ceil(Math.max(0, ins.t))} before the fan gets you`, W / 2, by + 56);
     ctx.fillStyle = "#3a3a48"; ctx.fillRect(bx + 20, by + 70, bw - 40, 14);
     ctx.fillStyle = "#8ff09a"; ctx.fillRect(bx + 20, by + 70, (bw - 40) * along, 14);
@@ -679,15 +702,15 @@ window.BDPlayDraw = (S, P, BD) => {
     const startY = Math.max(0, Math.floor(S.camY) - 1);
     const endY = Math.min(S.grid.length - 1, Math.ceil(S.camY + H / z) + 1);
     if (S.tiny) P.drawTinyBack();
-    else if (P.backGrid && !S.inBoss) drawBackLayer(ctx, P.backGrid, startX, endX, startY, endY, TS, -S.camX * TS, S.time);
+    else if (P.backGrid && !S.inBoss) drawBackLayer(ctx, P.backGrid, startX, endX, startY, endY, TS, -S.camX * TS, S.time, screenClock("back"));
     const far = P.drawFar(); // the Tiny arena from far away, in one go
-    // the big ones, in their own looks: the Infinite hallway behind the level's
+    // the big ones, in their own looks: the Infinite hallway and Computer screen behind the level's
     // blocks, and (further down) the Dark essence over them
-    const bigs = (which) => BD.drawBigs(ctx, S.grid, startX, endX, TS, -S.camX * TS, S.time, { ...which, lookOf: (x, y) => {
+    const bigs = (which) => BD.drawBigs(ctx, S.grid, startX, endX, TS, -S.camX * TS, S.time, { ...which, clock: screenClock("level"), lookOf: (x, y) => {
       const own = S.looks[noteKey(x, y)];
       return own && baseOf(own) === S.grid[y][x] ? own : S.grid[y][x];
     } });
-    bigs({ only: BD.HALLWAY });
+    bigs({ behind: true });
     for (let x = startX; x <= endX; x++) {
       for (let y = startY; y <= endY; y++) {
         const ch = S.grid[y][x];
@@ -702,7 +725,9 @@ window.BDPlayDraw = (S, P, BD) => {
           continue; // drawn below, over the other blocks
         } else if (ch === FLIP && S.flipTraps.some((f) => f.x === x && f.y === y)) {
           // about to flip: it shakes
-          drawTile(ctx, ch, (x - S.camX) * TS + Math.sin(S.time * 60) * TS * 0.06, y * TS, TS, S.time, false);
+          drawTile(ctx, ch, (x - S.camX) * TS + Math.sin(S.time * (calm() ? 12 : 60)) * TS * 0.06, y * TS, TS, S.time, false);
+        } else if (baseOf(ch) === BD.UP_DOOR) { // open until its elevator goes
+          Art.drawSprite(ctx, ELEV_DOOR_OPEN, (x - S.camX) * TS, (y - 1) * TS, TS, TS * 2);
         } else if (isDoor(ch) || baseOf(ch) === ELEV_DOOR || ch === ELEV_DOOR_OPEN) {
           Art.drawSprite(ctx, ch, (x - S.camX) * TS, (y - 1) * TS, TS, TS * 2);
         } else if (isOpenDoor(ch)) {
@@ -748,7 +773,7 @@ window.BDPlayDraw = (S, P, BD) => {
           if (baseOf(ch) === GLITCH_STONE) {
             const left = BLINK_TIME - (S.runT % (2 * BLINK_TIME));
             if (!blinkOn(S.runT)) { ctx.globalAlpha = 0.15; faded = true; }
-            else if (left < 0.25 && Math.floor(left * 16) % 2 === 0) { ctx.globalAlpha = 0.5; faded = true; }
+            else if (left < 0.25 && (calm() || Math.floor(left * 16) % 2 === 0)) { ctx.globalAlpha = 0.5; faded = true; }
           }
           if (ch === BD.PISTON || ch === BD.PISTON_HEAD) {
             // turned to face the way it pushes
@@ -763,7 +788,7 @@ window.BDPlayDraw = (S, P, BD) => {
       }
     }
 
-    bigs({ not: BD.HALLWAY, noLink: S.state === "link" }); // (then drawCode draws it, bigger)
+    bigs({ behind: false, noLink: S.state === "link" }); // (then drawCode draws it, bigger)
 
     // signs' words, over the blocks (blockdash-signs.js)
     window.BDSigns.drawAll(ctx, S.grid, P.notes || {}, TS, BD.SIGN, baseOf, startX - 4, endX + 4, -S.camX * TS);
@@ -795,7 +820,10 @@ window.BDPlayDraw = (S, P, BD) => {
         drawTile(ctx, own && baseOf(own) === there ? own : there, (m.x - S.camX) * TS, next * TS, TS, S.time, false);
       }
     }
-    for (const r of S.risers) drawTile(ctx, r.ch, (r.x - S.camX) * TS, r.y * TS, TS, S.time, false);
+    for (const r of S.risers) {
+      if (baseOf(r.ch) !== BD.UP_DOOR) drawTile(ctx, r.ch, (r.x - S.camX) * TS, r.y * TS, TS, S.time, false);
+      else if (!r.half) Art.drawSprite(ctx, r.ch, (r.x - S.camX) * TS, (r.y - 1) * TS, TS, TS * 2);
+    }
     for (const f of S.fallers) {
       if (f.tall) Art.drawSprite(ctx, f.ch, (f.x - S.camX) * TS, (f.y - 1) * TS, TS, TS * 2);
       else drawTile(ctx, f.ch, (f.x - S.camX) * TS, f.y * TS, TS, S.time, false);
@@ -817,9 +845,9 @@ window.BDPlayDraw = (S, P, BD) => {
     for (const c of S.critters) {
       if (CAT_MOBS.includes(c.kind)) { drawCat(c); continue; }
       if (c.kind === VACUUM) { drawVacuum(c); continue; }
-      if (c.kind === VILLAGER && c.hurtT > 0 && Math.floor(c.hurtT * 20) % 2) continue; // flashes when stomped
+      if (c.kind === VILLAGER && c.hurtT > 0 && blink(Math.floor(c.hurtT * 20) % 2)) continue; // flashes when stomped
       Art.drawSprite(ctx, c.ch, (c.x - S.camX) * TS, c.y * TS, c.w * TS, c.h * TS);
-      if (c.kind === TNT_SOLDIER && c.fuse > 0 && Math.floor(c.fuse * 10) % 2 === 0) {
+      if (c.kind === TNT_SOLDIER && c.fuse > 0 && (calm() || Math.floor(c.fuse * 10) % 2 === 0)) {
         // fizzing: it flashes white faster and faster
         ctx.save();
         ctx.globalAlpha = 0.6;
@@ -841,7 +869,7 @@ window.BDPlayDraw = (S, P, BD) => {
     }
     for (const m of S.mobs) {
       // a corrupted watcher flickers sideways now and then
-      const jit = m.kind === "Q" && Math.sin(S.time * 37 + m.x) > 0.8 ? TS * 0.12 : 0;
+      const jit = m.kind === "Q" && !calm() && Math.sin(S.time * 37 + m.x) > 0.8 ? TS * 0.12 : 0;
       Art.drawSprite(ctx, m.look || m.kind, (m.x - S.camX) * TS - TS * 0.05 + jit, (m.y + MOB_H - 2) * TS,
         TS * 0.9, TS * 2);
       if (m.awake && m.kind !== "N") {
@@ -904,10 +932,12 @@ window.BDPlayDraw = (S, P, BD) => {
         drawHurtPlayer(cx, cy, pw, ph, (S.deadT / POOF_AFTER) * Math.PI / 2);
       }
     }
-    drawGhost();
-    drawTrail();
-    drawPet();
-    if (S.state !== "dead") {
+    if (!P.bare) { // (bare: a photo of just the level, without you and your pet)
+      drawGhost();
+      drawTrail();
+      drawPet();
+    }
+    if (S.state !== "dead" && !P.bare) {
       const k = (S.warp ? clamp((S.warp.t / WARP_TIME - 0.7) / 0.3, 0, 1) : 1) * (S.shrink || 1); // (shrink: a Mysterious potion)
       if (k > 0) {
         const pw = PLAYER_W * TS * k, ph = PLAYER_H * TS * k;
@@ -945,7 +975,7 @@ window.BDPlayDraw = (S, P, BD) => {
           else drawTile(ctx, SWORDS[sword].key, hx, hy, TS * 0.75, 0, false);
         }
         // the shield's bubble, blinking as it runs out
-        if (S.shieldT > 0 && (S.shieldT > 0.6 || Math.floor(S.time * 12) % 2)) {
+        if (S.shieldT > 0 && (calm() || S.shieldT > 0.6 || Math.floor(S.time * 12) % 2)) {
           ctx.strokeStyle = "#9cc4ff";
           ctx.lineWidth = 4;
           ctx.strokeRect((S.player.x - 0.15 - S.camX) * TS, (S.player.y - 0.15) * TS,
@@ -955,6 +985,11 @@ window.BDPlayDraw = (S, P, BD) => {
     }
 
     for (const p of S.particles) {
+      // low effects: a third of the sparks, the same ones for as long as they last
+      if (calm()) {
+        if (p.nth === undefined) p.nth = sparks++;
+        if (p.nth % 3) continue;
+      }
       ctx.globalAlpha = clamp(p.life, 0, 1);
       ctx.fillStyle = p.c;
       const ps = TS * (p.s || 0.16);
@@ -964,13 +999,13 @@ window.BDPlayDraw = (S, P, BD) => {
     // the foreground layer, over you and everything else in the level itself
     if (S.tiny) P.drawTinyFront();
     else if (P.frontGrid && !S.inBoss && !S.sift && !S.box && !S.mini && !S.zombie) {
-      drawFrontLayer(ctx, P.frontGrid, startX - 1, endX + 1, startY, endY + 3, TS, -S.camX * TS, S.time);
+      drawFrontLayer(ctx, P.frontGrid, startX - 1, endX + 1, startY, endY + 3, TS, -S.camX * TS, S.time, screenClock("front"));
     }
     if (lifted) ctx.restore();
     if (z !== 1) ctx.restore();
 
     if (S.warp) {
-      ctx.fillStyle = "rgba(150, 80, 230, " + (0.35 * Math.sin(Math.PI * clamp(S.warp.t / WARP_TIME, 0, 1))).toFixed(3) + ")";
+      ctx.fillStyle = "rgba(150, 80, 230, " + ((calm() ? 0.12 : 0.35) * Math.sin(Math.PI * clamp(S.warp.t / WARP_TIME, 0, 1))).toFixed(3) + ")";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
 
@@ -990,7 +1025,7 @@ window.BDPlayDraw = (S, P, BD) => {
       ctx.fillText("🪽 FLY! hold jump", canvas.width / 2, y);
     }
 
-    if (S.nipT > 0) {
+    if (S.nipT > 0 && !calm()) {
       canvas.style.filter = `hue-rotate(${Math.round((S.time * 300) % 360)}deg) saturate(1.8)`;
       canvas.style.transform = `rotate(${(Math.sin(S.time * 7) * 1.5).toFixed(2)}deg) scale(${(1 + Math.sin(S.time * 5) * 0.015).toFixed(3)})`;
       S.nipShown = true;
@@ -1033,6 +1068,7 @@ window.BDPlayDraw = (S, P, BD) => {
     P.drawDark(); // a sculk sensor heard you
     P.drawEssence(z); // the Dark essence's end animation
     P.drawCode(z); // the Glitchy link and its 1s and 0s
+    P.drawUntech(z); // the Secret code screen, and the 1s and 0s flying out of everything
     P.drawMovie(); // a cutscene's black bars
     P.drawSeep(); // the darkness left from the level before
     if (S.state === "talk") drawDialog();
@@ -1088,7 +1124,75 @@ window.BDPlayDraw = (S, P, BD) => {
       ctx.fillStyle = "#ffffff";
       ctx.fillText(l, W / 2, y, most);
     });
+    const under = canvas.height * 0.42 + (lines.length / 2) * size * 1.5 + 52;
+    // the keys to tell about: one line for the ones you press, one each for the ones you hold
+    const tell = newKeys.filter((k) => !S.creative || k.id === "jump"), press = tell.filter((k) => !k.hold);
+    const rows = [...(press.length ? [{ does: press.map((k) => k.does).join(" OR ") }] : []), ...tell.filter((k) => k.hold)];
+    rows.forEach((r, i) => drawPress(W / 2, under + i * 66, r.does, r.hold));
+    told(tell);
     ctx.restore();
+  };
+
+  // Telling players about keys (Adam's rule): in white under the level's name,
+  // on the first level that needs that key, once on each device. Never while
+  // you're playing: that's too distracting. To teach a new key, add a line here.
+  // does: what it does, after "Space to..."; needs: is it any use in this level?;
+  // hold: you hold it instead of pressing it
+  const levelHas = (...keys) => level.rows.some((r) => [...r].some((ch) => keys.includes(baseOf(ch))));
+  const KEYS = [
+    { id: "jump", does: "JUMP", needs: () => true },
+    { id: "teleport", does: "TELEPORT", needs: () => levelHas("I") }, // the Blink block
+    { id: "elevator", does: "SPEED UP ELEVATORS", hold: true, needs: () => levelHas(BD.LIFT, BD.ELEVATOR, BD.UP_LIFT, BD.UP_LIFT_SHORT) },
+  ];
+  const TOLD_KEY = "blockdash_keys_told"; // the ids this device has been told
+  const toldIds = () => { const v = JSON.parse(localStorage.getItem(TOLD_KEY) || "[]"); return Array.isArray(v) ? v : []; };
+  let newKeys = [];
+  try { const known = toldIds(); newKeys = KEYS.filter((k) => !known.includes(k.id) && k.needs()); } catch (e) { /* can't remember them, so don't keep showing them */ }
+  let saved = false;
+  const told = (keys) => {
+    if (saved || !keys.length) return;
+    saved = true;
+    try { localStorage.setItem(TOLD_KEY, JSON.stringify([...new Set([...toldIds(), ...keys.map((k) => k.id)])])); } catch (e) { /* not saved */ }
+  };
+
+  // Under the name (his pick): how to jump. A Space key, or a pointing hand on
+  // a phone or tablet. y: its middle
+  const touch = !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+  const HAND = ["...##......", "...##......", "...##......", "...####....", "...######..", ".#.#######.",
+    ".#########.", "..########.", "..########.", "...######..", "...######.."];
+  // The Space key (or the hand) and "to jump", say. cx, y: its middle
+  const drawPress = (cx, y, what, hold) => {
+    const words = (touch ? (hold ? "HOLD TO " : "TAP TO ") : "TO ") + what, key = hold ? "HOLD SPACE" : "SPACE", u = 4, gap = 16;
+    ctx.font = '20px "Press Start 2P", ui-monospace, monospace';
+    ctx.textBaseline = "middle";
+    const keyW = Math.ceil(ctx.measureText(key).width) + 36, picW = touch ? HAND[0].length * u : keyW;
+    const all = Math.ceil(picW + gap + ctx.measureText(words).width);
+    const x = Math.round(cx - all / 2);
+    y = Math.round(y);
+    if (touch) {
+      ctx.fillStyle = "#ffd54a";
+      HAND.forEach((row, j) => [...row].forEach((c, i) => { if (c === "#") ctx.fillRect(x + i * u, y + (j - HAND.length / 2) * u, u, u); }));
+    } else {
+      ctx.fillStyle = "#000000"; ctx.fillRect(x, y - 24, keyW, 50);
+      ctx.fillStyle = "#b9b4aa"; ctx.fillRect(x + 4, y - 20, keyW - 8, 42); // the key's front edge
+      ctx.fillStyle = "#f4f0ea"; ctx.fillRect(x + 4, y - 20, keyW - 8, 34);
+      ctx.fillStyle = "#1b1b22"; ctx.textAlign = "center"; ctx.fillText(key, x + keyW / 2, y - 1);
+    }
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#000000"; ctx.fillText(words, x + picW + gap + 3, y + 2);
+    ctx.fillStyle = "#ffffff"; ctx.fillText(words, x + picW + gap, y - 1);
+  };
+
+  // A Computer screen starts to glitch when you get near it, and then stays off.
+  // Only looks: gives how many seconds ago it started (-1: not yet)
+  const SCREEN_NEAR = 5.5; // blocks
+  let screensOn = {}, screenT = 0;
+  const screenClock = (layer) => (x, y) => {
+    if (S.time < screenT) screensOn = {}; // started again: they're all back on
+    screenT = S.time;
+    const k = layer + x + "," + y;
+    if (screensOn[k] === undefined && Math.abs(x + 0.5 - S.player.x) < SCREEN_NEAR) screensOn[k] = S.time;
+    return screensOn[k] === undefined ? -1 : S.time - screensOn[k];
   };
 
   return {

@@ -221,7 +221,8 @@ window.BDPlayLife = (S, P, BD) => {
       ["#4fe0d8", "#b6fffa", "#ffd54a", "#c58bff"]);
     const carried = chain ? chain.carried : 0;
     const runTotal = carried + S.score;
-    const more = chain && chain.i + 1 < chain.count;
+    const lock = chain && chain.nextLock ? chain.nextLock() : ""; // the next group of levels isn't open yet
+    const more = chain && chain.i + 1 < chain.count && !lock;
     const goOn = more ? () => chain.playNext(runTotal) : level.goOn; // (goOn: from the Level Maker's Test)
     if (goOn && S.straightOn) { // (after this frame is finished)
       setTimeout(() => { if (S.state === "win") { P.stop(); window.BD_FROM_DARK = S.stayBlack === true; goOn(); } }, 0);
@@ -230,7 +231,7 @@ window.BDPlayLife = (S, P, BD) => {
 
     const box = el("div", "overlay-msg");
     box.innerHTML =
-      `<div class="big">${more || !chain ? "Level Complete!" : "You Finished!"}</div>` +
+      `<div class="big">${more || lock || !chain ? "Level Complete!" : "You Finished!"}</div>` +
       (galaxyFirst || galaxyPet ? `<div class="big" style="font-size:1.1rem">🌌 You escaped! Unlocked: ${[
         galaxyFirst && armorPic() + " Armor (survive 1 hit every level)", galaxyFirst && "the Galaxy skin",
         galaxyPet && "a mini Galactic Monstrosity pet"].filter(Boolean).join(", ")}. Pick them on the menu!</div>` : "") +
@@ -246,9 +247,10 @@ window.BDPlayLife = (S, P, BD) => {
         ? `<div>In your inventory: ${S.rods} 🪄 · ${S.pearls} 🔮 · ${S.eyes} 👁</div>` : "") +
       (chain && chain.count > 1
         ? `<div class="run-total">Run total: ${runTotal} 💎` +
-          (more ? ` · ${chain.count - chain.i - 1} to go` : ` · all ${chain.count} levels!`) +
+          (more ? ` · ${chain.count - chain.i - 1} to go` : lock ? "" : ` · all ${chain.count} levels!`) +
           `</div>`
-        : "");
+        : "") +
+      (lock ? `<div>${lock}</div>` : "");
     const row = el("div", "row");
     row.style.justifyContent = "center";
     row.style.marginTop = "10px";
@@ -327,6 +329,7 @@ window.BDPlayLife = (S, P, BD) => {
   const blink = (fromX, fromY, tile = "I") => {
     const best = (tile === TELEPORT && linkOf(fromX, fromY)) || nextAhead(tile, fromX, fromY);
     if (!best) return false;
+    if (tile === "I") // no need to be told how any more
     sparkle(S.player.x + PLAYER_W / 2, S.player.y + PLAYER_H / 2, ["#b46bff", "#f4f0ff"]);
     S.player.x = best.x + (1 - PLAYER_W) / 2;
     S.player.y = best.y + (1 - PLAYER_H);

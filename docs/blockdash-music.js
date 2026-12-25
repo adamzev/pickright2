@@ -828,6 +828,18 @@
     frog: (t) => ribbit(t, 57, 0.3),
     parrot: chirp,
     dragon: roar,
+    // for the stories
+    door: (t) => { tone(t, 50, 0, { wave: "triangle", gain: 0.3, decay: 0.08, slide: 46 }); hiss(t, 0.06, 0.15, "bandpass", 900); tone(t + 0.14, 57, 0, { wave: "triangle", gain: 0.15, decay: 0.12, slide: 60 }); },
+    // (no beeps: things in the movie sound like things, his ask)
+    drop: (t) => { hiss(t, 0.05, 0.5, "bandpass", 1100); hiss(t + 0.05, 0.09, 0.35, "lowpass", 600); }, // loot landing in the chest
+    crackle: (t) => { for (let i = 0; i < 9; i++) hiss(t + i * 0.055 + (i % 3) * 0.012, 0.03 + (i % 4) * 0.012, 0.3, "bandpass", 900 + (i * 733) % 2600); }, // the glitchy wall
+    // deep, with a crack and a long rumble over it: small speakers can't play the deep part
+    boom: (t) => {
+      tone(t, 43, 0, { wave: "sine", gain: 1, decay: 1.3, slide: 26 });
+      tone(t, 62, 0, { wave: "triangle", gain: 0.9, decay: 0.7, slide: 34 });
+      hiss(t, 0.3, 1.6, "lowpass", 3200); hiss(t, 1, 1.4, "bandpass", 600); hiss(t, 2, 1.2, "lowpass", 900);
+    },
+    thud: (t) => { tone(t, 52, 0, { wave: "triangle", gain: 0.7, decay: 0.25, slide: 34 }); hiss(t, 0.2, 0.5, "lowpass", 1200); },
   };
 
   const CHAMP_ROOTS = [48, 53, 55, 48]; // C F G C
@@ -1060,6 +1072,7 @@
     // which step you're hearing right now (the playing line in the Music Maker)
     get stepNow() { return playing && ctx ? step - Math.ceil((nextT - ctx.currentTime) / lastD) : -1; },
     get muted() { return muted; },
+    mute: (m) => setMuted(m),
     setMuted,
     VOLUMES,
     get song() { return settings.song; },

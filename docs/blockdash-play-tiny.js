@@ -83,7 +83,7 @@ window.BDPlayTiny = (S, P, BD) => {
   const spread = (ch) => {
     if (isMob(ch)) return { w: 0.9, h: 2, dx: 0.05, dy: -1 };
     if (CRITTERS.includes(baseOf(ch))) { const c = makeCritter(baseOf(ch), 0, 0); return { w: c.w, h: c.h, dx: c.x, dy: c.y }; }
-    return (isDoor(ch) || baseOf(ch) === ELEV_DOOR ? { w: 1, h: 2, dx: 0, dy: -1 }
+    return (BD.isTall(ch) ? { w: 1, h: 2, dx: 0, dy: -1 }
     : baseOf(ch) === TREE ? { w: TREE_W, h: TREE_H, dx: -(TREE_W - 1) / 2, dy: 1 - TREE_H } : { w: 1, h: 1, dx: 0, dy: 0 });
   };
   // the level as it was built, each block with its own look
