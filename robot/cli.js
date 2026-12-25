@@ -11,7 +11,7 @@
 //   --seconds 60       how long to search each level
 //   --every 6          ticks between choices (6 = 1/20 s; 3 finds tighter jumps, slower)
 //   --bag rods=2,pearls=2   start with items in the bag (some levels need them)
-//   --boss             also fight the boss after the End portal (slow; off = stop at the portal)
+//   --boss             also fight the level's bosses (slow; off = stop at the portal). See robot/boss.js
 //   --details          list each level's 3 hardest jumps
 //   --no-difficulty    skip measuring how hard it is (faster)
 //   --save dir         save each level's winning moves (a replay) as JSON in dir
@@ -29,6 +29,7 @@
 const fs = require("fs");
 const path = require("path");
 const { solve, replay } = require("./search");
+const { solveWithBosses } = require("./boss");
 const { boot } = require("./game");
 const { difficulty } = require("./difficulty");
 const { savePoints } = require("./savepoints");
@@ -126,12 +127,14 @@ for (const level of levels) {
     continue;
   }
   if (tty) process.stdout.write(`${level.name.padEnd(28)} 🤖 trying…\r`);
-  let r = solve(lvl, { seconds, every, profile, mode, stopAtBoss: !boss, human });
+  const solver = boss ? solveWithBosses : solve;
+  let r = solver(lvl, { seconds, every, profile, mode, stopAtBoss: !boss, human });
   // Before saying no: once more with choices 3x as often and timers always
   // counted, which finds tight jumps and timing tricks the quick pass merges away.
-  if (!r.beaten) {
+  // (Not if it got to a boss and lost: the way there is fine.)
+  if (!r.beaten && !(boss && r.furthest.inBoss)) {
     if (tty) process.stdout.write(`${level.name.padEnd(28)} 🤖 trying again with finer timing…\r`);
-    const fine = solve(lvl, { seconds, every: Math.max(1, Math.round(every / 3)), profile, mode, stopAtBoss: !boss, exactTime: true, human });
+    const fine = solver(lvl, { seconds, every: Math.max(1, Math.round(every / 3)), profile, mode, stopAtBoss: !boss, exactTime: true, human });
     if (fine.beaten || fine.furthest.x > r.furthest.x) {
       // both passes' tries go on the map
       fine.record.lines.push(...r.record.lines.slice(0, 60000 - fine.record.lines.length));
@@ -142,17 +145,17 @@ for (const level of levels) {
   let verdict;
   if (r.beaten) {
     const check = replay(lvl, r.trace, { profile, mode, stopAtBoss: !boss });
-    verdict = check.state === "win" ? (r.boss ? "✅ beaten (reached the boss portal)" : "✅ beaten")
+    verdict = check.state === "win" ? (r.boss ? "✅ beaten (reached the boss portal)" : boss && r.path.some((p) => p[2]) ? "✅ beaten, boss and all" : "✅ beaten")
       : `⚠️  robot won, but replaying its moves ${check.state === "dead" ? "died" : "didn't finish"} at block ${check.x.toFixed(1)} (game and robot disagree; worth a look)`;
     if (check.state !== "win") fails++;
     else if (!skipSavePoints) {
       if (tty) process.stdout.write(`${level.name.padEnd(28)} 🤖 checking save points…\r`);
-      r.savePoints = savePoints(lvl, r.trace, { profile, mode, stopAtBoss: !boss, human, every, seconds: saveSeconds });
+      r.savePoints = savePoints(lvl, r.trace, { profile, mode, stopAtBoss: true, human, every, seconds: saveSeconds });
       if (r.savePoints.some((p) => !p.ok)) fails++;
     }
     else if (!skipDifficulty) {
       if (tty) process.stdout.write(`${level.name.padEnd(28)} 🤖 measuring difficulty…\r`);
-      const d = difficulty(lvl, r.trace, { profile, mode, stopAtBoss: !boss });
+      const d = difficulty(lvl, r.trace, { profile, mode, stopAtBoss: true });
       r.difficulty = d;
       if (d.jumps.length) {
         const h = d.hardest[0];

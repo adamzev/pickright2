@@ -241,8 +241,7 @@ function searchFrom(player, w, start, opts) {
     node.snap = null;
   }
   if (!end && !heap.size && tries < maxTries) reason = "ran out of things to try";
-  return { end, best, tries, reason, t0 };
-
+  return { end, best, tries, reason, t0, trace: (n) => traceOf(end || best, n) };
 }
 
 function clickReload(w) {
@@ -309,4 +308,4 @@ function replay(level, trace, opts = {}) {
   return out;
 }
 
-module.exports = { solve, replay, searchFrom };
+module.exports = { solve, replay, searchFrom, clickReload };
