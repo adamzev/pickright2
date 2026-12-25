@@ -185,7 +185,7 @@
       const draw = () => {
         const now = pickedKey();
         const keys = recent.concat(HOTBAR_START.filter((k) => !recent.includes(k)))
-          .filter((k) => p.palItems[k] && p.palItems[k].querySelector("canvas"))
+          .filter((k) => p.palItems[k] && p.palItems[k].querySelector("canvas") && !p.palItems[k].classList.contains("pack-hide"))
           .slice(0, HOTBAR_SIZE);
         hotbar.innerHTML = "";
         for (const k of keys) {

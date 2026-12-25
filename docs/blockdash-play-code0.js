@@ -27,7 +27,9 @@ window.BDPlayCode0 = (S, P, BD) => {
   const RAIN_AHEAD = 7.5 * (H / RAIN_FALL);
   const CAPE_KEY = "blockdash_cape_v1";
   const capeOwned = () => { try { return localStorage.getItem(CAPE_KEY) === "1"; } catch (e) { return false; } };
-  S.cape = capeOwned();
+  // the Cape button on the Me page (blockdash.js) turns it off and on
+  const capeWorn = () => { try { return capeOwned() && localStorage.getItem("blockdash_cape_on") !== "0"; } catch (e) { return false; } };
+  S.cape = capeWorn();
 
   const [SLIME, SKELETON, SOLDIER] = CRITTERS;
 
@@ -261,17 +263,69 @@ window.BDPlayCode0 = (S, P, BD) => {
     ctx.fillRect(tail, y + h * (0.45 + flap * 0.05), px * (2 + flap), h * 0.4);
   };
 
+  // Where the cape goes on a look drawn low down, on four legs, like the cats:
+  // { back, neck } in the picture's own pixels, or null for one standing up.
+  let capeFit = null; // { sprite, spot }, worked out once for each look
+  const catCapeSpot = (sprite) => {
+    if (!S.cape) return null; // no cape to fit
+    if (capeFit && capeFit.sprite === sprite) return capeFit.spot;
+    const w = sprite && (sprite.width || sprite.naturalWidth), h = sprite && (sprite.height || sprite.naturalHeight);
+    if (!w || !h) return null; // not loaded yet
+    let spot = null;
+    try {
+      const cv = document.createElement("canvas");
+      cv.width = w;
+      cv.height = h;
+      const c = cv.getContext("2d");
+      c.drawImage(sprite, 0, 0);
+      const px = c.getImageData(0, 0, w, h).data;
+      const solid = (x, y) => px[(y * w + x) * 4 + 3] > 40;
+      let left = w, right = -1, top = h, bottom = -1;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (solid(x, y)) {
+        left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+      }
+      if (right >= 0 && bottom - top + 1 < h * 0.65) {
+        const mid = Math.round(left + (right - left) * 0.45);
+        let back = top;
+        while (back < bottom && !solid(mid, back)) back++;
+        spot = { back, neck: Math.round(left + (right - left) * 0.68), w, h };
+      }
+    } catch (e) { /* can't read the picture: the usual cape */ }
+    capeFit = { sprite, spot };
+    return spot;
+  };
+  // The cat's cape: tied at the neck, lying along its back, the end flapping
+  // out behind. It turns with the cat. True if it drew one.
+  const drawCatCape = (sprite, x, y, w, h, rot) => {
+    const at = catCapeSpot(sprite);
+    if (!at) return false;
+    const u = w / at.w, v = h / at.h, flap = Math.floor(S.time * 8) % 2;
+    ctx.save();
+    ctx.translate(x + w / 2, y + h / 2);
+    ctx.rotate(rot);
+    ctx.translate(-w / 2, -h / 2);
+    const box = (bx, by, bw, bh, col) => { ctx.fillStyle = col; ctx.fillRect(bx * u, by * v, bw * u, bh * v); };
+    const { neck, back } = at;
+    box(neck - 9 - flap, back - 1 - flap, 4 + flap, 2, "#d1402f"); // the end, flapping
+    box(neck - 9 - flap, back + 1 - flap, 3 + flap, 1, "#a8291f");
+    box(neck - 6, back - 1, 6, 2, "#d1402f"); // along the back
+    box(neck - 6, back + 1, 6, 1, "#a8291f");
+    box(neck - 1, back - 1, 1, 3, "#ffd54a"); // the clasp at the neck
+    ctx.restore();
+    return true;
+  };
+
   const winCode0 = () => {
     const c = S.code0;
     if (!c || c.phase !== "epic") return null;
     const first = !capeOwned();
     try { localStorage.setItem(CAPE_KEY, "1"); } catch (e) { /* ignore */ }
-    S.cape = true;
+    S.cape = capeWorn();
     return { gems: c.gems || 0, capeFirst: first };
   };
 
   return {
-    code0Lost, drawCape, drawCode0Over, drawCode0World, enterCode0, startCode0, updateArmageddon,
+    code0Lost, catCapeSpot, drawCape, drawCatCape, drawCode0Over, drawCode0World, enterCode0, startCode0, updateArmageddon,
     updateCode0, updateCode0Intro, updateMonstrosity, winCode0,
   };
 };

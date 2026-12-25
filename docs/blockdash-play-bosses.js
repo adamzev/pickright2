@@ -28,16 +28,34 @@ window.BDPlayBosses = (S, P, BD) => {
     enterArena(arenaGrid(level[fightField("arena", x == null ? 1 : fightAt(P.notes, x, y))], arenaBgOf(level)));
   };
 
+  // Every block that leads to the same fight as the one at x, y: the ones it
+  // touches (a wall of crash blocks is one doorway), and any with its number.
+  const sameFight = (x, y) => {
+    const t = S.template, kind = baseOf(t[y][x]), n = fightAt(P.notes, x, y), cells = [], seen = new Set();
+    const add = (cx, cy) => {
+      if (!t[cy] || t[cy][cx] === undefined || baseOf(t[cy][cx]) !== kind || seen.has(cx + "," + cy)) return;
+      seen.add(cx + "," + cy);
+      cells.push([cx, cy]);
+    };
+    add(x, y);
+    t.forEach((row, cy) => row.forEach((c, cx) => { if (fightAt(P.notes, cx, cy) === n) add(cx, cy); }));
+    for (let i = 0; i < cells.length; i++) { // (it grows as it goes)
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) add(cells[i][0] + dx, cells[i][1] + dy);
+    }
+    return { cells, has: (cx, cy) => seen.has(cx + "," + cy) };
+  };
+
   // A level can have several boss fights (his design). Beating one that isn't
   // the last brings you back to the level, just past its block, which is used
   // up; the last one wins the level. So the level is put aside on the way in.
   const keepLevel = (x, y) => {
     S.bossBack = null;
     if (x == null) return;
-    const later = S.template.some((row) => row.some((c, cx) => cx > x && [ "G", CRASH, ZOMBIE_TRAP].includes(baseOf(c))));
+    const mine = sameFight(x, y);
+    const later = S.template.some((row, cy) => row.some((c, cx) => cx > x && !mine.has(cx, cy) && [ "G", CRASH, ZOMBIE_TRAP].includes(baseOf(c))));
     if (!later) return;
     S.bossBack = { template: S.template, looks: S.looks, width: S.width, spawn: S.spawn, grid: S.grid.map((r) => r.slice()),
-      x, y, bg: S.bgNow, yarn: S.yarnGot, free: S.free };
+      x, y, cells: mine.cells, bg: S.bgNow, yarn: S.yarnGot, free: S.free };
   };
   const backFromBoss = () => {
     const b = S.bossBack;
@@ -46,7 +64,8 @@ window.BDPlayBosses = (S, P, BD) => {
     S.crash = false;
     S.boss = null;
     ({ template: S.template, looks: S.looks, width: S.width, spawn: S.spawn } = b);
-    b.grid[b.y][b.x] = AIR; // used up: it won't send you in again
+    for (const [cx, cy] of b.cells) if (baseOf(b.grid[cy][cx]) === baseOf(b.template[cy][cx])) b.grid[cy][cx] = AIR; // used up: they won't send you in again
+    b.grid[b.y][b.x] = AIR;
     S.checkpoint = { x: b.x + 1, y: b.y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys,
       fish: S.fish, grid: b.grid, bg: b.bg, yarn: b.yarn };
     S.bossesBeaten = (S.bossesBeaten || 0) + 1;
@@ -109,6 +128,7 @@ window.BDPlayBosses = (S, P, BD) => {
     S.boss.stage = (S.boss.stage + 1) % 3;
     S.boss.t = BOSS_STAGE;
     S.boss.spawnT = 0.9;
+    if (S.boss.stage === 1) S.boss.open = true; // one stomp for each climb
     setPlats(S.boss.stage === 1);
     S.bullets = S.bullets.filter((b) => !b.straight); // its stars don't outlive the shooter stage
   };
@@ -762,6 +782,7 @@ window.BDPlayBosses = (S, P, BD) => {
     return false;
   };
 
+  const THROW_TIME = 1.5; // the longest a throw lasts (it ends when you land)
   const updateBoss = (dt) => {
     if (S.boss.galaxy) return updateGalaxy(dt);
     if (S.boss.glitch) return updateGlitch(dt);
@@ -784,9 +805,13 @@ window.BDPlayBosses = (S, P, BD) => {
     if (S.player.x + PLAYER_W > BOSS_BODY && feet > BOSS_TOP) {
       if (S.player.vy > 0 && feet < BOSS_TOP + 0.5) {
         S.player.y = BOSS_TOP - PLAYER_H;
-        S.player.vy = -JUMP_V;
-        S.knock = -18; // thrown clear, so you don't drop onto its spike arm
-        if (b.hurtT <= 0) {
+        // It throws you right off, and you can't steer until you land, so you
+        // can't bounce on its head: climb up again for the next stomp (his
+        // rule, 2026-12-24).
+        S.player.vy = -JUMP_V * 0.6;
+        S.thrown = THROW_TIME;
+        if (b.open) {
+          b.open = false;
           b.hp--;
           b.hurtT = 1.5;
           P.explode(S.player.x + PLAYER_W / 2, BOSS_TOP + 0.5, ["#ffd54a", "#ff8a3d", "#e04a2f", "#ffffff"]);
@@ -801,6 +826,7 @@ window.BDPlayBosses = (S, P, BD) => {
           // a stomp ends the climb early and moves it on to its next attack
           b.stage = 1;
           nextStage();
+          b.spawnT = THROW_TIME; // no shooting while you're flying through the air
         }
       } else {
         S.player.x = BOSS_BODY - PLAYER_W;

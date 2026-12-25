@@ -132,7 +132,7 @@ function play(profile, which, seed) {
   const levels = w.BLOCKDASH_LEVELS;
   const lvl = which === "endless" ? T.makeEndless()
     : which === "daily" ? T.makeDaily()
-    : which === "glitch" ? T.GLITCH_LEVEL
+    : which === "secret glitch" ? T.GLITCH_LEVEL
     : which.startsWith("win") ? winLevel(levels[0])
     : which.startsWith("boss:") ? bossLevel(levels.find((l) => l.name === which.slice(5)))
     : levels.find((l) => l.name === which);
@@ -146,7 +146,7 @@ function play(profile, which, seed) {
     T.showPlay(lvl, () => {}, editor, chain);
     const rnd = seeded(seed);
     const held = new Set();
-    const clickOrder = ["Play again", "Next level", "Editor", "Levels", "Ghost"];
+    const clickOrder = ["Play again", "Next level", "Edit", "Levels", "Ghost"];
     let hash = crypto.createHash("md5");
     for (let f = 0; f < FRAMES; f++) {
       // every 6 frames maybe press or let go of something; even seeds also keep running right
@@ -178,7 +178,7 @@ function allRuns() {
   const levels = boot("empty").w.BLOCKDASH_LEVELS;
   const which = [
     ...levels.map((l) => l.name),
-    "endless", "daily", "glitch",
+    "endless", "daily", "secret glitch",
     ...levels.filter((l) => l.arena).map((l) => "boss:" + l.name),
     "win-editor", "win-chain",
   ];

@@ -9,7 +9,7 @@ window.BDPlayPhysics = (S, P, BD) => {
   const {
     AIR, baseOf, BG_CHANGE, BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
     CAT_BED_BOUNCE, CAT_DOOR, CATNIP, CHEST, CHEST_OPEN, clamp, CLIMB_V, CLIMBABLE, COBWEB,
-    COIN_VALUE, COYOTE, FISH, CODE0, CRASH, dailyNote, DEEP_PORTAL, DOOR_REACH, EFFECT_TIME, ELEV_DOOR,
+    COIN_VALUE, COYOTE, FISH, LAG, LAG_DEFAULT, CODE0, CRASH, dailyNote, DEEP_PORTAL, DOOR_REACH, EFFECT_TIME, ELEV_DOOR,
     ELEVATOR, FLIP, FLY_THRUST, FLY_UP_V, GLIDE_FALL, GLITCH_END, GLITCH_STONE, GOLD_APPLE,
     GRAVITY, H, HARM_VOID, isDoor, isHiddenTnt, isLava, isSolid, JUMP_BUFFER, JUMP_V, KEY,
     lapSpeed, LEVER, LEVER_ON, MEGA_BASE, MEGA_BLAST, MEGA_BOUNCE_V, MEGATITE_PAYS, MINIGAME,
@@ -76,8 +76,11 @@ window.BDPlayPhysics = (S, P, BD) => {
     }
     return false;
   };
+  const THROW_SPEED = 13; // blocks a second
+
   const pressJump = () => {
     if (S.state === "cut") { S.boss.x = BOSS_X; endCut(); return true; } // skip the intro
+    if (S.state === "link") { P.enterCode(); return true; }
     if (S.state === "talk") {
       // a short grace so a jump you were already mashing doesn't skip the words
       if (S.time - S.talkAt > 0.35) { S.state = "run"; S.talk = null; }
@@ -131,7 +134,8 @@ window.BDPlayPhysics = (S, P, BD) => {
   // bounce between walls, you can't climb up just one.
   const canWallJump = () => S.wallJump && S.wallT > 0 && !S.player.onGround && (S.wallSide || 1) !== S.lastWall;
   const doJump = () => {
-    if (S.state !== "run" || S.stopT > 0) return;
+    if (S.state !== "run" || S.stopT > 0 || S.thrown > 0) return;
+    if (S.movie) return; // no jumping in a cutscene (his pick)
     if (onMovingElevator()) return; // holding jump speeds the elevator up instead (see the falling blocks)
     if (swimming() && !S.flying) {
       // a stroke up, or a full jump out when your head's already out of the water
@@ -207,11 +211,15 @@ window.BDPlayPhysics = (S, P, BD) => {
     }
     if (S.state === "code0in") { P.updateCode0Intro(dt); return; }
     if (S.state === "armageddon") { P.updateArmageddon(dt); return; }
+    if (S.state === "essence") { P.updateEssence(dt); return; }
+    if (S.state === "link" || S.state === "code") { P.updateCode(dt); return; }
     if (S.state === "cut") { updateCut(dt); return; }
     if (S.state === "zombie") { P.updateZombieIntro(dt); return; }
     if (S.state === "mini") { P.updateMiniIntro(dt); return; }
     if (S.state === "bossdown") { updateBossDown(dt); return; }
     if (S.state !== "run") return;
+    P.updateMovie(dt);
+    if (P.nearLink()) return;
 
     if (S.boostCD > 0) S.boostCD -= dt;
     openDoors();
@@ -261,7 +269,11 @@ window.BDPlayPhysics = (S, P, BD) => {
       // landed, but its Elevator door hasn't opened yet: wait for it
       S.doorsLanded.some((d) => Math.abs(d.x + 0.5 - (S.player.x + PLAYER_W / 2)) < 3 && Math.abs(d.y - S.player.y) < 3));
     if (S.stopT > 0) S.stopT -= dt;
-    else if (!onElevator) S.player.x += dir * speed * dt;
+    else if (S.thrown > 0) { // the boss threw you off its head: no steering until you land
+      S.thrown -= dt;
+      if (S.player.onGround) S.thrown = 0;
+      else S.player.x -= THROW_SPEED * dt;
+    } else if (!onElevator) S.player.x += dir * speed * dt;
     if (S.knock) {
       // the shove from stomping the boss, fading out over about half a second
       S.player.x += S.knock * dt;
@@ -502,6 +514,7 @@ window.BDPlayPhysics = (S, P, BD) => {
       const [tx, ty] = S.tpSkip.split(",").map(Number);
       if (!(tx >= ix0 && tx <= ix1 && ty >= iy0 && ty <= iy1)) S.tpSkip = null;
     }
+    if (P.touchEssence()) return;
     for (let y = iy0; y <= iy1; y++) {
       for (let x = ix0; x <= ix1; x++) {
         if (x < 0 || x >= S.width || y < 0 || y >= S.grid.length) continue;
@@ -609,6 +622,13 @@ window.BDPlayPhysics = (S, P, BD) => {
         if (ch === "O") {
           S.grid[y][x] = AIR;
           S.stopT = notes[noteKey(x, y)] || STOP_DEFAULT;
+          S.stopQuiet = S.stopT < 0.5; // too short to read "STOP": it's a hitch
+        } else if (ch === LAG) {
+          // a second one while it's lagging keeps it going
+          const secs = notes[noteKey(x, y)] || LAG_DEFAULT;
+          S.grid[y][x] = AIR;
+          if (S.lag) S.lag.left = Math.max(S.lag.left, secs);
+          else S.lag = { left: secs, run: 0, beat: 0, hold: 0, owed: 0 };
         } else if (ch === "M") {
           S.grid[y][x] = AIR;
           setFree(true);
@@ -713,8 +733,8 @@ window.BDPlayPhysics = (S, P, BD) => {
         } else if (ch === GLITCH_END) {
           S.state = "glitchend";
           S.holding = false;
-          // pressing the rune button wins, then goes straight back to the levels list (his design)
-          window.BDGlitchEnd.start(() => { S.state = "run"; win(); P.stop(); P.onExit(); });
+          // pressing the glyph button wins, with the usual win screen
+          window.BDGlitchEnd.start(() => { S.state = "run"; win(); }, BD.Art.SPRITES[window.BDCrashPage.ground(S.template, S.looks, BD)]);
           return;
         } else if (ch === "G") {
           // Shut until every portal frame in the level has its eye. You run

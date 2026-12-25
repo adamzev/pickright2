@@ -80,23 +80,21 @@ window.BDPlayLife = (S, P, BD) => {
     return true;
   };
 
-  // A grey, ordinary-looking error page over the whole screen, with the music
-  // off. Reload takes you to the arena and the Galactic Monstrosity.
+  // A crash page over the whole screen, with the music off, made to look like
+  // this level (blockdash-crash.js). Respawn takes you to the arena and the
+  // Galactic Monstrosity.
   const fakeCrash = () => {
     S.state = "crash";
     S.holding = false;
     window.BDMusic.level(null);
-    const page = el("div", "fake-crash");
-    page.innerHTML = "<h1>Game crashed :(</h1><p>Sorry, looks like we had a problem.</p>";
-    const reload = el("button", null, "Reload");
-    reload.onclick = () => {
-      page.remove();
-      window.BDMusic.level(musicOf(level));
-      S.state = "run";
-      P.enterCrash();
-    };
-    page.appendChild(reload);
-    document.body.appendChild(page);
+    window.BDCrashPage.start({
+      rows: S.template, looks: S.looks, bg: S.bgNow || BD.bgOf(level), hero: P.hero, BD,
+      onRespawn: () => {
+        window.BDMusic.level(musicOf(level));
+        S.state = "run";
+        P.enterCrash();
+      },
+    });
   };
 
   const die = (kind = "boom", byMob = false) => {
@@ -160,7 +158,7 @@ window.BDPlayLife = (S, P, BD) => {
     again.onclick = () => reset(true);
     const out = el("button", "small", "← Levels");
     out.onclick = () => { P.stop(); onExit(); };
-    row.append(again, out);
+    row.append(again, out, ...(level.onEdit ? [P.editButton()] : []));
     box.appendChild(row);
     msgSlot.innerHTML = "";
     msgSlot.appendChild(box);
@@ -181,6 +179,7 @@ window.BDPlayLife = (S, P, BD) => {
     B.cleared(bestKey(level), builtinLevels().map(bestKey));
     // first, so their coins are in the bag before the bag is re-read below
     if (S.inBoss && level.glitch) B.earn("glitch");
+    const gift = !!(level.onWin && level.onWin()); // the Cat Box's level: another gift
     const daily = level.daily && level.daily === dayKey() ? dailyLevelDone() : null;
     dailyNote("win");
     if (S.run && !S.run.deaths) dailyNote("perfect");
@@ -223,6 +222,11 @@ window.BDPlayLife = (S, P, BD) => {
     const carried = chain ? chain.carried : 0;
     const runTotal = carried + S.score;
     const more = chain && chain.i + 1 < chain.count;
+    const goOn = more ? () => chain.playNext(runTotal) : level.goOn; // (goOn: from the Level Maker's Test)
+    if (goOn && S.straightOn) { // (after this frame is finished)
+      setTimeout(() => { if (S.state === "win") { P.stop(); window.BD_FROM_DARK = S.stayBlack === true; goOn(); } }, 0);
+      return;
+    }
 
     const box = el("div", "overlay-msg");
     box.innerHTML =
@@ -233,6 +237,7 @@ window.BDPlayLife = (S, P, BD) => {
       (beatGhost ? `<div class="big" style="font-size:1.1rem">👻 NEW BEST! You beat your ghost! +${GHOST_BONUS} coins</div>` : "") +
       (epic ? `<div class="big" style="font-size:1.1rem">🍀 You survived Code 0's epic level!${epic.capeFirst ? " 🦸 You won the CAPE!" : ""}</div>` : "") +
       (daily ? `<div class="big" style="font-size:1.1rem">📅 Daily level done! 🔥 ${daily.streak}-day streak · ${daily.lines.join(" · ")}</div>` : "") +
+      (gift ? `<div class="big" style="font-size:1.1rem">You won another gift!</div>` : "") +
       `<div>Score: ${S.score} · Best: ${getBest(bestKey(level))}</div>` +
       // he found "you now have" confusing (old or new?): so just what you won
       (won || megasWon ? `<div class="coin-sum">🪙 +${won} coins${megasWon ? ` · Ⓜ +${megasWon} megacoins` : ""}</div>` : "") +
@@ -252,13 +257,14 @@ window.BDPlayLife = (S, P, BD) => {
       next.onclick = () => { window.BDStats?.tap("level complete", "next level"); P.stop(); chain.playNext(runTotal); };
       row.appendChild(next);
     }
-    const again = el("button", more ? "small" : "green small", "▶ Play again");
+    const again = el("button", more || gift ? "small" : "green small", "▶ Play again");
     again.onclick = () => { window.BDStats?.tap("level complete", "play again"); reset(true); };
-    const out = el("button", "small", fromEditor ? "← Editor" : "← Levels");
+    const out = el("button", gift ? "green small" : "small", fromEditor ? "✏ Edit" : gift ? "Open your gift" : level.onWin ? "← Cat Box" : "← Levels");
     out.onclick = () => { window.BDStats?.tap("level complete", fromEditor ? "editor" : "levels"); P.stop(); onExit(); };
     // only Next level and Play again (his pick); ← Levels when there's no next
-    // one, and the Level Maker's test play keeps ← Editor. (Pause has ← Levels.)
-    row.append(again, ...(more && !fromEditor ? [] : [out]));
+    // one, and the Level Maker's test play keeps ✏ Edit. (Pause has ← Levels.)
+    row.append(...(gift ? [out] : [again, ...(more && !fromEditor ? [] : [out])]));
+    if (!fromEditor && level.onEdit) row.appendChild(P.editButton()); // your own level, played from My Levels
     // a test run of your own level, beaten: a good moment to share it (set by the Level Maker)
     if (fromEditor && level.onShare) {
       const share = el("button", "small", "🌍 Share it");

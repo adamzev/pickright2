@@ -136,13 +136,26 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* the menu bar, the same on every page, and the row More opens (his design, 2026-12-22) */
 .menu-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 8px; border-bottom: 4px solid var(--grass); }
-.menu-tabs button { flex: 1 1 auto; margin: 0; font-family: "Press Start 2P", ui-monospace, monospace; font-size: 0.8rem; padding: 14px 10px; }
+.menu-tabs button { flex: 1 1 auto; margin: 0; font-family: "Press Start 2P", ui-monospace, monospace; font-size: 0.66rem; padding: 14px 7px; }
 .menu-tabs button.on { background: var(--grass); color: #10240a; border-top-color: #8ddc63; border-left-color: #8ddc63; border-bottom-color: var(--grass); border-right-color: var(--grass-dk); }
 @media (max-width: 760px) { .menu-tabs button { font-size: 0.6rem; padding: 12px 6px; } }
 .menu-more { justify-content: flex-end; margin-top: 0; border-bottom: 0; }
 .menu-more[hidden] { display: none; }
 .menu-more button { flex: 0 1 170px; }
 @media (max-width: 760px) { .menu-more { flex-wrap: nowrap; } .menu-more button { flex: 1 1 0; } }
+/* the Mystery Box / Cat Box tab: a gold square when there's one to open */
+.box-ready { display: inline-block; width: 10px; height: 10px; margin-left: 8px; background: var(--gold); border: 2px solid #000; }
+.cat-box { text-align: center; }
+.cat-box-stage { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 24px; min-height: 230px; }
+.cat-box canvas, .gift canvas { image-rendering: pixelated; max-width: 100%; }
+.cat-box .shake { animation: box-shake 0.14s steps(2) 5; }
+@keyframes box-shake { 0% { transform: translateX(-8px); } 50% { transform: translateX(8px); } 100% { transform: translateX(-8px); } }
+@media (prefers-reduced-motion: reduce) { .cat-box .shake { animation: none; } }
+.gift { min-width: 104px; margin: 0; }
+.gift-set { cursor: default; padding: 8px; }
+.gift-set-pics { display: flex; justify-content: center; align-items: center; gap: 4px; min-width: 136px; }
+.gift-set canvas { image-rendering: pixelated; }
+.gift-set button { margin: 6px 0 0; }
 /* the menus' search box with the Creative switch on its right */
 .search-row { display: flex; align-items: stretch; gap: 8px; margin-bottom: 10px; }
 .search-row input { flex: 1; min-width: 0; }
@@ -174,9 +187,10 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 /* small screens: the name gets the first row, the buttons go under it */
 @media (max-width: 860px) { .level-card.my-level { flex-wrap: wrap; } .level-card.my-level .name { flex: 1 1 calc(100% - 100px); } .card-sep { display: none; } }
 /* a level that isn't open yet: grey, with what opens it */
-.level-card.locked { opacity: 0.6; }
-.level-card.locked .level-pic img { filter: grayscale(1) brightness(0.7); }
-.lock-note { flex: none; max-width: 150px; font-size: 0.75rem; color: var(--dim); text-align: right; }
+/* a level you haven't got to yet: darker, but you can still skip to it */
+.level-card.ahead .level-pic img { filter: brightness(0.5); }
+button.skip { background: #2a4a1c; border-color: #3f6b2b #1a3010 #1a3010 #3f6b2b; color: #cfe8c0; }
+button.skip:hover { background: #345a24; }
 .menu-cols .level-card .name { min-width: 0; }
 @media (max-width: 420px) { .level-pic { width: 96px; } .menu-cols .level-card { flex-wrap: wrap; } .menu-cols .level-card .name { min-width: 5.5em; word-break: normal; overflow-wrap: anywhere; } }
 /* Me: how many badges, as a bar */
@@ -368,15 +382,18 @@ button.tool-btn.sel {
 .play-bar .play-step { margin: 0; white-space: nowrap; flex: none; }
 .play-bar .play-hud { flex: 0 1 auto; justify-content: flex-start; gap: 14px; white-space: nowrap; min-width: 0; overflow: hidden; }
 .play-bar button { flex: none; margin: 0; }
-/* a phone held upright: the counters get a row of their own */
+/* a phone held upright: the name and the counters each get a row of their own */
 @media (max-width: 600px) and (orientation: portrait) {
   .play-bar { flex-wrap: wrap; gap: 6px 10px; }
-  .play-bar h1 { flex: 1 1 0; }
+  .play-bar h1 { flex: 1 0 100%; }
   .play-bar .spacer { display: none; }
   .play-bar .play-hud { order: 1; flex: 1 0 100%; flex-wrap: wrap; gap: 4px 14px; }
 }
 .play-wrap > .panel { padding-top: 0; margin-top: 8px; }
 .play-wrap .progress { height: 6px; border: 0; margin: 0; }
+/* a cutscene: only Pause stays (its space is kept, so the game doesn't jump) */
+.movie .play-bar > *, .movie .progress, .movie #jump-btn { visibility: hidden; }
+.movie .play-bar > .pause-btn { visibility: visible; opacity: 0.6; }
 /* the game, with Level Complete and Pause laid over it */
 .play-stage { position: relative; }
 .play-msg { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
@@ -662,20 +679,6 @@ html:fullscreen #play-canvas { width: 100%; height: 100%; object-fit: contain; b
 .tutorial-words { font-size: 1rem; line-height: 1.5; text-align: center; margin: 14px 4px; }
 .tutorial-nav { align-items: center; gap: 8px; }
 
-/* The fake crash: made to look like a real error page, not part of the game */
-.fake-crash {
-  position: fixed; inset: 0; z-index: 1000;
-  background: #f2f2f2; color: #333;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  font-family: Arial, Helvetica, sans-serif; text-align: center; padding: 16px;
-}
-.fake-crash h1 { text-transform: none; font-size: 1.8rem; font-weight: normal; margin: 0 0 8px; color: #333; text-shadow: none; letter-spacing: 0; font-family: inherit; }
-.fake-crash p { margin: 0 0 20px; color: #666; }
-.fake-crash button {
-  font-family: inherit; font-size: 0.95rem; text-transform: none; letter-spacing: 0;
-  background: #1a73e8; color: #fff; border: none; border-radius: 4px; padding: 8px 22px; box-shadow: none;
-}
-
 /* the Level Maker's music dropdown, styled like the small buttons */
 .music-pick {
   font: inherit; font-size: 0.75rem; color: inherit;
@@ -689,10 +692,24 @@ html:fullscreen #play-canvas { width: 100%; height: 100%; object-fit: contain; b
    option C look); the picked one is green */
 .cat-tabs { display: flex; flex-wrap: wrap; gap: 0; border-bottom: 3px solid var(--grass); margin-bottom: 10px; }
 .cat-tabs button { margin: 0; }
-.cat-hide { display: none !important; }
+.cat-name { font-size: 13px; color: var(--muted, #9aa0b4); margin-bottom: 3px; }
+.cat-hide, .pack-hide { display: none !important; }
+/* 📦 Texture packs: tick a pack to get its blocks */
+.pack-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 8px 0; font-size: 13px; }
+.pack-list[hidden] { display: none; }
+.pack-list label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.pack-list input { width: 18px; height: 18px; margin: 0; flex: none; }
+.pack-list + .cat-tabs { margin-top: 8px; }
 /* under the game: your attempts and wins, and everyone's */
 .play-stats { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 6px; font-size: 13px; color: var(--muted, #9aa0b4); }
 .play-stats:empty { display: none; }
 
 /* Level Maker: his Boss fights / Places / Dimensions groups on the Editing row */
 .place-group { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-left: 10px; border-left: 2px solid #3a3a48; }
+.cat-box-ask { font-size: 1.05rem; color: var(--gold); }
+.cat-box-choice { justify-content: center; }
+
+/* the box for a Dialog's words, under the level while you change it */
+.dialog-row { margin-top: 8px; }
+.dialog-row[hidden] { display: none; }
+.dialog-row input { flex: 1; min-width: 180px; }

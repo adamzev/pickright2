@@ -2956,6 +2956,272 @@ window.BDArt = (() => {
     "kkkkkkkkkkkkkkkk",
   ], { k: "#151519", L: "#8a8a96", D: "#5a5a64", d: "#2e2e36", p: "#3a3a44", P: "#4a4a56", T: "#1f6a6a", t: "#3fbfb0" });
 
+  // Liminal spaces (his theme): ordinary places with nobody in them
+  const limWall = paintMap([
+    "yyyYyyyyyyyYyyyy",
+    "yyYyYyyyyyYyYyyy",
+    "yYyyyYyyyYyyyYyy",
+    "YyyyyyYyYyyyyyYy",
+    "yyyYyyyYyyyYyyyY",
+    "yyYyYyyyyyYyYyyy",
+    "yYyyyYyyyYyyyYyy",
+    "YyyyyyYyYyyyyyYy",
+    "yyyYyyyYyyyYyyyY",
+    "yyYyYyyyyyYyYyyy",
+    "yYyyyYyyyYyyyYyy",
+    "YyyyyyYyYyyyyyYy",
+    "yyyYyyyYyyyYyyyY",
+    "yyYyYyyyyyYyYyyy",
+    "yYyyyYyyyYyyyYyy",
+    "YyyyyyYyYyyyyyYy",
+  ], { y: "#d9c46a", Y: "#c4ab4e" });
+  const limCarpet = paintMap([
+    "cccccdccccccccdc",
+    "ccdcccdccccdcccc",
+    "cdccccccdccccdcc",
+    "ccccdccccccdcccc",
+    "dcccccdccccccccd",
+    "cccdccccccdccdcc",
+    "cccccccccccccccc",
+    "cdccccccccdccccd",
+    "cccccdcccccccdcc",
+    "ccdccccccccdcccc",
+    "cccccdccdccccccc",
+    "dcccccccccccdccd",
+    "cccdccdccccccccc",
+    "cccccccccdccdccc",
+    "cdccccdccccccccd",
+    "cccccccdccccdccc",
+  ], { c: "#a39164", d: "#8c7b52" });
+  const limCeiling = paintMap([
+    "mmmmmmmmmmmmmmmm",
+    "mWWWWWWWWWWWWWWm",
+    "mWwwwwwwwwwwwwWm",
+    "mWwowwwowwwwowWm",
+    "mWwwwwwwwwowwwWm",
+    "mWwwwowwwwwwwwWm",
+    "mWwowwwwowwwowWm",
+    "mWwwwwwwwwwwwwWm",
+    "mWwwwowwwwowwwWm",
+    "mWwowwwwwwwwwwWm",
+    "mWwwwwwowwwwowWm",
+    "mWwwwwwwwwowwwWm",
+    "mWwowwowwwwwwwWm",
+    "mWwwwwwwwwwwwwWm",
+    "mWWWWWWWWWWWWWWm",
+    "mmmmmmmmmmmmmmmm",
+  ], { m: "#a9a99c", W: "#f0eedf", w: "#dfddcb", o: "#b9b7a4" });
+  const limPool = paintMap([
+    "hhhghhhghhhghhhg",
+    "hwwghwwghwwghwwg",
+    "hwwghwwghwwghwwg",
+    "gggggggggggggggg",
+    "hhhghhhghhhghhhg",
+    "hwwghwwghttghwwg",
+    "hwwghwwghttghwwg",
+    "gggggggggggggggg",
+    "hhhghhhghhhghhhg",
+    "hwwghwwghwwghwwg",
+    "hwwghwwghwwghwwg",
+    "gggggggggggggggg",
+    "hhhghhhghhhghhhg",
+    "httghwwghwwghwwg",
+    "httghwwghwwghwwg",
+    "gggggggggggggggg",
+  ], { h: "#f4fdfc", w: "#d9f0ee", t: "#8fd3d6", g: "#a5c9c8" });
+  const limLight = paintMap([
+    "mmmmmmmmmmmmmmmm",
+    "mddddddddddddddm",
+    "mdLLLLLLLLLLLLdm",
+    "mdLWWWWWWWWWWLdm",
+    "mdLWWWWWWWWWWLdm",
+    "mdLLLLLLLLLLLLdm",
+    "mddddddddddddddm",
+    "mdLLLLLLLLLLLLdm",
+    "mdLWWWWWWWWWWLdm",
+    "mdLWWWWWWWWWWLdm",
+    "mdLLLLLLLLLLLLdm",
+    "mddddddddddddddm",
+    "mmmmmmmmmmmmmmmm",
+    "................",
+    "................",
+    "................",
+  ], { m: "#8a8a80", d: "#c9c8b6", L: "#fff3b8", W: "#fffdf0" });
+  const limExit = paintMap([
+    "...k........k...",
+    "...k........k...",
+    "kkkkkkkkkkkkkkkk",
+    "kggggggggggggggk",
+    "kgwwgwgwgwgwwwgk",
+    "kgwggwgwgwggwggk",
+    "kgwwggwggwggwggk",
+    "kgwggwgwgwggwggk",
+    "kgwwgwgwgwggwggk",
+    "kggggggggggggggk",
+    "kGGGGGGGGGGGGGGk",
+    "kkkkkkkkkkkkkkkk",
+    "................",
+    "................",
+    "................",
+    "................",
+  ], { k: "#26352c", g: "#1f8a4c", G: "#166b3a", w: "#eafff0" });
+  // the hallway goes back and back: each piece is a smaller, darker copy of the
+  // one in front, all the way to a black middle (it's drawn 5 blocks big)
+  const limHall = mk(64, 64, (c) => {
+    const box = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+    const shade = (hex, k) => "#" + hex.match(/../g).map((n) => Math.round(parseInt(n, 16) * k).toString(16).padStart(2, "0")).join("");
+    const cx = 32, cy = 30;
+    // how far the walls are from the middle, square by square
+    for (let r = 32; r >= 3; r--) {
+      const depth = Math.log(32 / r) * 3.2; // how many pieces back
+      const k = Math.max(0.2, 1 - depth * 0.105), seam = Math.floor(depth) !== Math.floor(Math.log(32 / (r + 1)) * 3.2);
+      const up = Math.round(r * 30 / 32), down = Math.round(r * 34 / 32);
+      box(cx - r, cy - up, r * 2, up + down, shade(seam ? "a8934a" : "d9c46a", k)); // walls
+      const inner = r - 1, iu = Math.round(inner * 30 / 32), id = Math.round(inner * 34 / 32);
+      box(cx - r, cy - up, r * 2, Math.max(1, up - iu), shade(seam ? "a9a99c" : "cfcab0", k)); // ceiling
+      box(cx - r, cy + id, r * 2, Math.max(1, down - id), shade(seam ? "7d6d47" : "a39164", k)); // carpet
+      // a light in the ceiling of every piece
+      const part = depth % 1;
+      if (part > 0.3 && part < 0.7) box(cx - Math.round(r * 0.3), cy - up, Math.round(r * 0.3) * 2, Math.max(1, up - iu), shade("fff8d0", Math.max(0.45, k)));
+    }
+    box(cx - 3, cy - 3, 6, 6, "#0c0a08");
+  });
+  // the chair is in the wood of his Normal door
+  const limChair = paintMap([
+    "................",
+    "...aaaaaaa......",
+    "...abcbbda......",
+    "...abbcbda......",
+    "...aaaaaaa......",
+    "...a.....a......",
+    "...a.....a......",
+    "...a.....a......",
+    "...aaaaaaaaaa...",
+    "...abbcbbbcba...",
+    "...aaaaaaaaaa...",
+    "...ad......da...",
+    "...ad......da...",
+    "...ad......da...",
+    "...ad......da...",
+    "...aa......aa...",
+  ], { a: "#5a3a1c", b: "#8f6034", c: "#9c6b3a", d: "#7a5029" });
+
+  // Cracks (his idea): see-through, so they go over any wall. They join up top and bottom.
+  const wallCrack = paintMap([
+    ".......kk.......",
+    ".......ke.......",
+    "......kk........",
+    "......ke........",
+    ".....kk..k......",
+    ".....kkkkk......",
+    "......kke.......",
+    ".......kk.......",
+    "........kk......",
+    ".....k..ke......",
+    "....kk.kk.......",
+    ".....kkkk.......",
+    "......kke.......",
+    ".......kk.......",
+    ".......ke.......",
+    ".......kk.......",
+  ], { k: "#2a2618", K: "#0c0a08", e: "#7d6d47" });
+  const bigCrack = paintMap([
+    ".......kk.......",
+    "......kkke......",
+    "......kKk.......",
+    ".....kKKke......",
+    "..k..kKKkk......",
+    "...kkKKKKke.....",
+    "....kKKKKKk.....",
+    "....kKKKKKke....",
+    "...kKKKKKKkk....",
+    "....kKKKKKk.kk..",
+    "....ekKKKKkk....",
+    ".....kKKKk......",
+    ".....ekKKke.....",
+    "......kKk.......",
+    "......ekke......",
+    ".......kk.......",
+  ], { k: "#2a2618", K: "#0c0a08", e: "#7d6d47" });
+
+  // Glitchy link (his design): in the level it's drawn as a big floating address
+  const linkMark = paintMap([
+    "................",
+    "................",
+    ".kkkkkkkkkkkkkk.",
+    ".kppppppppppwrk.",
+    ".kkkkkkkkkkkkkkc",
+    "ck............k.",
+    ".k.bbb.bb.bbb.k.",
+    ".k............k.",
+    "mk.bb.bbb.bb..km",
+    ".k............k.",
+    ".k.bgrbrgbgr..k.",
+    ".k............kc",
+    ".kkkkkkkkkkkkkk.",
+    "..c...m.........",
+    "................",
+    "................",
+  ], { k: "#2a2440", p: "#6a4fc4", w: "#f4f0ff", r: "#ff3b3b", b: "#6ab8ff", g: "#3dff6e", c: "#21e6ff", m: "#ff2bd6" });
+  // Cutscene block: a film clapper (only the Level Maker shows it)
+  const cutsceneMark = paintMap([
+    "................",
+    ".kkkkkkkkkkkkkk.",
+    ".kwwkkwwkkwwkkk.",
+    ".kkwwkkwwkkwwkk.",
+    ".kkkkkkkkkkkkkk.",
+    "................",
+    ".kkkkkkkkkkkkkk.",
+    ".kkwwkkwwkkwwkk.",
+    ".kwwkkwwkkwwkkk.",
+    ".kkkkkkkkkkkkkk.",
+    ".kggggwggggggGk.",
+    ".kggggwwwggggGk.",
+    ".kggggwwwggggGk.",
+    ".kggggwggggggGk.",
+    ".kGGGGGGGGGGGGk.",
+    ".kkkkkkkkkkkkkk.",
+  ], { k: "#15151c", w: "#f4f0ff", g: "#4a4a5a", G: "#33333f" });
+  // Shadows (his idea): see-through, so whatever is behind them gets darker
+  const shadowOf = (a) => mk(16, 16, (c) => { c.fillStyle = `rgba(6, 5, 12, ${a})`; c.fillRect(0, 0, 16, 16); });
+  const shadowBlock = shadowOf(0.62), lightShadow = shadowOf(0.32);
+  const darkestShadow = mk(16, 16, (c) => { c.fillStyle = "#000000"; c.fillRect(0, 0, 16, 16); }); // completely black
+  // Dark essence (his design): floating black goo, what made the cracks
+  const darkEssence = paintMap([
+    "................................",
+    ".........vvvvvvvvvv.............",
+    "........vkkkkkkkkkkvv...........",
+    "......vvkkkkkkkkkkkkkvvvvv......",
+    ".....vkkkVVVVVVVkkkkkkkkkkv.....",
+    ".....vkkkVVVVVVVkkkkkkkkkkv.....",
+    "...vvkkVVkkkkkkkkkkkkkkkkkkvv...",
+    "...vkkkVVkkkkkkkkkkkkkkkkkkkv...",
+    "..vkkkkVVkkkkkkkkkkkkkkVVkkkkv..",
+    "..vkkkkVVkkkkkkkkkkkkkkVVkkkkv..",
+    "..vkkkkkkkkkkkkkkkkkkkkVVkkkv...",
+    ".vkkkkkkkkkkkkkkkkkkkkkVVkkkv...",
+    ".vkkkkkkkkkkkkkkkkkkkkkVVkkkkv..",
+    "..vkkkkkkkkkkkkkkkkkkVVkkkkkkv..",
+    "..vkkkkkkkVVkkkkkkkkkkkkkkkkkv..",
+    ".vkkkkkkkkVVkkkkkkkkkkkkkkkkkkv.",
+    ".vkkkkkkkkVVkkkkkkkkkkkkkkVkkkv.",
+    "..vkkkkkkkVVVVVVkkkkkkkkkkVkkv..",
+    "...vkkkkkkkkkkkkkkkkkkkkkkVkkv..",
+    "...vkkkkkkkkkkkkkkkkkkkkkkkkv...",
+    "...vkkkkvkkkkkvkkvkkkkkkvkkkv...",
+    "...vkkkv.vkkkv.vv.vkkkkv.vkkv...",
+    "...vkkvv.vkkkv.vv.vkkkkv.vkkv...",
+    "...vkv...vkkvv.vv.vkVkkv.vkkv...",
+    "....vv...vkv...vv.vkVkvv.vkkv...",
+    "....vv...vkv...vv.vkVv...vkkv...",
+    ".........vkv...vv.vkkv....vv....",
+    ".........vkv......vkkv....vv....",
+    "....v.....vv......vkkv..........",
+    "..........vv....v..vv...........",
+    "................v..vv......v....",
+    "................................",
+  ], { k: "#0c0a10", v: "#3b2c5c", V: "#7a63a8" });
+
   // Sculk: deep blue-black with glowing cyan specks
   const sculkBlock = paintMap([
     "dDdddDdddDdddDdd",
@@ -3580,6 +3846,27 @@ window.BDArt = (() => {
     });
   });
 
+  // The Lag block, from his drawing of the Stop block: the same frame, bar and
+  // letters, but torn sideways like a stuck picture.
+  const lagMark = paintMap([
+    "aa..aa..aa..aa.a",
+    "...............a",
+    "a...............",
+    "a...............",
+    "bbbbbbbbbbbbbbbb",
+    "bbbbbbbbbbbbbbbb",
+    "bbcpbbcccpbcccpb",
+    "bbcpbbcpcpbcpbbb",
+    "bbbbcpbbcccpbcpc",
+    "bbcpbbcpcpbcpcpb",
+    "bbcccpcpcpbcccpb",
+    "bbbbbbbbbbbbbbbb",
+    "bbbbbbbbbbbbbbbb",
+    "...............a",
+    "a...............",
+    "a.aa..aa..aa..aa",
+  ], { a: "#21e6ff", b: "#1f5f8a", c: "#ffffff", p: "#ff2bd6" });
+
   const freeMark = marker("#6fe07a", (c) => {
     // arrows pointing both ways
     spans(c, [[5, 4, 4], [6, 3, 4], [7, 2, 13], [8, 2, 13], [9, 3, 4], [10, 4, 4]], "#6fe07a");
@@ -3738,6 +4025,32 @@ window.BDArt = (() => {
     E: "#ff5cf0", e: "#ffffff", X: "#8a3dff", x: "#5a1fb8", G: "#7ee8ff", g: "#3fa9c9", B: "#0a0820",
     "*": "#ffffff",
   });
+
+  // Mow Mow, a gift from the Cat Box (his character, 2026-12-24): a calico,
+  // on the shape of his own black cat
+  const playerMowMow = paintMap([
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "............o.k.",
+    "k..........ookkk",
+    "kk.........wcowc",
+    ".oo.wwoookkwwwww",
+    "..owwwooookkwwpw",
+    "....wwwooookwwww",
+    ".....w.o.k.w....",
+    ".....w.o.k.w....",
+  ], { o: "#ff9800", k: "#1c1c1a", w: "#fff3df", c: "#1f56a8", p: "#a855e8" });
 
   // ---------- sprite registry ----------
   // Every drawable is looked up here, so any of it can be swapped for a PNG.
@@ -4112,6 +4425,7 @@ window.BDArt = (() => {
     "\u01ab": upLift,
     "\u01ac": upLiftShort,
     "\u01ad": bgChange,
+    "\u0211": lagMark,
     "\u01ae": miniGame,
     "\u01af": catBed,
     "\u01b0": scratchPost,
@@ -4194,6 +4508,22 @@ window.BDArt = (() => {
     "\u0208": icicleBlock,
     "\u0209": iceCrystalBlock,
     "\u020a": brittleIceBlock,
+    "\u0212": limWall,
+    "\u0213": limCarpet,
+    "\u0214": limCeiling,
+    "\u0215": limPool,
+    "\u0216": limLight,
+    "\u0217": limExit,
+    "\u0218": limHall,
+    "\u0219": limChair,
+    "\u021a": wallCrack,
+    "\u021b": bigCrack,
+    "\u021c": darkEssence,
+    "\u021d": shadowBlock,
+    "\u021e": lightShadow,
+    "\u021f": darkestShadow,
+    "\u0220": cutsceneMark,
+    "\u0221": linkMark,
     "\u01fa": signBlock,
     "\u01e0": castleWall,
     "\u01e1": battlements,
@@ -4239,6 +4569,7 @@ window.BDArt = (() => {
     cloud: cloud,
     player: player,
     playerGalaxy: playerGalaxy,
+    playerMowMow: playerMowMow,
     explosion1: explosion1,
     explosion2: explosion2,
   };
@@ -4253,6 +4584,7 @@ window.BDArt = (() => {
     { key: "A", label: "Spike" },
     { key: "K", label: "Dialog block" },
     { key: "O", label: "Stop block" },
+    { key: "\u0211", label: "Lag block" },
     { key: "M", label: "Free move block" },
     { key: "m", label: "Slime" },
     { key: "t", label: "TNT" },
@@ -4416,6 +4748,22 @@ window.BDArt = (() => {
     { key: "\u0208", label: "Icicle" },
     { key: "\u0209", label: "Ice crystal" },
     { key: "\u020a", label: "Brittle ice" },
+    { key: "\u0212", label: "Yellow wallpaper" },
+    { key: "\u0213", label: "Office carpet" },
+    { key: "\u0214", label: "Ceiling tile" },
+    { key: "\u0215", label: "Pool tile" },
+    { key: "\u0216", label: "Buzzing light" },
+    { key: "\u0217", label: "Exit sign" },
+    { key: "\u0218", label: "Infinite hallway" },
+    { key: "\u0219", label: "Lonely chair" },
+    { key: "\u021a", label: "Wall crack" },
+    { key: "\u021b", label: "Big wall crack" },
+    { key: "\u021c", label: "Dark essence" },
+    { key: "\u021d", label: "Shadow block" },
+    { key: "\u021e", label: "Lighter shadow block" },
+    { key: "\u021f", label: "Darkest shadow block" },
+    { key: "\u0220", label: "Cutscene block" },
+    { key: "\u0221", label: "Glitchy link" },
     { key: "\u01fa", label: "Sign" },
     { key: "\u01e0", label: "Castle wall" },
     { key: "\u01e1", label: "Battlements" },
@@ -4457,6 +4805,7 @@ window.BDArt = (() => {
     { key: "\u0191", label: "Enter (done)" },
     { key: "enderBullet", label: "Ender bullet" },
     { key: "playerGalaxy", label: "Galaxy skin" },
+    { key: "playerMowMow", label: "Mow Mow" },
     { key: "galaxyMonster", label: "Galactic Monstrosity" },
     { key: "armorSuit", label: "Armor" },
     { key: "armorCat", label: "Cat armor" },
@@ -4885,6 +5234,24 @@ window.BDArt = (() => {
       ctx.globalAlpha = 0.35 + 0.25 * Math.sin(time * 13 + x);
       ctx.fillStyle = "#ffe98a";
       ctx.fillRect(x + size * 0.375, y + size * 0.125, size * 0.25, size * 0.25);
+      ctx.restore();
+      return;
+    }
+    if (ch === "\u021d" || ch === "\u021e" || ch === "\u021f") {
+      // edge to edge with no overlap, or see-through squares show lines between them
+      const x0 = Math.round(x), y0 = Math.round(y);
+      return drawCrisp(ctx, sp, x0, y0, Math.round(x + size) - x0, Math.round(y + size) - y0);
+    }
+    if (ch === "\u0216") {
+      // the light buzzes: every few seconds it dims twice, softly (no hard flashing)
+      blit(ctx, sp, x, y, size, size);
+      const t = time % 6;
+      const dip = t > 3 && t < 4.6 ? Math.sin((t - 3) / 1.6 * Math.PI * 2) ** 2 : 0;
+      if (!dip) return;
+      ctx.save();
+      ctx.globalAlpha = 0.5 * dip;
+      ctx.fillStyle = "#4a4632";
+      ctx.fillRect(x + size / 16, y + size / 16, size * 14 / 16, size * 11 / 16);
       ctx.restore();
       return;
     }

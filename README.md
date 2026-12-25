@@ -60,8 +60,9 @@ Block rules:
 | Hidden TNT | Invisible in play (faded in the editor) and explodes on touch. Paint it onto a diamond, bolt, rose, bush or wings to trap that item. |
 | Save point | Reach it and later deaths restart you here, with the diamonds you had. Takes your wings off. In the Level Maker you pick which modes each one is for (Noob, Easy, Normal, Hard); Pro has none. |
 | Wings + firework | Picked up once: hold jump to fly up, let go to glide, until the next save point |
-| Dialog block | Invisible in play. Stops the player and shows the words typed into it in the editor, until they press jump |
-| Stop block | Invisible in play. Holds the player still for a number of seconds set in the editor (2 by default); lava and creatures keep moving |
+| Dialog block | Invisible in play. Stops the player and shows the words typed into it in the editor, until they press jump. With the Dialog block picked, tap one that's already there to change its words |
+| Stop block | Invisible in play. Holds the player still for a number of seconds set in the editor (2 by default, 0.1 at the least; under 0.5 it doesn't say STOP); lava and creatures keep moving |
+| Lag block | Invisible in play. The game pretends to lag for a number of seconds set in the editor (3 by default): the whole picture freezes in short uneven hitches, the same ones every try, and hurries to catch up after each |
 | Free move block | Invisible in play. Turns off auto-running: move with ◀ ▶ (arrow keys or A/D), walls no longer kill, until the next save point |
 | End portal | Finishes the level |
 | More blocks (your own) | Extra looks for existing blocks. In the Art Studio, **＋ New block** asks for a name and something to start from (any block, the player, or one of your own); the new block starts as a copy and **acts exactly like what it was started from**, so a blue slime still bounces and an ice spike still poofs you. The Level Maker keeps them all behind one **More blocks** button, which opens a tray; each shows what it acts like in small print. A look started from the player is picked per level with **Player look**. They live with your art in the browser and travel in art codes and art files, not level codes: a level opened without that art shows them as stone. To make them permanent, add the downloaded art to `blockdash-artpack.js` like any other art; shipped ones can be repainted or reset but not deleted |
@@ -74,9 +75,17 @@ Block rules:
 | Ice | The Ice caves' ground (not slippery) |
 | Icicle | Decoration, hanging from the Ice caves' roof |
 | Brittle ice | Holds you for a moment after you stand on it, then breaks |
+| Yellow wallpaper / Office carpet / Ceiling tile / Pool tile | Liminal spaces: solid blocks for empty, slightly odd places |
+| Buzzing light / Exit sign / Infinite hallway / Lonely chair | Liminal spaces: decorations you run past. The hallway is 5 blocks wide and tall, and grows up from the square you place. The light softly dims now and then |
+| Wall crack / Big wall crack | Decorations. See-through, so they go over any wall, and they join up when stacked |
+| Cutscene | Invisible in play. From its column on, the level is like a movie: black bars with the camera in closer (`CLOSE_UP` in `blockdash-play-essence.js`; `?oldbars` in the address shows it without), no jumping, and the top bar is hidden except Pause. You can still die |
+| Glitchy link | Floats in the level showing the game's address. Reach its column and everything stops until you click it (or press jump); then you're in a world of red 1s and 0s that move and flip to green one by one, and go straight on to the next level (or win). It never opens a real page |
+| Shadow block / Lighter shadow block | See-through dark squares: whatever is behind them gets darker. In the foreground layer they darken you too |
+| Darkest shadow block | Completely black. You still run through it; in the foreground layer it hides you |
+| Dark essence | Floating black goo, 3 blocks wide and tall (it grows up from the square you place), that finishes the level: touch it and a creepy end animation plays, then you go straight on to the next level, with no win screen in between (in a level with none after it, you win as usual). That next level starts in the darkness, which seeps away into the ground (jump skips it) |
 | Mega TNT / Mega slime / Mega bush | Mega blocks. Mega TNT goes off when you come within a block of it; Mega slime bounces you much higher; Mega bush is a bush in bloom. Each must be bought in the Shop (30 megacoins) before it can be placed in the Level Maker. Anyone can play a level that uses them |
 | Doors | Two blocks tall. Normal, Nether, End and Mushroom doors swing open as you reach them; the Mechanical door opens from a couple of blocks away; the Upgraded door needs a Key (found in the same level) |
-| Shop | On the menu's Inventory panel. Coin shop: Stone / Iron / Diamond sword (10 / 20 / 40 coins) cut the boss from 5 stomps to 4 / 3 / 2, and a Shield (50 coins) saves you once from a mob hit (blazes, fireballs, end mobs, the boss), then is used up. Megacoin shop: mega blocks (30 megacoins each). Every ordinary block has a glowing mega version; some have a power: gems pay double, rods/pearls/eyes count double, lightning and wither rose last twice as long, mega lava, fire and End TNT get you from a block away, and mega wings add a ⚡ Boost (button or Shift). 1 megacoin converts to 2 coins and back |
+| Shop | On the menu's Inventory panel. Coin shop: Stone / Iron / Diamond sword (100 / 300 / 1000 coins) cut the boss from 5 stomps to 4 / 3 / 2, and a Shield (150 coins) saves you once from a mob hit (blazes, fireballs, end mobs, the boss), then is used up. Megacoin shop: mega blocks (30 megacoins each). Every ordinary block has a glowing mega version; some have a power: gems pay double, rods/pearls/eyes count double, lightning and wither rose last twice as long, mega lava, fire and End TNT get you from a block away, and mega wings add a ⚡ Boost (button or Shift). 1 megacoin converts to 2 coins and back |
 | Start | Where you spawn |
 
 ### Two ways levels get made

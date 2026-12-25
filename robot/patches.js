@@ -26,13 +26,13 @@
     },
     {
       what: "the play loop's step",
-      find: "while (acc >= STEP && guard++ < 30) { update(STEP); afterStep(); acc -= STEP; }",
-      add: "while (acc >= STEP && guard++ < 30) { window.__robotRules(() => { if (window.__robot && window.__robot.beforeStep) window.__robot.beforeStep({ S, pressJump, boost }); update(STEP); afterStep(); }); acc -= STEP; }",
+      find: "while (acc >= STEP && guard++ < 30 && !frozen()) { update(STEP); afterStep(); acc -= STEP; lagStep(); }",
+      add: "while (acc >= STEP && guard++ < 30 && !frozen()) { window.__robotRules(() => { if (window.__robot && window.__robot.beforeStep) window.__robot.beforeStep({ S, pressJump, boost }); update(STEP); afterStep(); }); acc -= STEP; lagStep(); }",
     },
     {
       what: "the end of blockdash.js",
       find: "\n  showMenu();\n})();",
-      add: "\n  window.__robotT = { showPlay, makeEndless, makeDaily, decodeLevel, normalizeLevel, parseLevelFile };\n  showMenu();\n})();",
+      add: "\n  window.__robotT = { showPlay, makeEndless, makeDaily, makeCatLevel, decodeLevel, normalizeLevel, parseLevelFile };\n  showMenu();\n})();",
     },
   ];
 

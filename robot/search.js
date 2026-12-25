@@ -209,6 +209,9 @@ function searchFrom(player, w, start, opts) {
         if (S.state === "win" || (opts.stopAtBoss && S.inBoss) || (opts.goal && opts.goal(S))) { outcome = "win"; break; }
         if (S.state === "dead") { outcome = "dead"; break; }
         if (S.state === "crash") clickReload(w);
+        // the Glitchy link: click it, and watch the 1s and 0s to the end
+        while (S.state === "link" || S.state === "code") { if (S.state === "link") player.jumpDown(); player.step(); tick++; }
+        if (S.state === "win") { outcome = "win"; break; }
         if (S.state === "mini") { outcome = "mini"; break; }
       }
       // After a Blink the game holds still while the camera glides over, and
@@ -243,7 +246,7 @@ function searchFrom(player, w, start, opts) {
 }
 
 function clickReload(w) {
-  const b = [...w.document.querySelectorAll(".fake-crash button")].find((x) => x.textContent.includes("Reload"));
+  const b = [...w.document.querySelectorAll(".fake-crash button")].find((x) => x.textContent.includes("Respawn"));
   if (b) b.click();
 }
 
@@ -294,6 +297,7 @@ function replay(level, trace, opts = {}) {
       i++;
     }
     if (tick === endTick) break;
+    if (S.state === "link") player.jumpDown(); // click the Glitchy link, as the search did
     player.step();
     if (S.state === "crash") clickReload(g.window);
     if (opts.path && tick % 6 === 0) path.push([+S.player.x.toFixed(2), +S.player.y.toFixed(2), S.inBoss ? 1 : 0]);

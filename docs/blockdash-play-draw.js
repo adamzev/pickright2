@@ -6,14 +6,14 @@
 window.BDPlayDraw = (S, P, BD) => {
   "use strict";
   const {
-    AIR, arenaBgOf, Art, baseOf, bgOf, BLINK_TIME, blinkOn, BOSS_PX, BOSS_TOP, CAT_LOOK,
+    AIR, CACTUS, HARM_VOID, ICE_CRYSTAL, isLava, MAGMA, arenaBgOf, Art, baseOf, bgOf, BLINK_TIME, blinkOn, BOSS_PX, BOSS_TOP, CAT_LOOK,
     CAT_MOB, CAT_MOBS, clamp, crashBgOf, DOOR_SWING, drawBackLayer, drawFrontLayer, drawCone, drawExplosion,
     drawMiniQuarter, drawPlayer, drawTile, drawTree, el, ELEV_DOOR, ELEV_DOOR_OPEN, FAN,
     FLIP, FLOWED, FLYING_PETS, GALAXY_H, GALAXY_LOOK, GALAXY_W, GHOST_EVERY, GLITCH_COLORS,
     GLITCH_SIZE, GLITCH_STONE, glitchLookOn, H, HEALTH_MAX, isDoor, isHidden, isLogged,
     isOpenDoor, isSolid, isWire, LAMP, LOGGABLE, MINIGAME, MOB_H, MOB_W, noteKey, overOf,
     PLAINS_PORTAL, PLAYER_H, PLAYER_W, POOF_AFTER, SKELETON, SLEEPY_CAT, SLIME_MOB,
-    STILL_PETS, SWORDS, TNT_SOLDIER, trailOn, TREE, VAC_ESCAPE, vacInsideGrid, VACUUM,
+    STILL_PETS, catBox, SWORDS, TNT_SOLDIER, trailOn, TREE, VAC_ESCAPE, vacInsideGrid, VACUUM,
     VILLAGER, WARP_TIME, WATCH_CYCLE, WIRE, WIRES, ZOMBIE_HP, ZOMBIE_LIVES
   } = BD;
   const {
@@ -42,6 +42,40 @@ window.BDPlayDraw = (S, P, BD) => {
     else if (c.mood === "scared") say("!", "#ff5a5a", 22);
     else if (c.meowT > 0.8) say("meow!", "#ffffff", 13);
     else if (c.t > 0) say("❤", "#ff6a8a", 16, -(2.5 - c.t) * 6);
+  };
+
+  // Mow Mow (from the Cat Box) says "!" when something that can get you is
+  // close: a little behind you to 5 blocks ahead, two up or two down. Not
+  // holes, or hidden TNT, which is meant to be a surprise.
+  const warns = catBox.heroWarns(hero);
+  const BURNS = ["t", "T", "8", "A", "F", CACTUS, ICE_CRYSTAL, HARM_VOID, MAGMA];
+  let warnedAt = -9;
+  const dangerNear = () => {
+    const p = S.player, dir = S.runDir || 1, mx = p.x + PLAYER_W / 2, my = p.y + PLAYER_H / 2;
+    const close = (x, y) => { const d = (x - mx) * dir; return d > -1.5 && d < 5 && Math.abs(y - my) < 2.5; };
+    for (let y = Math.floor(my) - 2; y <= Math.floor(my) + 2; y++) {
+      for (let x = Math.floor(mx) - 5; x <= Math.floor(mx) + 5; x++) {
+        const ch = S.grid[y] && S.grid[y][x];
+        if (ch && (BURNS.includes(ch) || isLava(ch)) && close(x + 0.5, y + 0.5)) return true;
+      }
+    }
+    return S.bullets.some((b) => close(b.x, b.y)) || S.fireballs.some((b) => close(b.x, b.y)) || S.arrows.some((a) => close(a.x, a.y)) ||
+      S.blazes.some((b) => close(b.x, b.y)) || S.watchers.some((w) => close(w.x + 0.5, w.y + 0.5)) ||
+      S.mobs.some((m) => !m.gone && close(m.x + MOB_W / 2, m.y + MOB_H / 2)) ||
+      S.critters.some((c) => !c.gone && (c.corrupt || !CAT_MOBS.includes(c.kind)) && close(c.x + c.w / 2, c.y + c.h / 2));
+  };
+  const drawWarning = () => {
+    if (!warns || S.state !== "run" || S.tiny) return;
+    if (S.time < warnedAt) warnedAt = -9; // a new try
+    if (dangerNear()) warnedAt = S.time;
+    if (S.time - warnedAt > 0.3) return; // (stays a moment, so it doesn't flicker)
+    const x = (S.player.x + PLAYER_W * 0.8 - S.camX) * TS, y = (S.player.y + PLAYER_H * 0.45) * TS;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    ctx.font = "bold 30px ui-monospace, monospace"; // as the scared cats say it, but bigger
+    ctx.lineWidth = 5; ctx.strokeStyle = "rgba(0, 0, 0, 0.7)";
+    ctx.strokeText("!", x, y);
+    ctx.fillStyle = "#ff5a5a"; ctx.fillText("!", x, y);
   };
 
   // The giant vacuum: facing you, rocking as it rolls, with air rushing into
@@ -167,7 +201,14 @@ window.BDPlayDraw = (S, P, BD) => {
 
   // the 7-day streak reward: a rainbow along where you've just been
   const rainbow = trailOn();
+  // or a trail from the Cat Box, which goes first if you picked one
+  const catTrail = catBox.makeTrail(), swordLook = sword ? catBox.swordInHand(SWORDS[sword].key) : null;
   const drawTrail = () => {
+    if (catTrail && !S.tiny) {
+      if (S.state !== "dead") catTrail.follow(S.player.x + PLAYER_W / 2, S.player.y + PLAYER_H, S.player.onGround, S.time);
+      catTrail.draw(ctx, TS, S.camX, S.time);
+      return;
+    }
     if (!rainbow || trail.length < 4) return;
     const s = TS * 0.2;
     for (let i = 0; i < trail.length; i += 2) {
@@ -621,7 +662,8 @@ window.BDPlayDraw = (S, P, BD) => {
     ctx.fillStyle = "#8ff09a"; ctx.fillRect(bx + 20, by + 70, (bw - 40) * along, 14);
   };
 
-  const render = () => {
+  const render = () => P.inCloseUp(drawAll); // (closer in a cutscene)
+  const drawAll = () => {
     if (S.inside) { drawInside(); return; }
     drawBackground();
     showBoost();
@@ -629,7 +671,7 @@ window.BDPlayDraw = (S, P, BD) => {
     // A level taller than the screen slides up and down under it: everything
     // in the level is drawn moved up by camY, the HUD on top isn't.
     const z = S.zoom; // below 1: further back (the Tiny arena)
-    if (z !== 1) { ctx.save(); ctx.scale(z, z); }
+    if (z !== 1) { ctx.save(); if (S.nudge) ctx.translate(...S.nudge); ctx.scale(z, z); }
     const lifted = S.camY !== 0;
     if (lifted) { ctx.save(); ctx.translate(0, -S.camY * TS); }
     const startX = Math.max(0, Math.floor(S.camX) - 1);
@@ -639,6 +681,13 @@ window.BDPlayDraw = (S, P, BD) => {
     if (S.tiny) P.drawTinyBack();
     else if (P.backGrid && !S.inBoss) drawBackLayer(ctx, P.backGrid, startX, endX, startY, endY, TS, -S.camX * TS, S.time);
     const far = P.drawFar(); // the Tiny arena from far away, in one go
+    // the big ones, in their own looks: the Infinite hallway behind the level's
+    // blocks, and (further down) the Dark essence over them
+    const bigs = (which) => BD.drawBigs(ctx, S.grid, startX, endX, TS, -S.camX * TS, S.time, { ...which, lookOf: (x, y) => {
+      const own = S.looks[noteKey(x, y)];
+      return own && baseOf(own) === S.grid[y][x] ? own : S.grid[y][x];
+    } });
+    bigs({ only: BD.HALLWAY });
     for (let x = startX; x <= endX; x++) {
       for (let y = startY; y <= endY; y++) {
         const ch = S.grid[y][x];
@@ -649,6 +698,8 @@ window.BDPlayDraw = (S, P, BD) => {
           drawMiniQuarter(ctx, S.grid, x, y, (x - S.camX) * TS, y * TS, TS);
         } else if (baseOf(ch) === TREE) {
           drawTree(ctx, ch, (x - S.camX) * TS, y * TS, TS);
+        } else if (BD.isBig(ch)) {
+          continue; // drawn below, over the other blocks
         } else if (ch === FLIP && S.flipTraps.some((f) => f.x === x && f.y === y)) {
           // about to flip: it shakes
           drawTile(ctx, ch, (x - S.camX) * TS + Math.sin(S.time * 60) * TS * 0.06, y * TS, TS, S.time, false);
@@ -711,6 +762,8 @@ window.BDPlayDraw = (S, P, BD) => {
         }
       }
     }
+
+    bigs({ not: BD.HALLWAY, noLink: S.state === "link" }); // (then drawCode draws it, bigger)
 
     // signs' words, over the blocks (blockdash-signs.js)
     window.BDSigns.drawAll(ctx, S.grid, P.notes || {}, TS, BD.SIGN, baseOf, startX - 4, endX + 4, -S.camX * TS);
@@ -860,17 +913,20 @@ window.BDPlayDraw = (S, P, BD) => {
         const pw = PLAYER_W * TS * k, ph = PLAYER_H * TS * k;
         // shrinking keeps your feet where they are
         const mid = S.shrink !== 1 ? (S.player.y + PLAYER_H) * TS - ph / 2 : (S.player.y + PLAYER_H / 2) * TS;
-        P.drawCape((S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2, mid - ph / 2, pw, ph); // won in Code 0's epic level
+        const sprite = Art.SPRITES[hero] || Art.SPRITES.player;
+        if (!P.catCapeSpot(sprite)) P.drawCape((S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2, mid - ph / 2, pw, ph); // won in Code 0's epic level
         drawPlayer(ctx, (S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2,
           mid - ph / 2, pw, ph, S.rot, hero);
+        P.drawCatCape(sprite, (S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2, mid - ph / 2, pw, ph, S.rot); // on a cat it lies on top
         // the armor, worn over your look until it breaks; cat-shaped on the
         // cat and on the Galaxy skin
         if (S.armor > 0) {
           drawPlayer(ctx, (S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2,
             mid - ph / 2, pw, ph, S.rot,
-            hero === CAT_LOOK || hero === GALAXY_LOOK ? "armorCat" : "armorSuit");
+            hero === CAT_LOOK || hero === GALAXY_LOOK || hero === "playerMowMow" ? "armorCat" : "armorSuit");
         }
         if (window.BDBadges.has("master")) drawCrown(S.rot, pw, ph);
+        drawWarning();
         // your health bars, once a Slime, arrow or TNT Soldier has hurt you
         if (!S.zombie && S.hp < HEALTH_MAX) {
           const bx = (S.player.x + PLAYER_W / 2 - S.camX) * TS - TS * 0.62, by = (S.player.y - 0.45) * TS;
@@ -884,8 +940,9 @@ window.BDPlayDraw = (S, P, BD) => {
         if (glitchFx) drawGlitchFx(S.rot, pw, ph);
         // sword in hand for the boss fight
         if (S.inBoss && sword) {
-          drawTile(ctx, SWORDS[sword].key, (S.player.x + PLAYER_W * 0.55 - S.camX) * TS,
-            (S.player.y - 0.05) * TS, TS * 0.75, 0, false);
+          const hx = (S.player.x + PLAYER_W * 0.55 - S.camX) * TS, hy = (S.player.y - 0.05) * TS;
+          if (swordLook) Art.drawCrisp(ctx, swordLook, hx, hy, TS * 0.75, TS * 0.75); // from the Cat Box
+          else drawTile(ctx, SWORDS[sword].key, hx, hy, TS * 0.75, 0, false);
         }
         // the shield's bubble, blinking as it runs out
         if (S.shieldT > 0 && (S.shieldT > 0.6 || Math.floor(S.time * 12) % 2)) {
@@ -963,16 +1020,21 @@ window.BDPlayDraw = (S, P, BD) => {
     }
     if (S.mini) drawMiniHud();
 
-    if (S.state === "run" && !S.mini && !S.drink && !(S.tiny && S.tiny.intro != null) && (S.stopT > 0 || (S.free && !S.boss))) {
+    if (S.state === "run" && !S.mini && !S.drink && !(S.tiny && S.tiny.intro != null) && ((S.stopT > 0 && !S.stopQuiet) || (S.free && !S.boss))) {
+      const stop = S.stopT > 0 && !S.stopQuiet;
       const y = 16 + (S.effect ? 36 : 0) + (S.flying ? 36 : 0);
-      ctx.fillStyle = S.stopT > 0 ? "#ff8a80" : "#8ff09a";
+      ctx.fillStyle = stop ? "#ff8a80" : "#8ff09a";
       ctx.font = "bold 26px ui-monospace, monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
-      ctx.fillText(S.stopT > 0 ? "✋ STOP " + S.stopT.toFixed(1) : "◀ FREE MOVE ▶", canvas.width / 2, y);
+      ctx.fillText(stop ? "✋ STOP " + S.stopT.toFixed(1) : "◀ FREE MOVE ▶", canvas.width / 2, y);
     }
 
     P.drawDark(); // a sculk sensor heard you
+    P.drawEssence(z); // the Dark essence's end animation
+    P.drawCode(z); // the Glitchy link and its 1s and 0s
+    P.drawMovie(); // a cutscene's black bars
+    P.drawSeep(); // the darkness left from the level before
     if (S.state === "talk") drawDialog();
 
     if (S.state === "dead") {
