@@ -4,7 +4,9 @@
 //   1. space: cats on rockets, a dance break, a whirlpool, and a pretend ending
 //   2. under the sea: a chase, treasure, and something very big and hungry
 //   3. the movie "breaks": loading that goes backwards, and too many error windows
-//   4. Mega Cat visits the city and meets the TNT Mech
+//   4. Mega Cat is about to smash the city, but meets a tiny cat, and the buildings
+//      are really the computers this code runs on. They say bye, and it explodes
+//      (all his ideas)
 // It keeps pretending to be over. It can't be skipped (his pick), but it always
 // ends by itself. On low effects nothing flashes or shakes, and there are fewer
 // things flying.
@@ -280,60 +282,110 @@ window.BDPrankShow = (() => {
   };
 
   // ---- 4. Mega Cat in the city ----
-  const WALK = 1, FIGHT = 7, HUG = 13, PARTY = 16;
-  const city = ({ ctx, w, h, t, calm, art, cx, cy, u, part, tile, sprite, say, fill, sky, shake, fireworks }) => {
-    const night = part(HUG + 1, 2.5);
+  const WALK = 1, SMASH = 5.2, TINY = 7, REVEAL = 10.5, BYE = 15, KABOOM = 17.6;
+  // on the screens: this movie's own code, more or less
+  const CODE = ["const cat = MEGA;", "if (dad.isWatching) {", "  movie.time *= 4;", "  skip = false;", "}", "tile(\"t\", x, y, u);", "sprite(\"petCat\", x);",
+    "while (dad.waits) {", "  meow();", "}", "pct = pct - 122;", "// do not explode", "city.explode(17.6);", "say(\"BYE!\");", "return \"doesn't count\";", "ERRORS []"];
+  const city = ({ ctx, w, h, t, calm, art, cx, cy, u, part, sprite, say, fill, sky, shake, fireworks }) => {
+    const street = h - u * 0.8, after = t - KABOOM, gone = after > 0;
     sky("#5a2a83", "#ff9a5a");
-    fill("#ffe08a", cx - u * 1.6, h * 0.34 + night * h * 0.6, u * 3.2, u * 3.2); // the sun goes down
-    ctx.globalAlpha = night * 0.85; sky("#0a0a2a", "#3a2060"); ctx.globalAlpha = 1;
-    if (t < HUG) shake(Math.floor(t * 1.5) / 1.5, 0.35); // stomp, stomp
-    const rise = ease(part(0, 1)), street = h - u * 0.8;
-    const houses = (n, tall, more, color, lit, seed) => {
-      for (let i = 0; i < n; i++) {
-        const bw = w / n, bh = u * (tall + ((i * 7 + seed) % 5) * more) * rise, x = i * bw;
-        fill(color, x, street - bh, bw * 0.92, bh + u);
-        for (let a = 0; a < 3; a++) for (let b = 0; b < Math.floor(bh / u / 0.7); b++) {
-          if ((i * 5 + a * 3 + b * 7 + seed) % 4) fill(lit, x + bw * (0.12 + a * 0.27), street - bh + u * (0.25 + b * 0.7), bw * 0.14, u * 0.3);
-        }
-      }
-    };
-    houses(12, 3.4, 0.7, "#3b2358", "#8a5a9a", 2);
+    fill("#ffe08a", cx - u * 1.6, h * 0.34, u * 3.2, u * 3.2); // the sun
+    ctx.globalAlpha = part(REVEAL, 1.5) * 0.8; sky("#04140c", "#0c3a24"); ctx.globalAlpha = 1; // computer light
+    if (gone) shake(KABOOM, 1.4);
+    else if (t < SMASH) shake(Math.floor(t * 1.5) / 1.5, 0.35); // stomp, stomp
 
-    const catX = -u * 4 + (cx - u * 3.4 + u * 4) * ease(part(WALK, 4.5)) + u * 0.3 * ease(part(HUG, 0.8));
-    const mechX = w + u * 4 - (w - cx + u * 0.6) * ease(part(FIGHT, 1.6)) - u * 0.3 * ease(part(HUG, 0.8));
-    const step = t < WALK + 4.5 || t > PARTY ? Math.abs(Math.sin(t * 4.7)) * u * 0.4 : 0;
-    sprite("petCat", catX, street + u * 0.2 - step, u * 5.5, Math.sin(t * 4.7) * 0.04);
-    if (t > FIGHT) sprite("boss", mechX, street + u * 0.2 - (t > PARTY ? step : 0), u * 5.8, Math.sin(t * 4) * 0.04);
-    if (t > FIGHT + 1.8 && t < HUG) for (let i = 0; i < 9; i++) { // yarn against TNT
-      const k = (t - FIGHT - 1.8 - i * 0.42) / 0.8, fromCat = i % 2 === 0;
-      if (k < 0 || k > 1.35) continue;
-      const from = fromCat ? catX + u * 1.5 : mechX - u * 1.5, to = fromCat ? mechX : catX;
-      if (k <= 1) tile(fromCat ? art.yarn : "t", from + (to - from) * k, street - u * 3.6 - Math.sin(k * Math.PI) * u * 2.4, u * 1.1, k * 9);
-      else for (let p = 0; p < 12; p++) { // poof
-        ctx.globalAlpha = 1 - (k - 1) / 0.35;
-        fill(COLORS[p % 6], to + Math.cos(p * 2.4) * (k - 1) * u * 7, street - u * 3.6 + Math.sin(p * 2.4) * (k - 1) * u * 7, u * 0.3, u * 0.3);
+    const rise = ease(part(0, 1)), n = 7, bw = w / n;
+    for (let i = 0; i < n; i++) { // the buildings, which turn out to be computers
+      const bh = u * (4 + ((i * 3 + 1) % 4) * 0.8) * rise, x = i * bw + bw * 0.04, wide = bw * 0.92, y = street - bh;
+      const on = part(REVEAL + ((i * 3) % n) * 0.22, 0.35); // one after another, all over the place
+      ctx.save();
+      if (gone) { // each one flies off its own way
+        const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.35, far = u * 11 * after;
+        ctx.translate(x + wide / 2 + Math.cos(a) * far, y + bh / 2 + Math.sin(a) * far + u * 5 * after * after);
+        ctx.rotate((i % 2 ? 1 : -1) * after * (calm ? 0.8 : 2.5));
+        ctx.translate(-x - wide / 2, -y - bh / 2);
       }
-      ctx.globalAlpha = 1;
+      fill(on ? "#c9c5d6" : "#3b2358", x, y, wide, bh + (gone ? 0 : u));
+      if (on < 1) for (let c = 0; c < 4; c++) for (let q = 0; q < Math.floor(bh / u / 0.7); q++) {
+        if ((i * 5 + c * 3 + q * 7) % 4) fill("#ffd98a", x + wide * (0.1 + c * 0.22), y + u * (0.25 + q * 0.7), wide * 0.12, u * 0.3);
+      }
+      if (on) { // a screen, with code going up it
+        const px = u * 0.2, sw = wide - px * 2, sh = (bh - u * 0.9) * on;
+        fill("#06130c", x + px, y + px, sw, sh);
+        ctx.save();
+        ctx.beginPath(); ctx.rect(x + px, y + px, sw, sh); ctx.clip();
+        const size = u * 0.27, row = size * 1.5, up = t * (calm ? 0.8 : 2.2) + i * 5;
+        ctx.font = `bold ${size}px ${FONT}`; ctx.textAlign = "left"; ctx.textBaseline = "top";
+        for (let q = 0; q < sh / row + 1; q++) {
+          ctx.fillStyle = (q + Math.floor(up)) % 5 ? "#5df08f" : "#c8ffd8";
+          ctx.fillText(CODE[(q + Math.floor(up) + i * 3) % CODE.length], x + px * 1.6, y + px + (q - up % 1) * row);
+        }
+        ctx.restore();
+        fill("#ff5a5a", x + wide - u * 0.5, y + bh - u * 0.45, u * 0.2, u * 0.2); // its little light
+      }
+      ctx.restore();
     }
-    houses(9, 0.8, 0.22, "#22143a", "#ffd54a", 1); // in front of their feet
-    fill("#15101f", 0, street + u * 0.2, w, u);
-    if (t < HUG) for (let i = 0; i < 8; i++) { // everybody runs
-      const x = ((t * 0.17 + i * 0.7549) % 1) * (w + u * 2) - u;
-      sprite(i % 3 ? "player" : "zombie", x, h - u * 0.15 - Math.abs(Math.sin(t * 12 + i)) * u * 0.25, u * 0.75);
+
+    // Mega Cat stomps in, gets ready to smash, and stops
+    const step = t < WALK + 4 ? Math.abs(Math.sin(t * 4.7)) * u * 0.4 : 0;
+    const crouch = part(SMASH, 0.6) * (1 - part(TINY, 0.3)), look = ease(part(TINY + 0.6, 0.8)) * (1 - part(BYE - 0.6, 0.5));
+    const wave = t > BYE && !gone ? Math.abs(Math.sin(t * 7)) * u * 0.25 : 0;
+    const megaX = -u * 5 + (cx - u * 2.6 + u * 5) * ease(part(WALK, 4)) + look * u * 0.5;
+    const tinyX = w + u - (w + u - cx - u * 3) * part(TINY, 1.8), hop = t < TINY + 1.8 ? Math.abs(Math.sin(t * 12)) * u * 0.15 : wave;
+    if (!gone) {
+      sprite("petCat", megaX - crouch * u * 0.6, street + u * 0.3 - step - crouch * u * 1.2 - wave, u * 5.5, Math.sin(t * 4.7) * 0.03 - crouch * 0.28 + look * 0.1);
+      fill("#15101f", 0, street + u * 0.25, w, u);
+      if (t > TINY) sprite("petCat", tinyX, h - u * 0.12 - hop, u * 1.1, 0, true);
+      if (t < TINY) for (let i = 0; i < 8; i++) { // everybody runs
+        const x = ((t * 0.17 + i * 0.7549) % 1) * (w + u * 2) - u;
+        sprite(i % 3 ? "player" : "zombie", x, h - u * 0.15 - Math.abs(Math.sin(t * 12 + i)) * u * 0.25, u * 0.75);
+      }
+    } else { // the two cats fly off together, waving
+      const fly = after * u * 5, small = Math.max(0.25, 1 - after * 0.3);
+      sprite("petCat", megaX + fly * 0.35, street - fly * 1.1, u * 5.5 * small, -after * 0.5);
+      sprite("petCat", tinyX + fly * 0.5, street - fly * 1.2, u * 1.1, after * 2, true);
     }
-    if (t > HUG + 0.8 && t < PARTY + 1) for (let i = 0; i < 12; i++) { // hearts
-      const k = ((t - HUG - 0.8) * 0.45 + i * 0.7549) % 1, s = u * 0.16, x = cx + Math.sin(i * 2.4) * u * 3, y = street - u * 4.5 - k * u * 3;
-      ctx.globalAlpha = 1 - k;
-      [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."].forEach((r, j) => [...r].forEach((c, q) => { if (c === "#") fill("#ff5a8a", x + q * s * 0.7, y + j * s * 0.7, s * 0.72, s * 0.72); }));
-      ctx.globalAlpha = 1;
+
+    // what they say, in a bubble with its tail at x, y
+    const bubble = (text, x, y, size, k) => {
+      if (k <= 0) return;
+      ctx.save();
+      ctx.font = `bold ${size}px ${FONT}`;
+      const wide = ctx.measureText(text).width + size, tall = size * 1.6;
+      ctx.translate(clamp(x, wide / 2 + 4, w - wide / 2 - 4), y);
+      ctx.scale(k, k);
+      fill("#fff", -wide / 2, -tall - size * 0.4, wide, tall);
+      fill("#fff", -size * 0.2, -size * 0.45, size * 0.4, size * 0.45);
+      ctx.fillStyle = "#1c1c28"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(text, 0, -tall / 2 - size * 0.4);
+      ctx.restore();
+    };
+    const megaTop = street - u * 5.4, tinyTop = h - u * 1.4;
+    if (t > TINY + 1.9 && t < REVEAL) bubble("mew", tinyX, tinyTop, u * 0.45, ease(part(TINY + 1.9, 0.2)));
+    if (t > BYE && !gone) {
+      bubble("BYE!", megaX + u * 2.6, megaTop, u * 0.95, ease(part(BYE, 0.2)));
+      bubble("bye!", tinyX, tinyTop, u * 0.45, ease(part(BYE + 0.9, 0.2)));
     }
-    if (t < FIGHT) say("OH NO! MEGA CAT!", u * 1.2, u, "#ffffff", part(WALK + 1, 0.3), "#2a1040");
-    else if (t < HUG) say("MEGA CAT VS TNT MECH!", u * 1.2, u, "#ffd54a", part(FIGHT + 1, 0.3), "#2a1040");
-    else if (t < PARTY) say("...THEY'RE FRIENDS NOW", u * 1.2, u * 0.9, "#ff9ac0", part(HUG + 0.9, 0.3), "#2a1040");
-    else {
-      fireworks(PARTY);
-      say("YOU REALLY WON!!!", u * 1.3, u * 1.4, "#ffd54a", part(PARTY + 0.2, 0.3));
-      say("(but it doesn't count)", u * 2.8, u * 0.7, "#ffffff", part(PARTY + 2, 0.3), "#2a1040");
+
+    const title = (text, from, color = "#ffffff") => say(text, u * 1.1, u * 0.9, color, part(from, 0.3), "#1a0a2a");
+    if (t < SMASH) title("OH NO! MEGA CAT!", WALK + 1);
+    else if (t < TINY) title("IT'S GOING TO SMASH THE CITY!!!", SMASH, "#ff8a3d");
+    else if (t < REVEAL) title(t < TINY + 1.9 ? "...huh?" : "A TINY CAT!", t < TINY + 1.9 ? TINY + 0.2 : TINY + 1.9, "#ffd54a");
+    else if (t < REVEAL + 2.2) title("WAIT... THOSE AREN'T BUILDINGS", REVEAL + 0.4);
+    else if (t < BYE) title("THIS MOVIE RUNS ON THOSE COMPUTERS!", REVEAL + 2.2, "#5df08f");
+
+    if (gone) {
+      for (let i = 0; i < (calm ? 30 : 110); i++) { // bits of computer and code
+        const a = i * 2.4, v = u * (3 + (i * 37 % 11)), x = cx + Math.cos(a) * v * after, y = street - u * 2 + Math.sin(a) * v * after + u * 2 * after * after;
+        ctx.globalAlpha = clamp(2.6 - after, 0, 1);
+        if (i % 3) fill(COLORS[i % 4], x, y, u * (0.15 + (i % 4) * 0.09), u * (0.15 + (i % 4) * 0.09));
+        else { ctx.fillStyle = "#5df08f"; ctx.font = `bold ${u * 0.5}px ${FONT}`; ctx.fillText("{}();=<>01"[i % 10], x, y); }
+      }
+      ctx.globalAlpha = part(KABOOM + 1, 1.2) * 0.9; fill("#07070c", -u, -u, w + u * 2, h + u * 2); ctx.globalAlpha = 1; // the lights go out
+      if (!calm && after < 0.4) { ctx.globalAlpha = 0.85 * (1 - after / 0.4); fill("#fff", -u, -u, w + u * 2, h + u * 2); ctx.globalAlpha = 1; }
+      fireworks(KABOOM + 0.4);
+      say("KABOOM!!!", cy - u * 0.8, u * 2.2, "#ff8a3d", part(KABOOM + 0.15, 0.25), "#5a1408");
+      say("(you won, but it doesn't count)", cy + u * 1.3, u * 0.7, "#ffffff", part(KABOOM + 2, 0.3), "#1a0a2a");
     }
   };
 
@@ -345,8 +397,9 @@ window.BDPrankShow = (() => {
       [TREASURE + 3, "galaxy"], [TREASURE + 4, "galaxy"], [EYES + 0.9, "creak"], [GULP, "dragon"], [GULP + 0.9, "thud"], [GULP + 2.4, "frog"]]],
     [broken, [[0, "crash"], [0.8, "glitch"], [1.8, "glitch"], [2.8, "cat"], [FIX + 0.4, "galaxy"], [FIX + 4.6, "crash"], [WINDOWS, "glitch"], [WINDOWS + 1, "glitch"],
       [WINDOWS + 2, "glitch"], [WINDOWS + 2.8, "crash"], [WINDOWS + 3.6, "glitch"], [WINDOWS + 4.2, "crash"], [SWEEP, "cat"], [SWEEP + 1.2, "cat"], [SWEEP + 2.6, "galaxy"]]],
-    [city, [[WALK + 0.7, "thud"], [WALK + 1.4, "cat"], [WALK + 2.1, "thud"], [WALK + 2.8, "thud"], [WALK + 3.5, "thud"], [FIGHT, "dragon"], [FIGHT + 1.8, "cat"],
-      [FIGHT + 2.6, "thud"], [FIGHT + 3.4, "boom"], [FIGHT + 4.3, "thud"], [FIGHT + 5.1, "boom"], [HUG + 0.8, "galaxy"], [HUG + 1.8, "cat"], [PARTY, "boom"], [PARTY + 1.7, "boom"], [PARTY + 4, "cat"]]],
+    [city, [[WALK + 0.7, "thud"], [WALK + 1.4, "thud"], [WALK + 2.1, "thud"], [WALK + 2.8, "thud"], [SMASH, "dragon"], [TINY, "creak"], [TINY + 1.9, "cat"],
+      [REVEAL, "glitch"], [REVEAL + 0.6, "glitch"], [REVEAL + 1.2, "glitch"], [REVEAL + 2.2, "galaxy"], [BYE, "cat"], [BYE + 0.9, "cat"],
+      [KABOOM, "boom"], [KABOOM + 1.2, "boom"], [KABOOM + 2, "crash"]]],
   ];
   const BEATS = SCENES.flatMap(([, beats], i) => beats.map(([at, sound]) => [at + i * SCENE, sound]));
 
