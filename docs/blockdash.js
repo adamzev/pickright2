@@ -3147,8 +3147,9 @@
   // The show when you win a level in Daddy mode (blockdash-prankshow.js)
   const finishShow = () => window.BDPrankShow.play({
     tile: (ctx, key, x, y, size) => drawTile(ctx, key, x, y, size, 0, false),
-    boss: (ctx, x, y, w, h) => Art.drawSprite(ctx, "boss", x, y, w, h),
-    cat: SLEEPY_CAT,
+    sprite: (ctx, key, x, y, w, h) => Art.drawSprite(ctx, key, x, y, w, h),
+    ratio: (key) => { const sp = Art.SPRITES[key]; return sp && sp.height ? sp.width / sp.height : 1; },
+    cat: SLEEPY_CAT, fish: FISH, yarn: YARN, chest: CHEST, chestOpen: CHEST_OPEN,
     things: ["d", "t", SLEEPY_CAT, "$", WALL_JUMP, "w", "+"],
   });
   const dealShow = (then) => {

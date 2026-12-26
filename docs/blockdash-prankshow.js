@@ -1,36 +1,42 @@
 // Daddy mode's finish show (his idea): win a level in Daddy Fun Edition and you
-// have to sit through a show that's even cooler than the big ending, and much
-// longer: four rounds (he asked for 4x longer), each bigger than the last. It keeps
-// pretending to be over. It can't be skipped (his pick), but it always ends by itself.
-// On low effects nothing flashes or shakes, and there are fewer things flying.
+// have to sit through a movie that's even cooler than the big ending, and much
+// longer. It has four scenes, each a very different little world (he asked for that):
+//   1. space: cats on rockets, a dance break, a whirlpool, and a pretend ending
+//   2. under the sea: a chase, treasure, and something very big and hungry
+//   3. the movie "breaks": loading that goes backwards, and too many error windows
+//   4. Mega Cat visits the city and meets the TNT Mech
+// It keeps pretending to be over. It can't be skipped (his pick), but it always
+// ends by itself. On low effects nothing flashes or shakes, and there are fewer
+// things flying.
 window.BDPrankShow = (() => {
   "use strict";
-  const ROUND = 22; // seconds
-  const FLY = 0.6, DANCE = 5, FAKE = 9.5, KIDDING = 11.5, SPIN = 13, BANG = 17.5; // when each part starts
-  // what changes from round to round; also one more boss dances each time
-  const ROUNDS = [
-    { dance: "🎵 DANCE BREAK! 🎵", end: "THE END", kidding: "JUST KIDDING! 😜", won: "YOU WON!!!", small: "(but it's not over)" },
-    { dance: "🎵 DANCE BREAK 2! 🎵", end: "THE REAL END", kidding: "NOPE! 😹", won: "YOU WON AGAIN!!!", small: "(still not over)" },
-    { dance: "🎵 EVEN MORE DANCING! 🎵", end: "OK, REALLY THE END", kidding: "HA HA HA! 🤪", won: "SO MUCH WINNING!!!", small: "(one more time!)" },
-    { dance: "🎵 EVERYBODY DANCE! 🎵", end: "GOODBYE, DADDY", kidding: "WE'RE BACK! 🙀", won: "YOU REALLY WON!!!", small: "(but it doesn't count)" },
-  ];
+  const SCENE = 22; // seconds each
   const COLORS = ["#ffd54a", "#ff8a3d", "#e04a2f", "#4fe0d8", "#c58bff", "#ffffff"];
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const ease = (k) => 1 - (1 - k) ** 3;
+  const FONT = "ui-monospace, monospace";
 
-  // art: { tile(ctx, key, x, y, size), boss(ctx, x, y, w, h), cat, things }
-  const scene = (ctx, w, h, time, calm, art) => {
-    const round = Math.min(ROUNDS.length - 1, Math.floor(time / ROUND)), t = time - round * ROUND, words = ROUNDS[round];
+  // What every scene draws with. u: a tenth of the screen's short side; t: seconds
+  // into this scene. art: { tile, sprite, ratio, cat, fish, chest, chestOpen, things }
+  const tools = (ctx, w, h, t, calm, art) => {
     const cx = w / 2, cy = h / 2, u = Math.min(w, h) / 10;
     const part = (from, long) => clamp((t - from) / long, 0, 1);
-    const tile = (key, x, y, size, turn) => {
+    const turned = (x, y, turn, flip, f) => {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(turn || 0);
-      art.tile(ctx, key, -size / 2, -size / 2, size);
+      if (flip) ctx.scale(-1, 1);
+      f();
       ctx.restore();
     };
-    const say = (text, y, size, color, k) => {
+    // x, y: the middle
+    const tile = (key, x, y, size, turn, flip) => turned(x, y, turn, flip, () => art.tile(ctx, key, -size / 2, -size / 2, size));
+    // x: the middle, y: the feet; tall: how high
+    const sprite = (key, x, y, tall, turn, flip) => {
+      const wide = tall * art.ratio(key);
+      turned(x, y, turn, flip, () => art.sprite(ctx, key, -wide / 2, -tall, wide, tall));
+    };
+    const say = (text, y, size, color, k, dark = "#7a3b00") => {
       if (k <= 0) return;
       size = Math.min(size, w / (text.length * 0.68));
       ctx.save();
@@ -40,71 +46,78 @@ window.BDPrankShow = (() => {
       ctx.globalAlpha = k;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.font = `bold ${size}px ui-monospace, monospace`;
-      ctx.fillStyle = "#7a3b00"; ctx.fillText(text, size * 0.07, size * 0.07);
+      ctx.font = `bold ${size}px ${FONT}`;
+      ctx.fillStyle = dark; ctx.fillText(text, size * 0.07, size * 0.07);
       ctx.fillStyle = color; ctx.fillText(text, 0, 0);
       ctx.restore();
     };
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = 1;
-    ctx.clearRect(0, 0, w, h);
-    // the dark comes down like a curtain (every round, so you see the game for a moment and think it's over)
-    ctx.fillStyle = "#07070c";
-    ctx.fillRect(0, 0, w, h * ease(part(0, FLY)) + 1);
-    if (t < FLY) return;
+    const fill = (color, x = 0, y = 0, ww = w, hh = h) => { ctx.fillStyle = color; ctx.fillRect(x, y, ww, hh); };
+    const sky = (top, bottom) => {
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, top); g.addColorStop(1, bottom);
+      fill(g);
+    };
+    const shake = (from, long) => {
+      const k = (t - from) / long;
+      if (!calm && k > 0 && k < 1) ctx.translate(Math.sin(t * 90) * u * 0.3 * (1 - k), Math.cos(t * 77) * u * 0.3 * (1 - k));
+    };
+    const fireworks = (from, first) => {
+      for (let f = 0; f < 9; f++) {
+        const age = t - from - f * 0.42;
+        if (age < 0 || age > 1.6) continue;
+        const big = first && !f, fx = big ? cx : w * (0.12 + (f * 0.37) % 0.76), fy = big ? cy : h * (0.15 + (f * 0.23) % 0.5);
+        const n = calm ? 14 : big ? 90 : 36;
+        for (let i = 0; i < n; i++) {
+          const a = i * 2.4, v = u * (big ? 4 : 1.5) * (1 + (i % 5) * 0.4), s = u * (0.12 + (i % 3) * 0.06);
+          ctx.globalAlpha = clamp(1.6 - age, 0, 1);
+          fill(COLORS[(i + f) % COLORS.length], fx + Math.cos(a) * v * age, fy + Math.sin(a) * v * age + u * 1.5 * age * age, s, s);
+        }
+      }
+      ctx.globalAlpha = 1;
+    };
+    return { ctx, w, h, t, calm, art, cx, cy, u, part, tile, sprite, say, fill, sky, shake, fireworks };
+  };
 
-    // stars rushing out of the middle, until it pretends to stop
-    if (t < FAKE || t >= SPIN) {
-      ctx.fillStyle = "#fff";
+  // ---- 1. space ----
+  const FLY = 0.6, DANCE = 5, FAKE = 9.5, KIDDING = 11.5, SPIN = 13, BANG = 17.5; // when each part starts
+  const space = ({ ctx, w, h, t, calm, art, cx, cy, u, part, tile, sprite, say, fill, shake, fireworks }) => {
+    fill("#07070c", 0, 0, w, h * ease(part(0, FLY)) + 1); // the dark comes down like a curtain
+    if (t < FLY) return;
+    if (t < FAKE || t >= SPIN) { // stars rushing out of the middle
       for (let i = 0; i < (calm ? 40 : 140); i++) {
         const k = (t * (calm ? 0.08 : 0.35) + i * 0.7549) % 1, a = i * 2.4, d = k * k * Math.max(w, h) * 0.75;
         ctx.globalAlpha = k;
-        ctx.fillRect(cx + Math.cos(a) * d, cy + Math.sin(a) * d, u * 0.1 * k + 1, u * 0.1 * k + 1);
+        fill("#fff", cx + Math.cos(a) * d, cy + Math.sin(a) * d, u * 0.1 * k + 1, u * 0.1 * k + 1);
       }
       ctx.globalAlpha = 1;
     }
-
-    if (t < DANCE) {
-      // sleeping cats ride TNT rockets across the sky
-      const riders = 7 + round * (calm ? 0 : 4);
-      for (let i = 0; i < riders; i++) {
-        const k = (t - FLY - i * 2.1 / (riders - 1)) / 2.2;
+    if (t < DANCE) { // sleeping cats ride TNT rockets
+      for (let i = 0; i < 7; i++) {
+        const k = (t - FLY - i * 0.35) / 2.2;
         if (k < 0 || k > 1) continue;
         const left = i % 2, x = (left ? 1 - k : k) * (w + u * 6) - u * 3, y = h * (0.18 + (i * 3 % 7) * 0.11) + Math.sin(t * 5 + i) * u * 0.4;
         for (let p = 1; p < 8; p++) { // the flames
-          ctx.globalAlpha = 0.8 - p * 0.1;
-          ctx.fillStyle = COLORS[p % 3];
           const s = u * (0.7 - p * 0.06);
-          ctx.fillRect(x + (left ? 1 : -1) * p * u * 0.55 - s / 2, y + Math.sin(t * 9 + p) * u * 0.15 - s / 2, s, s);
+          ctx.globalAlpha = 0.8 - p * 0.1;
+          fill(COLORS[p % 3], x + (left ? 1 : -1) * p * u * 0.55 - s / 2, y + Math.sin(t * 9 + p) * u * 0.15 - s / 2, s, s);
         }
         ctx.globalAlpha = 1;
-        tile("t", x, y, u * 1.4, 0);
-        tile(art.cat, x, y - u * 1.1, u * 1.5, 0);
+        tile("t", x, y, u * 1.4);
+        tile(art.cat, x, y - u * 1.1, u * 1.5);
       }
-    } else if (t < FAKE) {
-      // the TNT Mech dances, with a row of backup dancers
+    } else if (t < FAKE) { // the TNT Mech dances, with backup dancers
       const up = ease(part(DANCE, 0.8)), beat = (t - DANCE) * Math.PI * 2;
-      const mechs = round + 1, fit = Math.min(1, w / (mechs * u * 4.4 + u * 2)), bh = u * 5 * fit, bw = u * 3.75 * fit;
-      for (let i = 0; i < mechs; i++) {
-        const way = i % 2 ? -1 : 1; // next to each other, they lean opposite ways
-        ctx.save();
-        ctx.translate(cx + (i - round / 2) * u * 4.4 * fit + Math.sin(beat / 2) * u * (round ? 0.4 : 1.5), h + u * 2 - up * (cy + u * 2.3 - u * 0.4 * Math.abs(Math.sin(beat + i))));
-        ctx.rotate(Math.sin(beat / 2) * 0.18 * way);
-        art.boss(ctx, -bw / 2, -bh / 2, bw, bh);
-        ctx.restore();
-      }
+      sprite("boss", cx + Math.sin(beat / 2) * u * 1.5, h + u * 5 - up * (cy + u * 2.6 - u * 0.4 * Math.abs(Math.sin(beat))), u * 5, Math.sin(beat / 2) * 0.18);
       for (let i = 0; i < 8; i++) {
         const hop = Math.abs(Math.sin(beat / 2 + (i % 2) * Math.PI / 2));
         tile(i % 2 ? "t" : art.cat, w * (i + 0.5) / 8, h - up * u * 1.1 - hop * u * 0.9, u * 1.3, Math.sin(beat / 2 + i) * 0.25);
       }
-      say(words.dance, u * 1.2, u * 0.9, "#ffd54a", part(DANCE + 0.4, 0.3));
-    } else if (t < SPIN) {
-      if (t < KIDDING) say(words.end, cy, u * 1.6, "#ffffff", part(FAKE + 0.3, 0.3));
-      else say(words.kidding, cy, u * 1.6, "#ffd54a", part(KIDDING, 0.3));
-    } else if (t < BANG) {
-      // everything is sucked into a whirlpool, while it counts down
+      say("🎵 DANCE BREAK! 🎵", u * 1.2, u * 0.9, "#ffd54a", part(DANCE + 0.4, 0.3));
+    } else if (t < KIDDING) say("THE END", cy, u * 1.6, "#ffffff", part(FAKE + 0.3, 0.3));
+    else if (t < SPIN) say("JUST KIDDING! 😜", cy, u * 1.6, "#ffd54a", part(KIDDING, 0.3));
+    else if (t < BANG) { // everything is sucked into a whirlpool, while it counts down
       const k = (t - SPIN) / (BANG - SPIN);
-      for (let i = 0; i < (calm ? 14 : 40 + round * 12); i++) {
+      for (let i = 0; i < (calm ? 14 : 40); i++) {
         const far = Math.max(w, h) * 0.7 * (0.25 + (i * 0.7549) % 1) * (1 - k ** 3);
         const a = i * 2.4 + (calm ? k * 3 : k * 4 + k ** 3 * 14);
         tile(art.things[i % art.things.length], cx + Math.cos(a) * far, cy + Math.sin(a) * far, u * (0.8 + (i % 3) * 0.3), a);
@@ -113,30 +126,240 @@ window.BDPrankShow = (() => {
       if (left <= 3) say(String(left), cy, u * 3, COLORS[left], clamp((left - (BANG - t)) / 0.25, 0, 1));
     } else {
       const after = t - BANG;
-      if (!calm && after < 0.6) ctx.translate(Math.sin(t * 90) * u * 0.3 * (1 - after / 0.6), Math.cos(t * 77) * u * 0.3 * (1 - after / 0.6));
-      // fireworks, one after another
-      for (let f = 0; f < 9; f++) {
-        const age = after - f * 0.42;
-        if (age < 0 || age > 1.6) continue;
-        const fx = f ? w * (0.12 + (f * 0.37) % 0.76) : cx, fy = f ? h * (0.15 + (f * 0.23) % 0.5) : cy, n = calm ? 14 : f ? 36 : 90;
-        for (let i = 0; i < n; i++) {
-          const a = i * 2.4, v = u * (f ? 1.5 : 4) * (1 + (i % 5) * 0.4), s = u * (0.12 + (i % 3) * 0.06);
-          ctx.globalAlpha = clamp(1.6 - age, 0, 1);
-          ctx.fillStyle = COLORS[(i + f) % COLORS.length];
-          ctx.fillRect(fx + Math.cos(a) * v * age, fy + Math.sin(a) * v * age + u * 1.5 * age * age, s, s);
-        }
-      }
-      ctx.globalAlpha = 1;
-      if (!calm && after < 0.35) { ctx.globalAlpha = 0.85 * (1 - after / 0.35); ctx.fillStyle = "#fff"; ctx.fillRect(-u, -u, w + u * 2, h + u * 2); ctx.globalAlpha = 1; }
-      say(words.won, cy - u * 0.8, u * 1.7, "#ffd54a", part(BANG + 0.3, 0.3));
-      say(words.small, cy + u * 1.1, u * 0.7, "#ffffff", part(BANG + 2, 0.3));
+      shake(BANG, 0.6);
+      fireworks(BANG, true);
+      if (!calm && after < 0.35) { ctx.globalAlpha = 0.85 * (1 - after / 0.35); fill("#fff", -u, -u, w + u * 2, h + u * 2); ctx.globalAlpha = 1; }
+      say("YOU WON!!!", cy - u * 0.8, u * 1.7, "#ffd54a", part(BANG + 0.3, 0.3));
+      say("(but it's not over)", cy + u * 1.1, u * 0.7, "#ffffff", part(BANG + 2, 0.3));
     }
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = 1;
   };
 
-  const BEATS = ROUNDS.flatMap((_, round) => [[FLY, "cat"], [1.6, "boom"], [3.2, "cat"], [DANCE, "thud"], [6, "thud"], [7, "thud"], [8, "thud"], [9, "thud"],
-    [KIDDING, "cat"], [BANG - 3, "thud"], [BANG - 2, "thud"], [BANG - 1, "thud"], [BANG, "boom"], [BANG + 1.7, "boom"], [BANG + 3, "cat"]].map(([at, sound]) => [at + round * ROUND, sound]));
+  // ---- 2. under the sea ----
+  const CHASE = 1.5, TREASURE = 8.5, EYES = 14, GULP = 17.2;
+  const sea = ({ ctx, w, h, t, calm, art, cx, cy, u, part, tile, sprite, say, fill, sky, shake }) => {
+    const closing = ease(part(GULP + 0.9, 0.5));
+    // the water pours in from the bottom, over the end of space
+    fill("#07070c");
+    ctx.save();
+    const top = h * (1 - ease(part(0, 1.4)));
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    for (let x = 0; x <= w + 20; x += 20) ctx.lineTo(x, top + (top > 0 ? Math.sin(x / u + t * 6) * u * 0.25 : -1));
+    ctx.lineTo(w, h);
+    ctx.clip();
+    sky("#1e88c9", "#062a4d");
+    for (let i = 0; i < 5; i++) { // sunshine from above
+      const x = w * (0.1 + i * 0.22) + Math.sin(t * 0.5 + i) * u;
+      ctx.globalAlpha = 0.09;
+      ctx.fillStyle = "#fff";
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + u, 0); ctx.lineTo(x - u, h); ctx.lineTo(x - u * 4, h); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    fill("#d9c27a", 0, h - u * 0.9, w, u);
+    for (let i = 0; i < 14; i++) for (let j = 0; j < 4 + (i * 7) % 5; j++) { // seaweed, swaying
+      fill(i % 2 ? "#2f9e5b" : "#1f7a4a", w * (i + 0.5) / 14 + Math.sin(t * 1.6 + i + j * 0.5) * j * u * 0.07, h - u * (1.1 + j * 0.4), u * 0.25, u * 0.42);
+    }
+    for (let i = 0; i < (calm ? 15 : 40); i++) { // bubbles
+      const k = (t * 0.16 + i * 0.7549) % 1, s = u * (0.12 + (i % 4) * 0.07);
+      ctx.globalAlpha = 0.5;
+      ctx.strokeStyle = "#cdefff";
+      ctx.lineWidth = Math.max(1, u * 0.04);
+      ctx.strokeRect(w * ((i * 0.381) % 1) + Math.sin(t * 2 + i) * u * 0.2, h * (1.05 - k * 1.1), s, s);
+    }
+    ctx.globalAlpha = 1;
+
+    // little fish, a school going each way
+    const scared = part(EYES, 1); // they all rush off
+    for (let i = 0; i < 16; i++) {
+      const way = i % 2 ? -1 : 1, k = ((t * 0.09 + i * 0.7549) % 1), x = (way > 0 ? k : 1 - k) * (w + u * 4) - u * 2 + way * scared * scared * w * 1.5;
+      tile(art.fish, x, h * (0.12 + ((i * 0.381) % 1) * 0.7) + Math.sin(t * 2 + i) * u * 0.25, u * 0.7, Math.sin(t * 5 + i) * 0.12, way < 0);
+    }
+    if (t < TREASURE) { // a cat chases a fish... then the fish's big friend chases the cat
+      const first = (t - CHASE) / 3, back = (t - CHASE - 3.4) / 3.2;
+      const paddle = Math.sin(t * 14) * 0.15;
+      if (first > 0 && first < 1) {
+        const x = first * (w + u * 10) - u * 2;
+        tile(art.fish, x, cy + Math.sin(t * 4) * u * 0.5, u * 1.1, 0);
+        sprite("petCat", x - u * 3.6, cy + u + Math.sin(t * 4 - 0.8) * u * 0.5, u * 2, paddle);
+      }
+      if (back > 0 && back < 1) {
+        const x = (1 - back) * (w + u * 16) - u * 9;
+        sprite("petCat", x, cy + u + Math.sin(t * 6) * u * 0.5, u * 2, paddle, true);
+        tile(art.fish, x + u * 5.8, cy + Math.sin(t * 3) * u * 0.3, u * 6, Math.sin(t * 5) * 0.06, true);
+      }
+      say(back > 0 ? "WRONG WAY!!!" : "🐟 UNDER THE SEA 🐟", u * 1.2, u * 0.9, "#ffffff", back > 0 ? clamp(back / 0.1, 0, 1) : part(1.5, 0.3), "#04203a");
+    } else if (t < EYES) { // treasure sinks down and opens
+      const down = part(TREASURE, 2), open = t > TREASURE + 2.4, y = -u * 2 + (h - u * 1.9 + u * 2) * down;
+      if (open) for (let i = 0; i < 26; i++) { // it all floats away, of course
+        const age = t - TREASURE - 2.4 - i * 0.1;
+        if (age < 0) continue;
+        tile(["d", "$", "+"][i % 3], cx + Math.sin(age * 2 + i * 2.4) * u * (0.6 + age * 1.6), y - age * age * u * 0.5 - age * u, u * 0.8, Math.sin(age * 3 + i) * 0.4);
+      }
+      tile(open ? art.chestOpen : art.chest, cx, y, u * 2.2, open ? 0 : Math.sin(t * 3) * 0.2 * (1 - down));
+      say(t > TREASURE + 4 ? "HEY! COME BACK!" : "TREASURE!!!", u * 1.2, u, "#ffd54a", t > TREASURE + 4 ? part(TREASURE + 4, 0.3) : part(TREASURE + 2.4, 0.3), "#04203a");
+    } else { // it gets dark, two eyes open, and then...
+      ctx.globalAlpha = 0.8 * part(EYES, 1);
+      fill("#010a16");
+      ctx.globalAlpha = 1;
+      const lids = ease(part(EYES + 1, 0.5)) * (Math.abs(t - EYES - 2.2) < 0.1 ? 0.1 : 1), near = 1 + part(EYES + 1.5, 1.7) * 1.2;
+      if (t < GULP + 0.9) for (const side of [-1, 1]) {
+        const ex = cx + side * u * 1.9 * near, s = u * 1.5 * near;
+        fill("#ffe98a", ex - s / 2, cy - s * lids / 2, s, s * lids);
+        fill("#101010", ex - s * 0.14, cy - s * lids * 0.42, s * 0.28, s * lids * 0.84);
+      }
+      if (t < GULP) say("...WHAT WAS THAT?", h - u * 1.6, u * 0.8, "#ffffff", part(EYES + 1.6, 0.3), "#000");
+      const bite = part(GULP, 0.9) ** 3; // the mouth: teeth from above and below
+      if (bite) for (const side of [0, 1]) for (let i = 0; i < 9; i++) {
+        const tw = w / 9, edge = side ? h - cy * bite : cy * bite;
+        fill("#3a0d1c", i * tw, side ? edge : 0, tw + 1, side ? h - edge + 1 : edge);
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.moveTo(i * tw, edge); ctx.lineTo((i + 1) * tw, edge); ctx.lineTo((i + 0.5) * tw, edge + (side ? -1 : 1) * u * 1.3 * (1 - closing)); ctx.fill();
+      }
+    }
+    ctx.restore();
+    if (closing) {
+      shake(GULP + 0.9, 0.5);
+      ctx.globalAlpha = closing; fill("#07070c", -u, -u, w + u * 2, h + u * 2); ctx.globalAlpha = 1;
+      say("GULP!", cy - u * 0.5, u * 2.4, "#ff8a3d", part(GULP + 1, 0.25), "#3a0d1c");
+      say("the end (it ate the movie)", cy + u * 1.4, u * 0.6, "#ffffff", part(GULP + 2.4, 0.3), "#3a0d1c");
+    }
+  };
+
+  // ---- 3. the movie breaks ----
+  const FIX = 4, WINDOWS = 11, SWEEP = 17;
+  const OOPS = ["ERROR", "MEOW", "OOPS", "TOO SILLY", "NO CHEESE", "ERROR ERROR", "WHO DID THAT?", "404 DADS"];
+  const broken = ({ ctx, w, h, t, calm, art, cx, cy, u, part, tile, sprite, say, fill }) => {
+    fill("#1546b0");
+    const left = cx - Math.min(w * 0.42, u * 7), size = Math.min(u * 0.5, w / 32);
+    const line = (text, y, s = size, color = "#fff") => {
+      ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillStyle = color;
+      ctx.font = `bold ${s}px ${FONT}`;
+      ctx.fillText(text, left, y);
+    };
+    const typed = (text, from) => text.slice(0, Math.max(0, Math.floor((t - from) * 28)));
+    line(":(", h * 0.18, u * 1.7);
+    line(typed("The movie broke.", 0.8), h * 0.36, size * 1.3);
+    line(typed("Reason: a cat sat on it.", 1.8), h * 0.44);
+    tile(art.cat, left + Math.min(w * 0.7, u * 11), h * 0.2, u * 2.4);
+    if (t > FIX) {
+      // up to 99%, stuck there, and then all the way back
+      const up = part(FIX + 0.4, 2.4), back = part(FIX + 4.6, 2.2);
+      const pct = Math.round(99 * ease(up) - 122 * back), bar = Math.min(w * 0.84, u * 14);
+      line(back ? "Oh no. Un-fixing the movie..." : up === 1 ? "Almost there..." : "Fixing the movie...", h * 0.58);
+      fill("#0b2a70", left, h * 0.64, bar, u * 0.8);
+      fill("#7ee07e", left, h * 0.64, bar * Math.max(0, pct) / 100, u * 0.8);
+      line(pct + "%", h * 0.64 + u * 1.3);
+    }
+    if (t > WINDOWS) { // error windows pile up, until a cat pushes them all away
+      const push = part(SWEEP, 2.6), front = push * (w + u * 9) - u * 4, n = calm ? 14 : 26;
+      const ww = Math.min(u * 5, w * 0.5), hh = u * 2.6;
+      for (let i = 0; i < n; i++) {
+        const at = WINDOWS + 5 * (1 - (1 - i / n) ** 0.6); // faster and faster
+        if (t < at) break;
+        const pop = ease(clamp((t - at) / 0.15, 0, 1));
+        const x = Math.max((w - ww) * ((i * 0.618 + 0.1) % 1), push ? front + u * 1.2 + (i % 5) * u * 0.2 : 0), y = (h - hh) * ((i * 0.7549 + 0.2) % 1);
+        if (x > w) continue;
+        ctx.save();
+        ctx.translate(x + ww / 2, y + hh / 2);
+        ctx.scale(pop, pop);
+        fill("#1c1c28", -ww / 2 + u * 0.1, -hh / 2 + u * 0.1, ww, hh);
+        fill("#d6d3df", -ww / 2, -hh / 2, ww, hh);
+        fill(i % 3 ? "#5b4bb5" : "#c23b3b", -ww / 2, -hh / 2, ww, u * 0.6);
+        ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ctx.font = `bold ${u * 0.36}px ${FONT}`;
+        ctx.fillStyle = "#fff"; ctx.fillText(OOPS[i % OOPS.length], -ww / 2 + u * 0.2, -hh / 2 + u * 0.32);
+        ctx.fillText("x", ww / 2 - u * 0.4, -hh / 2 + u * 0.3);
+        art.tile(ctx, art.things[i % art.things.length], -ww / 2 + u * 0.3, -u * 0.35, u * 1.2);
+        fill("#f4f2fa", ww / 2 - u * 2, u * 0.25, u * 1.6, u * 0.6);
+        ctx.fillStyle = "#1c1c28"; ctx.fillText(i % 2 ? "OK" : "MEOW", ww / 2 - u * 1.85, u * 0.57);
+        ctx.restore();
+      }
+      if (push && push < 1) sprite("petCat", front, h - u * 0.2, u * 6.5, Math.sin(t * 9) * 0.05);
+      if (push === 1) { fill("#1546b0"); say("✅ FIXED BY CAT", cy, u * 1.4, "#ffffff", part(SWEEP + 2.6, 0.3), "#0b2a70"); }
+    }
+  };
+
+  // ---- 4. Mega Cat in the city ----
+  const WALK = 1, FIGHT = 7, HUG = 13, PARTY = 16;
+  const city = ({ ctx, w, h, t, calm, art, cx, cy, u, part, tile, sprite, say, fill, sky, shake, fireworks }) => {
+    const night = part(HUG + 1, 2.5);
+    sky("#5a2a83", "#ff9a5a");
+    fill("#ffe08a", cx - u * 1.6, h * 0.34 + night * h * 0.6, u * 3.2, u * 3.2); // the sun goes down
+    ctx.globalAlpha = night * 0.85; sky("#0a0a2a", "#3a2060"); ctx.globalAlpha = 1;
+    if (t < HUG) shake(Math.floor(t * 1.5) / 1.5, 0.35); // stomp, stomp
+    const rise = ease(part(0, 1)), street = h - u * 0.8;
+    const houses = (n, tall, more, color, lit, seed) => {
+      for (let i = 0; i < n; i++) {
+        const bw = w / n, bh = u * (tall + ((i * 7 + seed) % 5) * more) * rise, x = i * bw;
+        fill(color, x, street - bh, bw * 0.92, bh + u);
+        for (let a = 0; a < 3; a++) for (let b = 0; b < Math.floor(bh / u / 0.7); b++) {
+          if ((i * 5 + a * 3 + b * 7 + seed) % 4) fill(lit, x + bw * (0.12 + a * 0.27), street - bh + u * (0.25 + b * 0.7), bw * 0.14, u * 0.3);
+        }
+      }
+    };
+    houses(12, 3.4, 0.7, "#3b2358", "#8a5a9a", 2);
+
+    const catX = -u * 4 + (cx - u * 3.4 + u * 4) * ease(part(WALK, 4.5)) + u * 0.3 * ease(part(HUG, 0.8));
+    const mechX = w + u * 4 - (w - cx + u * 0.6) * ease(part(FIGHT, 1.6)) - u * 0.3 * ease(part(HUG, 0.8));
+    const step = t < WALK + 4.5 || t > PARTY ? Math.abs(Math.sin(t * 4.7)) * u * 0.4 : 0;
+    sprite("petCat", catX, street + u * 0.2 - step, u * 5.5, Math.sin(t * 4.7) * 0.04);
+    if (t > FIGHT) sprite("boss", mechX, street + u * 0.2 - (t > PARTY ? step : 0), u * 5.8, Math.sin(t * 4) * 0.04);
+    if (t > FIGHT + 1.8 && t < HUG) for (let i = 0; i < 9; i++) { // yarn against TNT
+      const k = (t - FIGHT - 1.8 - i * 0.42) / 0.8, fromCat = i % 2 === 0;
+      if (k < 0 || k > 1.35) continue;
+      const from = fromCat ? catX + u * 1.5 : mechX - u * 1.5, to = fromCat ? mechX : catX;
+      if (k <= 1) tile(fromCat ? art.yarn : "t", from + (to - from) * k, street - u * 3.6 - Math.sin(k * Math.PI) * u * 2.4, u * 1.1, k * 9);
+      else for (let p = 0; p < 12; p++) { // poof
+        ctx.globalAlpha = 1 - (k - 1) / 0.35;
+        fill(COLORS[p % 6], to + Math.cos(p * 2.4) * (k - 1) * u * 7, street - u * 3.6 + Math.sin(p * 2.4) * (k - 1) * u * 7, u * 0.3, u * 0.3);
+      }
+      ctx.globalAlpha = 1;
+    }
+    houses(9, 0.8, 0.22, "#22143a", "#ffd54a", 1); // in front of their feet
+    fill("#15101f", 0, street + u * 0.2, w, u);
+    if (t < HUG) for (let i = 0; i < 8; i++) { // everybody runs
+      const x = ((t * 0.17 + i * 0.7549) % 1) * (w + u * 2) - u;
+      sprite(i % 3 ? "player" : "zombie", x, h - u * 0.15 - Math.abs(Math.sin(t * 12 + i)) * u * 0.25, u * 0.75);
+    }
+    if (t > HUG + 0.8 && t < PARTY + 1) for (let i = 0; i < 12; i++) { // hearts
+      const k = ((t - HUG - 0.8) * 0.45 + i * 0.7549) % 1, s = u * 0.16, x = cx + Math.sin(i * 2.4) * u * 3, y = street - u * 4.5 - k * u * 3;
+      ctx.globalAlpha = 1 - k;
+      [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."].forEach((r, j) => [...r].forEach((c, q) => { if (c === "#") fill("#ff5a8a", x + q * s * 0.7, y + j * s * 0.7, s * 0.72, s * 0.72); }));
+      ctx.globalAlpha = 1;
+    }
+    if (t < FIGHT) say("OH NO! MEGA CAT!", u * 1.2, u, "#ffffff", part(WALK + 1, 0.3), "#2a1040");
+    else if (t < HUG) say("MEGA CAT VS TNT MECH!", u * 1.2, u, "#ffd54a", part(FIGHT + 1, 0.3), "#2a1040");
+    else if (t < PARTY) say("...THEY'RE FRIENDS NOW", u * 1.2, u * 0.9, "#ff9ac0", part(HUG + 0.9, 0.3), "#2a1040");
+    else {
+      fireworks(PARTY);
+      say("YOU REALLY WON!!!", u * 1.3, u * 1.4, "#ffd54a", part(PARTY + 0.2, 0.3));
+      say("(but it doesn't count)", u * 2.8, u * 0.7, "#ffffff", part(PARTY + 2, 0.3), "#2a1040");
+    }
+  };
+
+  // each scene with its sounds: [when, which]
+  const SCENES = [
+    [space, [[FLY, "cat"], [1.6, "boom"], [3.2, "cat"], [DANCE, "thud"], [6, "thud"], [7, "thud"], [8, "thud"], [9, "thud"], [KIDDING, "cat"],
+      [BANG - 3, "thud"], [BANG - 2, "thud"], [BANG - 1, "thud"], [BANG, "boom"], [BANG + 1.7, "boom"], [BANG + 3, "cat"]]],
+    [sea, [[0.2, "drop"], [0.8, "drop"], [CHASE + 1, "cat"], [CHASE + 3.6, "cat"], [CHASE + 4.6, "cat"], [TREASURE + 2, "thud"], [TREASURE + 2.4, "door"],
+      [TREASURE + 3, "galaxy"], [TREASURE + 4, "galaxy"], [EYES + 0.9, "creak"], [GULP, "dragon"], [GULP + 0.9, "thud"], [GULP + 2.4, "frog"]]],
+    [broken, [[0, "crash"], [0.8, "glitch"], [1.8, "glitch"], [2.8, "cat"], [FIX + 0.4, "galaxy"], [FIX + 4.6, "crash"], [WINDOWS, "glitch"], [WINDOWS + 1, "glitch"],
+      [WINDOWS + 2, "glitch"], [WINDOWS + 2.8, "crash"], [WINDOWS + 3.6, "glitch"], [WINDOWS + 4.2, "crash"], [SWEEP, "cat"], [SWEEP + 1.2, "cat"], [SWEEP + 2.6, "galaxy"]]],
+    [city, [[WALK + 0.7, "thud"], [WALK + 1.4, "cat"], [WALK + 2.1, "thud"], [WALK + 2.8, "thud"], [WALK + 3.5, "thud"], [FIGHT, "dragon"], [FIGHT + 1.8, "cat"],
+      [FIGHT + 2.6, "thud"], [FIGHT + 3.4, "boom"], [FIGHT + 4.3, "thud"], [FIGHT + 5.1, "boom"], [HUG + 0.8, "galaxy"], [HUG + 1.8, "cat"], [PARTY, "boom"], [PARTY + 1.7, "boom"], [PARTY + 4, "cat"]]],
+  ];
+  const BEATS = SCENES.flatMap(([, beats], i) => beats.map(([at, sound]) => [at + i * SCENE, sound]));
+
+  const scene = (ctx, w, h, time, calm, art) => {
+    const i = Math.min(SCENES.length - 1, Math.floor(time / SCENE));
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    SCENES[i][0](tools(ctx, w, h, time - i * SCENE, calm, art));
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  };
 
   const showing = () => !!document.querySelector(".prank-show");
   const play = (art) => {
@@ -153,14 +376,14 @@ window.BDPrankShow = (() => {
     const finish = () => { if (over) return; over = true; window.removeEventListener("keydown", keys, true); c.remove(); };
     const draw = () => {
       if (over) return;
+      requestAnimationFrame(draw); // (first, so a mistake in a scene can't stop the rest)
       const t = time();
       while (beats.length && t >= beats[0][0]) window.BDMusic.sfx(beats.shift()[1]);
       scene(ctx, c.width, c.height, t, calm, art);
-      requestAnimationFrame(draw);
     };
     c.style.cursor = "default"; // nothing to click
     window.addEventListener("keydown", keys, true);
-    setTimeout(finish, ROUNDS.length * ROUND * 1000); // (not from draw: that stops in a hidden tab)
+    setTimeout(finish, SCENES.length * SCENE * 1000); // (not from draw: that stops in a hidden tab)
     draw();
   };
   return { play, showing, scene };
