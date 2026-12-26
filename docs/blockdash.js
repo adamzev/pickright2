@@ -399,7 +399,7 @@
   // the cat house and the base are solid
   const TREE_PARTS = ["\u01c6", "\u01c7", "\u01c8", "\u01c9", "\u01ca", "\u01cb"];
   const CLIMBABLE = [SCRATCH_POST, CAT_LEAVES, "\u01c6", "\u01ca", "\u01cb"]; // touch one and you climb straight up
-  // Land on a Box and you jump inside it: the level's Box arena, inside a
+  // Land on a Box, or just come near it (it's a magnet), and you're inside it: the level's Box arena, inside a
   // cardboard box. Climb out of the top and you pop back out on the box.
   const BOX = "\u01bc", CARDBOARD = "\u01bd", BOX_OPEN = "\u01be";
   // Catnip: zoomies, mega jumps and a wobbly rainbow screen, all at once
@@ -3033,7 +3033,20 @@
   const PRANK_KEY = "blockdash_prank", PRANK_PHRASE = "daddy mode";
   const PRANK_TOP = 2, PRANK_RAMP = 100; // up to twice as fast, after this many seconds of a level
   const prankOn = () => { try { return localStorage.getItem(PRANK_KEY) === "1"; } catch (e) { return false; } };
-  const setPrank = (on) => { try { if (on) localStorage.setItem(PRANK_KEY, "1"); else localStorage.removeItem(PRANK_KEY); } catch (e) { /* just not saved */ } };
+  const setPrank = (on) => {
+    try { if (on) localStorage.setItem(PRANK_KEY, "1"); else localStorage.removeItem(PRANK_KEY); } catch (e) { /* just not saved */ }
+    if (!on) setTheo(false);
+  };
+  // The detector (blockdash-detector.js) said it's Theo: his secret powers. Only
+  // until this tab is closed, so his dad doesn't find them switched on.
+  const THEO_KEY = "blockdash_theo";
+  const theoIn = () => { try { return prankOn() && sessionStorage.getItem(THEO_KEY) === "1"; } catch (e) { return false; } };
+  const setTheo = (on) => { try { if (on) sessionStorage.setItem(THEO_KEY, "1"); else sessionStorage.removeItem(THEO_KEY); } catch (e) { /* no powers, then */ } };
+  const prankOffButton = (after) => {
+    const b = el("button", "small", "😜 Turn off Daddy mode");
+    b.onclick = () => { setPrank(false); toast("😎 Daddy Fun Edition is off"); after(); };
+    return b;
+  };
   // Five tasks to beat it (his idea): each sounds easy, but one of the tricks is
   // in the way. The sneaky ways so far: "easy" is waking the
   // cat with the button that falls off (see looseButton), "wall" is luck, "speed" is a level full of wither roses (see creativeWin), "fail" is
@@ -3151,7 +3164,7 @@
     ratio: (key) => { const sp = Art.SPRITES[key]; return sp && sp.height ? sp.width / sp.height : 1; },
     cat: SLEEPY_CAT, fish: FISH, chest: CHEST, chestOpen: CHEST_OPEN,
     things: ["d", "t", SLEEPY_CAT, "$", WALL_JUMP, "w", "+"],
-  });
+  }, theoIn()); // (only Theo can skip it)
   const dealShow = (then) => {
     if (document.querySelector(".prank-deal")) return;
     const c = el("canvas", "deal-show prank-deal");
@@ -3228,7 +3241,11 @@
       cat.classList.add("nap-cat");
       b.classList.add("cat-nap");
       b.appendChild(cat);
-      b.onclick = () => { window.BDMusic.sfx("cat"); toast(SNORES[snores++ % SNORES.length]); };
+      b.onclick = () => {
+        if (theoIn()) { b.wakeCat(); return; } // one of his secret powers
+        window.BDMusic.sfx("cat");
+        toast(SNORES[snores++ % SNORES.length]);
+      };
     }
   };
   let testMode = "normal"; // the mode the Level Maker's ▶ Test plays in
@@ -3905,6 +3922,7 @@
     const title = el("h1", "game-title", "Block Dash");
     title.onclick = () => window.BDBadges.titleClick();
     head.append(title, el("div", "spacer"));
+    if (theoIn()) head.appendChild(prankOffButton(() => showMenu()));
     const tutorial = el("button", "small");
     tutorial.append(iconLabel("tutorial", "Tutorial"));
     tutorial.onclick = () => showTutorial();
@@ -4091,11 +4109,18 @@
         return;
       }
       if (q.replace(/\s+/g, " ") === PRANK_PHRASE) {
-        toast(prankOn() ? "😜 It's already on! Want out? Find the badge for a mistake, and make it 5 times" : "😜 Daddy Fun Edition is ON. Good luck beating a boss!");
-        if (!prankOn()) { looseReset(); setPrankLock(false); }
-        if (!prankOn()) { try { localStorage.removeItem(PRANK_TASKS_KEY); } catch (e) { /* ignore */ } } // a new go starts with no tasks done
-        setPrank(true);
-        showMenu();
+        levelSearch.value = "";
+        window.BDDetector.run((who) => { // is it Theo or Daddy?
+          if (prankOn() && who === "daddy") toast("😜 It's already on! Want out? Find the badge for a mistake, and make it 5 times");
+          if (!prankOn()) {
+            looseReset();
+            setPrankLock(false);
+            try { localStorage.removeItem(PRANK_TASKS_KEY); } catch (e) { /* ignore */ } // a new go starts with no tasks done
+          }
+          setPrank(true);
+          setTheo(who === "theo");
+          showMenu();
+        });
         return;
       }
       if (q.replace(/\s+/g, " ") === "cool cat" && !creative().unlocked) {
@@ -7285,7 +7310,8 @@
         setPrankLock(false);
         toast("🔓 The other levels are open again");
       };
-      header.appendChild(el("span", "play-step mode-tag", "😜 Daddy Fun Edition"));
+      // (for Theo, the button that switches it off goes where this says it's on)
+      header.appendChild(theoIn() ? prankOffButton(() => { stop(); onExit(); }) : el("span", "play-step mode-tag", "😜 Daddy Fun Edition"));
     }
     const pauseBtn = el("button", "small pause-btn", "⏸ Pause");
     pauseBtn.title = "Pause (P or Esc)";
@@ -7600,6 +7626,7 @@
       }
       S.lifeStep = 0;
       S.prankGlitch = null;
+      S.boxPull = null; // a Box pulling you in
       trail.length = 0;
       if (fromStart) {
         S.slipped = false;

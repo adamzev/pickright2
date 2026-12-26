@@ -7,7 +7,7 @@
 //   4. Mega Cat is about to smash the city, but meets a tiny cat, and the buildings
 //      are really the computers this code runs on. They say bye, and it explodes
 //      (all his ideas)
-// It keeps pretending to be over. It can't be skipped (his pick), but it always
+// It keeps pretending to be over. Only Theo can skip it (his pick), but it always
 // ends by itself. On low effects nothing flashes or shakes, and there are fewer
 // things flying.
 window.BDPrankShow = (() => {
@@ -415,7 +415,8 @@ window.BDPrankShow = (() => {
   };
 
   const showing = () => !!document.querySelector(".prank-show");
-  const play = (art) => {
+  // canSkip: the detector knows it's Theo (blockdash-detector.js)
+  const play = (art, canSkip) => {
     if (showing()) return;
     const c = document.createElement("canvas");
     c.className = "deal-show prank-show";
@@ -426,7 +427,15 @@ window.BDPrankShow = (() => {
     let over = false;
     // the game's keys wait until it's over; the browser's own (F5, Ctrl+R, Ctrl+W) still work
     const keys = (e) => { e.stopImmediatePropagation(); if (!e.ctrlKey && !e.metaKey && !e.altKey && !/^F\d/.test(e.key)) e.preventDefault(); };
-    const finish = () => { if (over) return; over = true; window.removeEventListener("keydown", keys, true); c.remove(); };
+    let skip = null;
+    const finish = () => { if (over) return; over = true; window.removeEventListener("keydown", keys, true); c.remove(); if (skip) skip.remove(); };
+    if (canSkip) {
+      skip = document.createElement("button");
+      skip.className = "small movie-skip";
+      skip.textContent = "⏭ Skip";
+      skip.onclick = finish;
+      document.body.appendChild(skip);
+    }
     const draw = () => {
       if (over) return;
       requestAnimationFrame(draw); // (first, so a mistake in a scene can't stop the rest)

@@ -7,6 +7,7 @@ window.BDPlayPhysics = (S, P, BD) => {
   "use strict";
   const TILT_UP = 0.6, TILT_DOWN = 0.45, TILT_EASE = 7; // flying: the most you lean (1.57 is lying flat), and how quickly
   const BIG_FALL = 3; // blocks you fall before the Cool fall starts
+  const BOX_REACH = 4, BOX_PULL = 45; // a Box pulls you in from this many blocks away, and how hard
   const SPACE_FLY_V = 6; // how fast you float up or down in Meteor dodge
   const {
     AIR, baseOf, BG_CHANGE, COOL_FALL, BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
@@ -197,6 +198,83 @@ window.BDPlayPhysics = (S, P, BD) => {
   };
 
   // --- physics ---
+  // where the screen looks, and the % at the top
+  const lookAtPlayer = () => {
+    const cols = VIEW_COLS / S.zoom, rows = H / S.zoom; // zoom: further back in the Tiny arena
+    S.camX = clamp(S.player.x - cols * 0.32, 0, Math.max(0, S.width - cols));
+    // In a level taller than the screen, the screen follows you up and down,
+    // keeping you at least 3 blocks from its top and 4 from its bottom.
+    if (S.grid.length > H) {
+      const up = 3, down = rows - 4;
+      if (S.player.y < S.camY + up) S.camY = S.player.y - up;
+      else if (S.player.y + PLAYER_H > S.camY + down) S.camY = S.player.y + PLAYER_H - down;
+      S.camY = clamp(S.camY, 0, S.grid.length - rows);
+    } else S.camY = 0;
+
+    const pct = clamp(Math.round((S.player.x / S.width) * 100), 0, 100);
+    fill.style.width = level.endless ? "0%" : pct + "%";
+    pctEl.textContent = level.endless ? "🏃 " + Math.floor(S.player.x) : pct + "%";
+    if (S.prank) P.prankView((n) => { fill.style.width = Math.max(0, n) + "%"; pctEl.textContent = n + "%"; });
+  };
+
+  // ----- The Box is a magnet (his idea) -----
+  // Come near a Box and it pulls you in, faster and faster, unless something
+  // solid is in the way. An opened box doesn't pull. While you're being pulled
+  // everything else waits, so nothing can get you on the way.
+  const boxInSight = (x, y) => {
+    const cx = S.player.x + PLAYER_W / 2, cy = S.player.y + PLAYER_H / 2;
+    // to its middle, or to just above it (a Box set into the floor)
+    return [y + 0.5, y - 0.1].some((ty) => {
+      for (let k = 0; k < 1; k += 0.04) {
+        const sx = Math.floor(cx + (x + 0.5 - cx) * k), sy = Math.floor(cy + (ty - cy) * k);
+        if (!(sx === x && sy === y) && solidAt(sx, sy)) return false;
+      }
+      return true;
+    });
+  };
+  const nearBox = () => {
+    if (S.creative || S.box || S.inBoss || S.sift || S.tiny || S.mini || S.zombie) return null;
+    const cx = S.player.x + PLAYER_W / 2, cy = S.player.y + PLAYER_H / 2;
+    let best = null, bestD = BOX_REACH;
+    for (let y = Math.floor(cy - BOX_REACH); y <= cy + BOX_REACH; y++) {
+      for (let x = Math.floor(cx - BOX_REACH); x <= cx + BOX_REACH; x++) {
+        if (!S.grid[y] || S.grid[y][x] !== BOX) continue;
+        const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+        if (d <= bestD && boxInSight(x, y)) { best = { x, y }; bestD = d; }
+      }
+    }
+    return best;
+  };
+  const boxPulls = (dt) => {
+    if (!S.boxPull) {
+      const at = nearBox();
+      if (!at) return false;
+      S.boxPull = { ...at, v: 2 };
+      window.BDMusic.sfx("cat");
+    }
+    const b = S.boxPull;
+    const dx = b.x + 0.5 - (S.player.x + PLAYER_W / 2), dy = b.y + 0.5 - (S.player.y + PLAYER_H / 2), d = Math.hypot(dx, dy);
+    b.v += BOX_PULL * dt;
+    if (d <= 0.6 + b.v * dt) {
+      S.boxPull = null;
+      S.rot = 0;
+      P.startBox(b.x, b.y);
+      return true;
+    }
+    S.player.x += (dx / d) * b.v * dt;
+    S.player.y += (dy / d) * b.v * dt;
+    S.player.vy = 0;
+    S.player.onGround = S.running = false;
+    S.climb = null;
+    S.rot += 9 * dt; // tumbling in
+    if (Math.random() < 0.4) { // bits of cardboard, sucked in with you
+      S.particles.push({ x: b.x + 0.5 - dx * 1.2 + (Math.random() - 0.5) * 2, y: b.y + 0.5 - dy * 1.2 + (Math.random() - 0.5) * 2,
+        vx: (dx / d) * 9, vy: (dy / d) * 9, g: 0, life: 0.25, c: ["#c8955a", "#ffd9a0", "#ffffff"][(Math.random() * 3) | 0] });
+    }
+    lookAtPlayer();
+    return true;
+  };
+
   const update = (dt) => {
     S.time += dt;
     if (S.prank) P.prankTick(dt); // Daddy mode's glitches (blockdash-play-prank.js)
@@ -262,6 +340,7 @@ window.BDPlayPhysics = (S, P, BD) => {
     if (S.state !== "run") return;
     P.updateMovie(dt);
     if (P.nearLink()) return;
+    if (boxPulls(dt)) return;
 
     if (S.boostCD > 0) S.boostCD -= dt;
     openDoors();
@@ -853,21 +932,7 @@ window.BDPlayPhysics = (S, P, BD) => {
     if (S.player.x > S.width) { win(); return; }
 
     if (S.tiny && S.tiny.intro !== null) return; // shrinking or growing: it moves the camera itself
-    const cols = VIEW_COLS / S.zoom, rows = H / S.zoom; // zoom: further back in the Tiny arena
-    S.camX = clamp(S.player.x - cols * 0.32, 0, Math.max(0, S.width - cols));
-    // In a level taller than the screen, the screen follows you up and down,
-    // keeping you at least 3 blocks from its top and 4 from its bottom.
-    if (S.grid.length > H) {
-      const up = 3, down = rows - 4;
-      if (S.player.y < S.camY + up) S.camY = S.player.y - up;
-      else if (S.player.y + PLAYER_H > S.camY + down) S.camY = S.player.y + PLAYER_H - down;
-      S.camY = clamp(S.camY, 0, S.grid.length - rows);
-    } else S.camY = 0;
-
-    const pct = clamp(Math.round((S.player.x / S.width) * 100), 0, 100);
-    fill.style.width = level.endless ? "0%" : pct + "%";
-    pctEl.textContent = level.endless ? "🏃 " + Math.floor(S.player.x) : pct + "%";
-    if (S.prank) P.prankView((n) => { fill.style.width = Math.max(0, n) + "%"; pctEl.textContent = n + "%"; });
+    lookAtPlayer();
   };
 
   return {
