@@ -340,7 +340,8 @@ window.BDPlayBosses = (S, P, BD) => {
       g.clones = g.clones.filter((c) => !c.gone);
       if (g.hurtT <= 0 && onTop(g.x, g.top)) {
         glitchStomp(g.top);
-        g.hp--;
+        if (S.prank) bossLaugh();
+        else g.hp--;
         g.hurtT = 1;
         P.explode(g.x + 1, g.top + 0.5, GLITCH_COLORS);
         if (g.hp <= 0) {
@@ -783,6 +784,67 @@ window.BDPlayBosses = (S, P, BD) => {
   };
 
   const THROW_TIME = 1.5; // the longest a throw lasts (it ends when you land)
+  // Daddy mode: stomping the boss only makes it laugh
+  const LAUGHS = ["🤖 HA HA HA! That tickles!", "🤖 Is that all you've got?", "🤖 HEE HEE! Do it again!", "🤖 My grandma stomps harder!"];
+  const bossLaugh = () => {
+    S.laughs = (S.laughs || 0) + 1;
+    toast(LAUGHS[(S.laughs - 1) % LAUGHS.length]);
+  };
+
+  // Daddy mode: hide under the TNT Mech's arm, where the TNT can't reach, and it
+  // flings you all the way back to the first level (his idea). Not in the normal
+  // fight: the hiding place is meant to stay there.
+  const HIDE_TIME = 1, FLING_TIME = 1.3;
+  const hidingUnderArm = (dt) => {
+    const under = S.player.onGround && S.player.x + PLAYER_W / 2 > BOSS_X + 0.2 && S.player.y > BOSS_TOP + 5;
+    S.hideT = under ? (S.hideT || 0) + dt : 0;
+    if (S.hideT < HIDE_TIME) return false;
+    S.state = "flung";
+    S.flungT = 0;
+    S.bullets = [];
+    S.boss.rain = [];
+    P.explode(S.player.x + PLAYER_W / 2, S.player.y + PLAYER_H / 2, ["#ffd54a", "#ff8a3d", "#ffffff"]);
+    toast("🚀 WHOOOOSH! No hiding! Back to the start!");
+    return true;
+  };
+  // Daddy mode: grab a falling TNT (at x, y in blocks) and drag it about. Pull it
+  // onto yourself and it's the one thing that can beat you (see ownTnt).
+  const grabTnt = (x, y) => {
+    if (S.state !== "run" || !S.boss || !S.boss.rain) return null;
+    const r = S.boss.rain.find((t) => Math.abs(t.x + 0.5 - x) < 0.8 && Math.abs(t.y + 0.5 - y) < 0.8);
+    if (r) r.held = r.mine = true;
+    return r || null;
+  };
+  const updateFlung = (dt) => {
+    S.flungT += dt;
+    S.player.x -= 12 * dt;
+    S.player.y -= 9 * dt;
+    S.rot -= 9 * dt;
+    if (S.flungT >= FLING_TIME && !S.flungOut) { S.flungOut = true; setTimeout(P.flungOut, 0); }
+  };
+
+  const mechDown = () => {
+    S.state = "bossdown";
+    S.downT = 0;
+    setPlats(false);
+    S.bullets = [];
+    S.boss.rain = [];
+  };
+  // ...or pull it onto the Mech: that's its secret weakness, five of them (his idea)
+  const TNT_HITS = 5;
+  const tntHitsMech = (r) => {
+    const b = S.boss;
+    r.dead = true;
+    b.tntHits = (b.tntHits || 0) + 1;
+    b.hp = bossMax * (1 - b.tntHits / TNT_HITS); // (how many chunks it has depends on your sword)
+    b.hurtT = 1.5;
+    P.explode(r.x + 0.5, r.y + 0.5, ["#ffd54a", "#ff8a3d", "#e04a2f", "#ffffff"]);
+    if (b.tntHits < TNT_HITS) { toast(`🤖 OW! Hey, that's MY TNT! ${b.tntHits} of ${TNT_HITS}`); return false; }
+    mechDown();
+    P.prankTask("boss");
+    return true;
+  };
+
   const updateBoss = (dt) => {
     if (S.boss.galaxy) return updateGalaxy(dt);
     if (S.boss.glitch) return updateGlitch(dt);
@@ -790,9 +852,14 @@ window.BDPlayBosses = (S, P, BD) => {
     if (b.hurtT > 0) b.hurtT -= dt;
 
     for (const r of b.rain) {
-      r.y += RAIN_SPEED * dt;
+      if (!r.held) r.y += RAIN_SPEED * dt;
+      if (r.mine && r.x + 1 > BOSS_X + 0.2 && r.y + 1 > BOSS_TOP) {
+        if (tntHitsMech(r)) return true;
+        continue;
+      }
+      if (r.mine && P.touches(r.x, r.y, r.x + 1, r.y + 1)) { P.ownTnt(); return true; }
       if (P.touches(r.x, r.y, r.x + 1, r.y + 1)) { P.die("boom", true); return true; }
-      if (r.y >= H - 2) {
+      if (r.y >= H - 2 && !r.held) {
         r.dead = true;
         P.sparkle(r.x + 0.5, H - 1.2, ["#ffd54a", "#ff8a3d", "#e04a2f", "#8c8c8c"]);
       }
@@ -812,15 +879,11 @@ window.BDPlayBosses = (S, P, BD) => {
         S.thrown = THROW_TIME;
         if (b.open) {
           b.open = false;
-          b.hp--;
-          b.hurtT = 1.5;
+          if (S.prank) bossLaugh();
+          else { b.hp--; b.hurtT = 1.5; }
           P.explode(S.player.x + PLAYER_W / 2, BOSS_TOP + 0.5, ["#ffd54a", "#ff8a3d", "#e04a2f", "#ffffff"]);
           if (b.hp <= 0) {
-            S.state = "bossdown";
-            S.downT = 0;
-            setPlats(false);
-            S.bullets = [];
-            b.rain = [];
+            mechDown();
             return true;
           }
           // a stomp ends the climb early and moves it on to its next attack
@@ -838,6 +901,7 @@ window.BDPlayBosses = (S, P, BD) => {
       return true;
     }
 
+    if (S.prank && hidingUnderArm(dt)) return true;
     b.t -= dt;
     if (b.t <= 0) nextStage();
     b.spawnT -= dt;
@@ -848,8 +912,10 @@ window.BDPlayBosses = (S, P, BD) => {
       if (b.stage === 0) {
         b.spawnT = [0.3, 0.25, 0.2][anger] || 0.2;
         // nearly half are aimed right at you, so you have to keep moving
-        const x = Math.random() < 0.45 ? S.player.x - 0.15 : Math.random() * (BOSS_X - 1);
-        b.rain.push({ x: clamp(x, 0, BOSS_X - 1), y: -1 });
+        // (it can't reach under the arm, unless that was traded away: see askDeal)
+        const reach = (P.armFixed ? BOSS_BODY : BOSS_X) - 1;
+        const x = Math.random() < 0.45 ? S.player.x - 0.15 : Math.random() * reach;
+        b.rain.push({ x: clamp(x, 0, reach), y: -1 });
       } else if (b.stage === 2) {
         b.spawnT = [1.2, 1, 0.8][anger] || 0.8;
         const mx = b.x + 21.5 * BOSS_PX, my = BOSS_TOP + 21 * BOSS_PX;
@@ -893,7 +959,7 @@ window.BDPlayBosses = (S, P, BD) => {
 
   return {
     backFromBoss, dragonAt, endCut, enterArena, enterBoss, enterCrash, leaveBox, miniKey, startBoss,
-    startBox, startMini, startZombie, updateBoss, updateBossDown, updateCut,
+    startBox, startMini, startZombie, updateBoss, updateBossDown, updateFlung, grabTnt, updateCut,
     updateMini, updateMiniIntro, updateZombie, updateZombieIntro
   };
 };

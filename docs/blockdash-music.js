@@ -839,6 +839,14 @@
       tone(t, 62, 0, { wave: "triangle", gain: 0.9, decay: 0.7, slide: 34 });
       hiss(t, 0.3, 1.6, "lowpass", 3200); hiss(t, 1, 1.4, "bandpass", 600); hiss(t, 2, 1.2, "lowpass", 900);
     },
+    // the game "crashing": it gets stuck on one harsh note, then dies (Daddy mode's jump)
+    crash: (t) => {
+      for (let i = 0; i < 5; i++) tone(t + i * 0.045, 45, 0.03, { wave: "square", gain: 0.12, lowpass: 2500 });
+      tone(t + 0.23, 45, 0.2, { wave: "sawtooth", gain: 0.12, lowpass: 1500, slide: 24 });
+      hiss(t + 0.23, 0.12, 0.2, "bandpass", 1500);
+    },
+    // a rusty creak: a few scratchy little slides, each a bit higher
+    creak: (t) => { for (let i = 0; i < 5; i++) tone(t + i * 0.05, 58 + i * 2, 0.045, { wave: "sawtooth", gain: 0.09, lowpass: 1800, slide: 61 + i * 2 }); },
     thud: (t) => { tone(t, 52, 0, { wave: "triangle", gain: 0.7, decay: 0.25, slide: 34 }); hiss(t, 0.2, 0.5, "lowpass", 1200); },
   };
 

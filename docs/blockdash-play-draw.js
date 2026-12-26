@@ -216,6 +216,64 @@ window.BDPlayDraw = (S, P, BD) => {
     ctx.restore();
   };
 
+  // Cool fall: hands in the air, waving, with wind rushing past.
+  // coolLook gives the hands-up picture of a look (hero, or the armor on
+  // them), or null while you're not falling, or for one with no arms (a cat).
+  const upPics = new Map();
+  const heroShape = () => {
+    const sp = Art.SPRITES[hero] || Art.SPRITES.player;
+    if (!upPics.has(sp)) upPics.set(sp, { shape: Art.armShape(sp), paws: Art.pawsOf(sp), pics: {} });
+    return upPics.get(sp);
+  };
+  const coolFalling = () => S.coolFall && S.fallK > 0.15;
+  const coolLook = (look) => {
+    if (!coolFalling()) return null;
+    const { shape, pics } = heroShape();
+    if (!shape) return null;
+    const wave = calm() ? 0 : Math.floor(S.time * 9) % 2, k = look + wave;
+    return pics[k] || (pics[k] = Art.armsUp(Art.SPRITES[look] || Art.SPRITES.player, shape, wave));
+  };
+  // Running: the legs go by how far you've run, so faster running is faster
+  // legs, and they stop when you do. Null when you're not running.
+  // Off: he tried it and likes the player sliding along best. true brings it back.
+  const RUN_LEGS = false;
+  const STRIDE = 3.5; // blocks for both legs to take a step (much less is a flicker)
+  const runLook = (look) => {
+    if (!RUN_LEGS || !S.running || S.state !== "run") return null;
+    const { shape, paws, pics } = heroShape();
+    if (!shape && !paws) return null;
+    const step = Math.floor((S.ranFar / STRIDE) * 8) % 8, k = look + "run" + step;
+    return pics[k] || (pics[k] = Art.runLegs(Art.SPRITES[look] || Art.SPRITES.player, shape ? null : paws, step));
+  };
+  // The side view ("Player from the side" in the Art Studio), for Free move.
+  // Off: he tried it and likes the player facing you all the time. His drawing
+  // is kept; true brings it back.
+  const SIDE_VIEW = false;
+  const sideOn = SIDE_VIEW && (!hero || hero === "player") && Art.iconDrawn("playerSide"), sidePics = {};
+  const sideLook = () => {
+    if (!sideOn || !S.free || S.armor > 0 || S.state !== "run" || (!S.running && S.player.onGround) || S.climb != null) return null;
+    const step = S.running ? Math.floor((S.ranFar / STRIDE) * 8) % 8 : -1, left = S.face < 0, k = step + (left ? "left" : "right");
+    return sidePics[k] || (sidePics[k] = Art.runSide(Art.SPRITES.playerSide, step, left));
+  };
+  const drawMe = (look, x, y, w, h, rot) => {
+    const up = coolLook(look);
+    if (up) Art.drawArmsUp(ctx, up, x, y, w, h, rot);
+    else drawPlayer(ctx, x, y, w, h, rot, (look === hero && sideLook()) || runLook(look) || look);
+  };
+  const drawWind = () => {
+    if (!coolFalling()) return;
+    const cx = (S.player.x + PLAYER_W / 2 - S.camX) * TS, feet = (S.player.y + PLAYER_H) * TS;
+    ctx.save();
+    ctx.fillStyle = "#ffffff";
+    for (let i = 0; i < 6; i++) {
+      const run = calm() ? 0.4 : (S.time * 3.5 + i * 0.37) % 1; // each line slides up and fades
+      const x = cx + (i - 2.5) * TS * 0.3, long = TS * (0.45 + (i % 3) * 0.2) * S.fallK;
+      ctx.globalAlpha = 0.75 * S.fallK * (1 - run);
+      ctx.fillRect(x - TS * 0.03, feet - TS * (0.7 + run * 1.3) - long, TS * 0.06, long);
+    }
+    ctx.restore();
+  };
+
   // the 7-day streak reward: a rainbow along where you've just been
   const rainbow = trailOn();
   // or a trail from the Cat Box, which goes first if you picked one
@@ -911,9 +969,11 @@ window.BDPlayDraw = (S, P, BD) => {
     if (S.state !== "dead" && S.flying) {
       const ws = TS * 1.5;
       const flap = Math.sin(S.time * (S.holding ? 22 : 8)) * TS * 0.08;
-      drawTile(ctx, "wingsWorn",
-        (S.player.x + PLAYER_W / 2 - S.camX) * TS - ws / 2,
-        (S.player.y + PLAYER_H * 0.45) * TS - ws / 2 + flap, ws, S.time, false);
+      ctx.save(); // they lean with you
+      ctx.translate((S.player.x + PLAYER_W / 2 - S.camX) * TS, (S.player.y + PLAYER_H / 2) * TS);
+      ctx.rotate(S.rot);
+      drawTile(ctx, "wingsWorn", -ws / 2, -PLAYER_H * 0.05 * TS - ws / 2 + flap, ws, S.time, false);
+      ctx.restore();
     }
     if (S.state === "dead") {
       const cx = (S.player.x + PLAYER_W / 2 - S.camX) * TS, cy = (S.player.y + PLAYER_H / 2) * TS;
@@ -944,18 +1004,19 @@ window.BDPlayDraw = (S, P, BD) => {
         // shrinking keeps your feet where they are
         const mid = S.shrink !== 1 ? (S.player.y + PLAYER_H) * TS - ph / 2 : (S.player.y + PLAYER_H / 2) * TS;
         const sprite = Art.SPRITES[hero] || Art.SPRITES.player;
+        drawWind();
+        // a cat has no hands to put up: it rears up, front paws in the air
+        const rot = coolFalling() && !heroShape().shape ? S.rot - 0.9 * S.fallK : S.rot;
         if (!P.catCapeSpot(sprite)) P.drawCape((S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2, mid - ph / 2, pw, ph); // won in Code 0's epic level
-        drawPlayer(ctx, (S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2,
-          mid - ph / 2, pw, ph, S.rot, hero);
-        P.drawCatCape(sprite, (S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2, mid - ph / 2, pw, ph, S.rot); // on a cat it lies on top
+        drawMe(hero, (S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2, mid - ph / 2, pw, ph, rot);
+        P.drawCatCape(sprite, (S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2, mid - ph / 2, pw, ph, rot); // on a cat it lies on top
         // the armor, worn over your look until it breaks; cat-shaped on the
         // cat and on the Galaxy skin
         if (S.armor > 0) {
-          drawPlayer(ctx, (S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2,
-            mid - ph / 2, pw, ph, S.rot,
-            hero === CAT_LOOK || hero === GALAXY_LOOK || hero === "playerMowMow" ? "armorCat" : "armorSuit");
+          drawMe(hero === CAT_LOOK || hero === GALAXY_LOOK || hero === "playerMowMow" ? "armorCat" : "armorSuit",
+            (S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2, mid - ph / 2, pw, ph, rot);
         }
-        if (window.BDBadges.has("master")) drawCrown(S.rot, pw, ph);
+        if (window.BDBadges.has("master")) drawCrown(rot, pw, ph);
         drawWarning();
         // your health bars, once a Slime, arrow or TNT Soldier has hurt you
         if (!S.zombie && S.hp < HEALTH_MAX) {
@@ -984,6 +1045,11 @@ window.BDPlayDraw = (S, P, BD) => {
       }
     }
 
+    for (const f of S.flyers || []) { // Daddy mode: diamonds that flew away
+      const fx = (f.x - S.camX) * TS, fy = (f.y + Math.sin(f.t * 14) * 0.12) * TS;
+      drawTile(ctx, "wingsWorn", fx - TS * 0.3, fy - TS * 0.3, TS * 1.6, S.time, false);
+      drawTile(ctx, f.ch, fx, fy, TS, S.time, false);
+    }
     for (const p of S.particles) {
       // low effects: a third of the sparks, the same ones for as long as they last
       if (calm()) {

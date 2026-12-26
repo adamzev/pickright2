@@ -97,9 +97,26 @@ window.BDPlayLife = (S, P, BD) => {
     });
   };
 
+  // back to the last ground you stood on, a little way back, so a pit,
+  // lava or a wall can't keep you stuck. A mob's hit just knocks you back.
+  const bounceBack = (byMob) => {
+    if (!byMob && S.safe) {
+      S.player.x = Math.max(0, S.safe.x - 1.5); S.player.y = S.safe.y; S.player.vy = 0;
+    } else { S.knock = -6; S.player.vy = -JUMP_V * 0.6; }
+    S.climb = null;
+    sparkle(S.player.x + PLAYER_W / 2, S.player.y + PLAYER_H / 2, ["#ff9800", "#ffd54a", "#ffffff"]);
+  };
+
   const die = (kind = "boom", byMob = false) => {
     if (S.state !== "run") return;
     if (S.nineT > 0) return; // a life just saved you: a moment to get clear
+    if (S.prank) { // Daddy mode: nothing hurts, and nothing you own gets used up
+      S.nineT = NINE_SAFE;
+      bounceBack(byMob);
+      window.BDMusic.sfx("cat");
+      toast("😹 Meow! You can't lose in Daddy Fun Edition");
+      return;
+    }
     // the mode's free hits go before a bought shield or armor, which are used up for good
     if (byMob && (S.shieldT > 0 || (!(S.hitsLeft > 0) && shielded()))) return;
     if (S.creative || S.hitsLeft > 0 || S.nineLives > 0 || S.apples > 0) {
@@ -111,26 +128,24 @@ window.BDPlayLife = (S, P, BD) => {
       const apple = !S.creative && !modeHit && S.apples > 0;
       if (S.creative) { /* infinite lives */ } else if (modeHit) { S.hitsLeft--; P.showHits(); } else if (apple) S.apples--; else S.nineLives--;
       S.nineT = NINE_SAFE;
-      // back to the last ground you stood on, a little way back, so a pit,
-      // lava or a wall can't keep you stuck. A mob's hit just knocks you back.
-      if (!byMob && S.safe) {
-        S.player.x = Math.max(0, S.safe.x - 1.5); S.player.y = S.safe.y; S.player.vy = 0;
-      } else { S.knock = -6; S.player.vy = -JUMP_V * 0.6; }
-      S.climb = null;
-      sparkle(S.player.x + PLAYER_W / 2, S.player.y + PLAYER_H / 2, ["#ff9800", "#ffd54a", "#ffffff"]);
+      bounceBack(byMob);
       if (S.creative) { tellOnce("creativeLife", "🎨 Creative: infinite lives!"); return; }
       if (modeHit) { toast(S.hitsLeft ? `💔 Ouch! ${S.hitsLeft + 1} hits left` : "💔 Ouch! Next hit and you're out"); return; }
       toast(apple ? "🍎 The golden apple saved you!"
         : S.nineLives ? `😺 Saved! ${S.nineLives} li${S.nineLives === 1 ? "fe" : "ves"} left` : "😺 Saved! That was your last extra life");
       return;
     }
+    goDown(kind);
+  };
+  // really losing a life (die() above decides whether you do)
+  const goDown = (kind) => {
     S.state = "dead";
     S.deathKind = kind;
     window.BDStats?.died(level, kind, S.player.x);
     S.deadT = 0;
-    window.BDBadges.add("deaths");
+    if (!S.prank) window.BDBadges.add("deaths");
     if (S.run) S.run.deaths++;
-    if (S.lifeStep < 1 / P.STEP && !S.checkpoint) window.BDBadges.earn("oops");
+    if (S.lifeStep < 1 / P.STEP && !S.checkpoint && !S.prank) window.BDBadges.earn("oops");
     S.poofed = false;
     if (kind === "burn") {
       for (let i = 0; i < 14; i++) ember();
@@ -145,13 +160,24 @@ window.BDPlayLife = (S, P, BD) => {
     jumpBtn.disabled = true;
   };
 
+  // Daddy mode's one way to lose (his idea): TNT you grabbed out of the air yourself
+  const ownTnt = () => {
+    if (S.state !== "run") return;
+    goDown("boom");
+    P.prankTask("fail");
+  };
+
   // Creative mode's win: just for fun, so no coins, badges, best score or ghost
   const creativeWin = () => {
     S.state = "win";
+    // Daddy mode's task (his answer to it): wither roses nearly the whole way, so it never sped up
+    if (S.prank && S.prankSlow > 1 && S.prankSlow > 3 * S.prankT) P.prankTask("speed");
+    if (S.prank) { P.prankWon(); P.prankShow(); }
     jumpBtn.disabled = true;
     explode(S.player.x + PLAYER_W / 2, S.player.y + PLAYER_H / 2, ["#4fe0d8", "#b6fffa", "#ffd54a", "#c58bff"]);
     const box = el("div", "overlay-msg");
-    box.innerHTML = `<div class="big">🎨 Creative: level done!</div><div>Creative mode doesn't give coins or badges.</div>`;
+    box.innerHTML = S.prank ? `<div class="big">😜 Daddy Fun Edition: level done!</div><div>But it doesn't count. Turn Daddy Fun Edition off to win for real!</div>`
+      : `<div class="big">🎨 Creative: level done!</div><div>Creative mode doesn't give coins or badges.</div>`;
     const row = el("div", "row");
     row.style.justifyContent = "center";
     const again = el("button", "green small", "▶ Play again");
@@ -165,13 +191,13 @@ window.BDPlayLife = (S, P, BD) => {
   };
 
   const boom = (kind) => {
-    if (S.state === "run") window.BDBadges.add("tnt");
+    if (S.state === "run" && !S.prank) window.BDBadges.add("tnt");
     die(kind);
   };
 
   const win = () => {
     if (S.state !== "run") return;
-    if (S.creative) { creativeWin(); return; }
+    if (S.creative || S.prank) { creativeWin(); return; }
     const beatGhost = endRun(true);
     window.BDStats?.won(level, S.run && S.run.deaths);
     P.counter?.win();
@@ -344,6 +370,6 @@ window.BDPlayLife = (S, P, BD) => {
 
   return {
     linkOf, nextAhead, nextAheadOfRow,
-    blink, boom, die, ember, explode, fakeCrash, gotRod, puff, sparkle, win
+    blink, boom, die, ember, explode, fakeCrash, gotRod, ownTnt, puff, sparkle, win
   };
 };

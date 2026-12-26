@@ -347,7 +347,7 @@ window.BDPlayTiny = (S, P, BD) => {
     }
     // ran right past the one that was placed (off the end would win the level)
     if (!S.tiny.curtain && p.x > S.tiny.W - 2) {
-      if (S.creative) { grow(); return; }
+      if (S.creative || S.prank) { grow(); return; }
       BD.toast("🧪 You missed the Grow potion!");
       P.die("poof");
     }

@@ -5,9 +5,11 @@
 // helpers shared between the play files, BD blockdash.js's own constants.
 window.BDPlayPhysics = (S, P, BD) => {
   "use strict";
+  const TILT_UP = 0.6, TILT_DOWN = 0.45, TILT_EASE = 7; // flying: the most you lean (1.57 is lying flat), and how quickly
+  const BIG_FALL = 3; // blocks you fall before the Cool fall starts
   const SPACE_FLY_V = 6; // how fast you float up or down in Meteor dodge
   const {
-    AIR, baseOf, BG_CHANGE, BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
+    AIR, baseOf, BG_CHANGE, COOL_FALL, BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
     CAT_BED_BOUNCE, CAT_DOOR, CATNIP, CHEST, CHEST_OPEN, clamp, CLIMB_V, CLIMBABLE, COBWEB,
     COIN_VALUE, COYOTE, FISH, LAG, LAG_DEFAULT, CODE0, CRASH, dailyNote, DEEP_PORTAL, DOOR_REACH, EFFECT_TIME, ELEV_DOOR,
     ELEVATOR, FLIP, FLY_THRUST, FLY_UP_V, GLIDE_FALL, GLITCH_END, GLITCH_STONE, GOLD_APPLE,
@@ -132,7 +134,26 @@ window.BDPlayPhysics = (S, P, BD) => {
   const WALL_GRACE = 0.35, WALL_SLIDE = 1.2, WALL_SPRING = 1.1;
   // Off a wall, but never the same side twice in a row before you land: you
   // bounce between walls, you can't climb up just one.
-  const canWallJump = () => S.wallJump && S.wallT > 0 && !S.player.onGround && (S.wallSide || 1) !== S.lastWall;
+  // Daddy mode: the first wall jump of a climb always works, but any one after
+  // it might slip, so it feels like your own mistake (his idea). Once you slip
+  // you fall until you land.
+  const SLIP_CHANCE = 0.4;
+  // Daddy mode: some jumps come out teeny tiny (his idea). Never two in a row, so
+  // nothing is ever impossible. And every jump sounds like the game crashing.
+  const TINY_CHANCE = 0.3, TINY_JUMP = 0.4;
+  const prankJump = () => {
+    window.BDMusic.sfx("crash");
+    S.tinyJump = !S.tinyJump && Math.random() < TINY_CHANCE;
+    return S.tinyJump ? TINY_JUMP : 1;
+  };
+  // Daddy mode: touch a diamond and it grows wings and flies away (his idea).
+  // Not fish: a Flying cat needs those.
+  const FLY_OFF = 1.8; // seconds until it's gone
+  const flyOff = (ch, x, y) => {
+    S.flyers = (S.flyers || []).concat({ ch, x, y, t: 0 });
+    sparkle(x + 0.5, y + 0.5, ["#ffffff", "#b6fffa"]);
+  };
+  const canWallJump = () => !S.slipped && S.wallJump && S.wallT > 0 && !S.player.onGround && (S.wallSide || 1) !== S.lastWall;
   const doJump = () => {
     if (S.state !== "run" || S.stopT > 0 || S.thrown > 0) return;
     if (S.movie) return; // no jumping in a cutscene (his pick)
@@ -145,10 +166,20 @@ window.BDPlayPhysics = (S, P, BD) => {
       S.buffer = 0;
       return;
     }
+    if (S.prank && canWallJump() && S.lastWall && Math.random() < SLIP_CHANCE) {
+      S.slipped = true;
+      S.wallT = 0;
+      S.buffer = 0;
+      S.player.vy = Math.max(S.player.vy, 2);
+      return;
+    }
     if (canWallJump()) {
       // a wall jump: up and away from the wall, running the other way until
       // you hit the next wall (and jump off that) or land
       S.player.vy = -JUMP_V * WALL_SPRING;
+      if (S.prank) window.BDMusic.sfx("crash"); // (never tiny: these already slip)
+      if (!S.lastWall) { S.springs = 0; S.springY = S.player.y; }
+      S.springs = (S.springs || 0) + 1; // wall jumps in this climb
       S.lastWall = S.wallSide || 1;
       const away = -(S.wallSide || 1);
       if (S.free) S.knock = away * 6;
@@ -156,7 +187,7 @@ window.BDPlayPhysics = (S, P, BD) => {
       S.wallT = 0;
       S.buffer = 0;
     } else if (S.player.onGround || S.coyote > 0) {
-      S.player.vy = -JUMP_V * (S.nipT > 0 ? NIP_JUMP : 1); // catnip: mega jumps
+      S.player.vy = -JUMP_V * (S.nipT > 0 ? NIP_JUMP : 1) * (S.prank ? prankJump() : 1); // catnip: mega jumps
       S.player.onGround = false;
       S.coyote = 0;
       S.buffer = 0;
@@ -184,6 +215,14 @@ window.BDPlayPhysics = (S, P, BD) => {
       p.life -= dt;
     }
     S.particles = S.particles.filter((p) => p.life > 0);
+    if (S.flyers) {
+      for (const f of S.flyers) {
+        f.t += dt;
+        f.x += (4 + f.t * 5) * dt;
+        f.y -= (2 + f.t * 6) * dt;
+      }
+      S.flyers = S.flyers.filter((f) => f.t < FLY_OFF);
+    }
 
     if (S.warp) {
       S.warp.t += dt;
@@ -217,6 +256,7 @@ window.BDPlayPhysics = (S, P, BD) => {
     if (S.state === "cut") { updateCut(dt); return; }
     if (S.state === "zombie") { P.updateZombieIntro(dt); return; }
     if (S.state === "mini") { P.updateMiniIntro(dt); return; }
+    if (S.state === "flung") { P.updateFlung(dt); return; }
     if (S.state === "bossdown") { updateBossDown(dt); return; }
     if (S.state !== "run") return;
     P.updateMovie(dt);
@@ -314,7 +354,7 @@ window.BDPlayPhysics = (S, P, BD) => {
           // the Wall jump power: slide slowly down the wall; jump to spring off it
           S.wallT = WALL_GRACE;
           S.wallSide = 1;
-          if (S.player.vy > WALL_SLIDE) S.player.vy = WALL_SLIDE;
+          if (S.player.vy > WALL_SLIDE && !S.slipped) S.player.vy = WALL_SLIDE;
         } else if (!S.free) { die(); return; } // ran straight into a wall — only deadly when you can't stop yourself
       }
     }
@@ -328,7 +368,7 @@ window.BDPlayPhysics = (S, P, BD) => {
               // a wall on your left, after springing off the one on your right
               S.wallT = WALL_GRACE;
               S.wallSide = -1;
-              if (S.player.vy > WALL_SLIDE) S.player.vy = WALL_SLIDE;
+              if (S.player.vy > WALL_SLIDE && !S.slipped) S.player.vy = WALL_SLIDE;
             }
           }
           break;
@@ -416,7 +456,9 @@ window.BDPlayPhysics = (S, P, BD) => {
                 if (!S.flipTraps.some((f) => f.x === fx && f.y === footRow)) S.flipTraps.push({ x: fx, y: footRow, t: 0, open: false });
               }
             }
-            S.lastWall = 0;
+            // Daddy mode's task: two or more wall jumps, then landing higher up
+            if (S.prank && S.springs >= 2 && !S.slipped && S.player.y < S.springY) P.prankTask("wall");
+            S.lastWall = 0; S.slipped = false; S.springs = 0;
             // somewhere to come back to (Nine lives): real ground, not the bottom of a pit
             if (footRow < S.grid.length && !isLava(S.grid[footRow - 1] ? S.grid[footRow - 1][x] : AIR)) {
               S.safe = { x: S.player.x, y: S.player.y };
@@ -481,9 +523,48 @@ window.BDPlayPhysics = (S, P, BD) => {
       if (S.player.onGround || canWallJump()) doJump(); // a jump pressed just before you reached the wall counts too
     }
     if (S.holding && (S.player.onGround || canWallJump()) && !(S.mini && S.mini.game === "meteor")) doJump();
-    if (S.flying) S.rot = S.holding ? -0.25 : 0.1; // nose up when climbing
+    // running on your own legs (not carried, held still or pushing at a wall)
+    const ran = Math.min(Math.abs(S.player.x - oldX), speed * dt);
+    S.running = !!dir && S.player.onGround && !(S.stopT > 0) && !onElevator && ran > 0.0001;
+    if (S.running) S.ranFar += ran;
+    if (dir) S.face = dir;
+    // Cool fall is only for big falls: further down from your highest point than
+    // a normal jump goes (2.5 blocks), so jumping about looks the way it always does.
+    const falling = !S.player.onGround && S.player.vy > 0 && !S.flying && !wet && S.climb == null;
+    if (!falling || S.fallTop == null || S.player.y < S.fallTop) S.fallTop = S.player.y;
+    const bigFall = S.coolFall && falling && S.player.y - S.fallTop > BIG_FALL;
+    let feetDown = false; // feet-down enough to put your hands up
+    if (S.flying) {
+      // Flying (his idea: the tilting): lean back as you climb and dive forward
+      // as you drop, by how fast you're going up or down, easing into it.
+      // (The whole turns are taken off first, or he'd unwind his jump's spins.)
+      const vy = S.player.onGround ? 0 : S.player.vy;
+      const lean = (vy < 0 ? Math.max(-1, vy / FLY_UP_V) * TILT_UP : Math.min(1, vy / GLIDE_FALL) * TILT_DOWN) * (S.face || 1);
+      S.rot -= Math.round(S.rot / (2 * Math.PI)) * 2 * Math.PI;
+      S.rot += (lean - S.rot) * Math.min(1, dt * TILT_EASE);
+    }
     else if (wet) S.rot = 0; // no spinning while you swim
-    else if (!S.player.onGround) S.rot += dt * 7;
+    else if (bigFall) {
+      // Cool fall: turn feet-down, the short way round, instead of spinning
+      const upright = Math.round(S.rot / (2 * Math.PI)) * 2 * Math.PI;
+      S.rot += (upright - S.rot) * Math.min(1, dt * 22);
+      feetDown = Math.abs(upright - S.rot) < 0.3;
+    } else if (!S.player.onGround) S.rot += dt * 7;
+    if (S.coolFall) {
+      if (bigFall) {
+        if (feetDown) S.fallK = Math.max(S.fallK, clamp(S.player.vy / 18, 0, 1));
+      } else {
+        if (S.player.onGround && S.fallK > 0.3) {
+          for (let i = 0; i < 8; i++) { // dust, out to both sides of your feet
+            const side = i % 2 ? 1 : -1;
+            S.particles.push({ x: S.player.x + PLAYER_W / 2, y: S.player.y + PLAYER_H - 0.15,
+              vx: side * (2 + Math.random() * 3), vy: -0.5 - Math.random() * 1.5, g: 3, s: 0.12 + Math.random() * 0.1,
+              life: 0.25 + Math.random() * 0.25, c: i % 3 ? "#ffffff" : "#cfcfcf" });
+          }
+        }
+        S.fallK = 0;
+      }
+    }
 
     // items — a slightly smaller box, so near-misses are forgiving
     const inset = 0.14;
@@ -609,6 +690,7 @@ window.BDPlayPhysics = (S, P, BD) => {
           const want = notes[noteKey(x, y)];
           if (want && want !== S.bgNow) S.bgNow = want;
         }
+        if (ch === COOL_FALL) S.coolFall = true;
         if (ch === CRASH) {
           S.grid[y][x] = AIR;
           S.crashFrom = { x, y }; // which crash arena: a level can have several
@@ -645,7 +727,7 @@ window.BDPlayPhysics = (S, P, BD) => {
           setBoost(false);
           setFree(false); // like wings, free moving ends at a save point
           S.grid[y][x] = "checkpointOn";
-          S.checkpoint = { x, y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.grid.map((r) => r.slice()), bg: S.bgNow, yarn: S.yarnGot };
+          S.checkpoint = { x, y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.grid.map((r) => r.slice()), bg: S.bgNow, coolFall: S.coolFall, yarn: S.yarnGot };
           // glitchy iron still falling goes back where it is, to fall again after a respawn
           for (const f of S.fallers) {
             const fy = Math.floor(f.y);
@@ -653,12 +735,15 @@ window.BDPlayPhysics = (S, P, BD) => {
           }
           toast("Checkpoint!");
         }
-        if (COIN_VALUE[ch]) {
+        if (S.prank && COIN_VALUE[ch] && baseOf(ch) !== FISH) {
+          S.grid[y][x] = AIR;
+          flyOff(ch, x, y);
+        } else if (COIN_VALUE[ch]) {
           S.grid[y][x] = AIR;
           S.score += COIN_VALUE[ch] * megaTimes(x, y);
           scoreEl.textContent = "💎 " + S.score;
           if (baseOf(ch) === FISH) { S.fish += megaTimes(x, y); P.showFish(); } // and you keep it, for a Flying cat
-          if (ch === "d" && !S.creative) { window.BDBadges.add("diamonds", megaTimes(x, y)); dailyNote("diamond", megaTimes(x, y)); }
+          if (ch === "d" && !S.creative && !S.prank) { window.BDBadges.add("diamonds", megaTimes(x, y)); dailyNote("diamond", megaTimes(x, y)); }
           if (petBase) window.BDMusic.sfx(PET_SOUND[petBase]);
         } else if (ch === "@") {
           S.grid[y][x] = AIR;

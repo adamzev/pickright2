@@ -108,6 +108,7 @@
     "\u01ac": { name: "Up elevator (short)", solid: true },
     "\u01ad": { name: "Background change", hidden: true },
     "\u0211": { name: "Lag", hidden: true },
+    "\u0225": { name: "Cool fall", hidden: true },
     "\u0221": { name: "Glitchy link" }, // click it and you're in the code (blockdash-play-code.js)
     "\u0222": { name: "Computer screen" }, // says a secret code, glitches and shuts down (drawScreen)
     "\u0223": { name: "Secret code screen" }, // ends the level: the code un-technofies the world (blockdash-play-untech.js)
@@ -317,6 +318,10 @@
   const CUTSCENE = "\u0220";
   const LINK = "\u0221", LINK_W = 8; // how many blocks wide it is
   const LAG = "\u0211"; // the game pretends to lag for a few seconds
+  // Cool fall (his idea): touch it and from then on you fall with your
+  // hands in the air. Only
+  // looks: how you move stays exactly the same.
+  const COOL_FALL = "\u0225";
   const GLITCH_END = "\u01ef";
   // The Sift: the Deep Dark portal takes you to the level's Sift dimension; its
   // Sift portal brings you back, just past the Deep Dark portal. Souls float
@@ -490,7 +495,7 @@
     beach: ["🏖 Beach", [SAND, SANDSTONE, CACTUS, MAGMA, WATER]],
     ice: ["🧊 Ice", [ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE]],
     // the newest blocks: when new ones are added, put them here and take the oldest out
-    new: ["🆕 New", [SCREEN, CODE_SCREEN, ...LIMINAL, ...LIMINAL_DECOR, LINK, CUTSCENE, LAG, CODE0, POTION, GROW_POTION, FLY_CAT]],
+    new: ["🆕 New", [COOL_FALL, SCREEN, CODE_SCREEN, ...LIMINAL, ...LIMINAL_DECOR, LINK, CUTSCENE, LAG, CODE0, POTION, GROW_POTION, FLY_CAT]],
   };
   // Texture packs (his idea): each theme is a pack you tick to get its blocks.
   // Everything else is the Default pack, always there. So are these, which
@@ -506,7 +511,7 @@
     end: ["watcherClosed", "frameOn", "enderBullet"],
     castle: [CHEST_OPEN, FLIPPED],
   };
-  const PLAYER_ART = ["player", "playerGalaxy", "playerMowMow", "armorSuit", "armorCat", "wingsWorn", "swordStone", "swordIron", "swordDiamond", "shield"];
+  const PLAYER_ART = ["player", "playerSide", "playerGalaxy", "playerMowMow", "armorSuit", "armorCat", "wingsWorn", "swordStone", "swordIron", "swordDiamond", "shield"];
   const MOB_ART = ["W", "watcherClosed", "Y", "V", "Q", "N", ...CRITTERS, FLY_CAT, SOUL, "catWalk2", "catScared", "flyCat2", "vacuumLow", "vacuumHandleDown",
     "blaze", "zombie", "boss", "dragon", "galaxyMonster"];
   // The background layer: blocks drawn darker behind the level, just for
@@ -550,7 +555,7 @@
   const MEGA_PICK = "~"; // likewise, the palette button that opens the mega blocks
 
   const PALETTE = ["g", "s", "p", "n", "k", "e", "m", "t", "T", "h", "A", "L", "U", "D", "F", "S", "Z",
-    "W", "Y", "V", "Q", "N", "I", "C", "d", "+", "$", "@", "r", "9", "o", "H", "R", "b", "%", "w", "f", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "E", "G", "J", "B", IRON, GLITCH_STONE, GLITCH_IRON, WATER, CRASH, CODE0, GLITCH_END, DEEP_PORTAL, SIFT_PORTAL, ...SIFT_BLOCKS, SOUL, TELEPORT, ELEVATOR, LIFT, ELEV_DOOR, UP_DOOR, UP_LIFT, UP_LIFT_SHORT, BG_CHANGE, MINIGAME, CAT_BED, SCRATCH_POST, WALL_JUMP, NINE_LIVES, FISH, YARN, CAT_LEAVES, BOX, CATNIP, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, ...SHINY_BLOCKS, CAT_DOOR, ...TREE_PARTS, VOID, HARM_VOID, FAN, CASTLE_WALL, BATTLEMENTS, ...CONCRETES, CHEST, PLAT_SIDE, PLAT_UPDOWN, FLIP, COBWEB, SAND, SANDSTONE, MAGMA, CACTUS, ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE, ...LIMINAL, REINFORCED, "\u01fb", SCULK, SCULK_SENSOR, APPLE_DETECTOR, GOLD_APPLE, PISTON, RED_ENERGY, ...CRITTERS, FLY_CAT, POTION, GROW_POTION, PUSH, SHOVE, ENTER, ...WIRES, BUTTON, LEVER, LAMP, ZOMBIE_TRAP, ...DECOR, ...DOORS, KEY, "P", ERASER];
+    "W", "Y", "V", "Q", "N", "I", "C", "d", "+", "$", "@", "r", "9", "o", "H", "R", "b", "%", "w", "f", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "E", "G", "J", "B", IRON, GLITCH_STONE, GLITCH_IRON, WATER, CRASH, CODE0, GLITCH_END, DEEP_PORTAL, SIFT_PORTAL, ...SIFT_BLOCKS, SOUL, TELEPORT, ELEVATOR, LIFT, ELEV_DOOR, UP_DOOR, UP_LIFT, UP_LIFT_SHORT, BG_CHANGE, COOL_FALL, MINIGAME, CAT_BED, SCRATCH_POST, WALL_JUMP, NINE_LIVES, FISH, YARN, CAT_LEAVES, BOX, CATNIP, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, ...SHINY_BLOCKS, CAT_DOOR, ...TREE_PARTS, VOID, HARM_VOID, FAN, CASTLE_WALL, BATTLEMENTS, ...CONCRETES, CHEST, PLAT_SIDE, PLAT_UPDOWN, FLIP, COBWEB, SAND, SANDSTONE, MAGMA, CACTUS, ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE, ...LIMINAL, REINFORCED, "\u01fb", SCULK, SCULK_SENSOR, APPLE_DETECTOR, GOLD_APPLE, PISTON, RED_ENERGY, ...CRITTERS, FLY_CAT, POTION, GROW_POTION, PUSH, SHOVE, ENTER, ...WIRES, BUTTON, LEVER, LAMP, ZOMBIE_TRAP, ...DECOR, ...DOORS, KEY, "P", ERASER];
 
   // The boss arena is drawn in the same editor as the level, with a slightly
   // different set of blocks: no portals, save points or note-carrying blocks
@@ -2135,7 +2140,7 @@
       const say = el("p", "group-lock");
       say.textContent = lockWords(levels, i);
       list.appendChild(say);
-    } else if (levels[i] && window.BDStory.has(levels[i].statId)) {
+    } else if (levels[i] && window.BDStory.has(levels[i].statId) && !prankLocked()) { // (it goes on into its level)
       const row = el("div", "group-lock"), again = el("button", "small", "▶ Watch the story");
       again.onclick = () => watchStory(levels[i].statId, () => playSeries(levels, i, 0, () => showMenu())); // and on into its level (his ask)
       row.appendChild(again);
@@ -2421,6 +2426,14 @@
       const card = el("div", "badge-card " + (got ? "got" : "locked"));
       card.append(el("div", "icon", hide ? "❓" : b.icon), el("div", "name", hide ? "Secret" : b.name),
         el("div", "how", hide ? "Keep playing to find it!" : b.how));
+      if (b.id === "oops") { // the secret way out of Daddy mode (even while the badge is still a ❓)
+        let clicks = 0;
+        card.onclick = () => {
+          if (!prankOn() || ++clicks < 5) return;
+          setPrank(false);
+          toast("😵 Oops! You found it. Daddy Fun Edition is off");
+        };
+      }
       grid.appendChild(card);
     }
     panel.appendChild(grid);
@@ -3012,16 +3025,284 @@
     return MODES[m] ? m : "normal";
   };
   const setMode = (m) => { try { localStorage.setItem(MODE_KEY, m); } catch (e) { /* ignore */ } };
+  // Daddy mode, "Daddy Fun Edition" in the game (his prank on his dad): nothing can hurt you, but you can't hurt
+  // the boss either, so the fight never ends, wall jumps sometimes slip,
+  // and the level slowly gets faster and faster. Search "daddy mode" to switch it
+  // on. The way out is a secret (his idea): click the Oops badge 5 times.
+  // Nothing you do in it is saved. Not for Endless, the daily level or the Cat Box's.
+  const PRANK_KEY = "blockdash_prank", PRANK_PHRASE = "daddy mode";
+  const PRANK_TOP = 2, PRANK_RAMP = 100; // up to twice as fast, after this many seconds of a level
+  const prankOn = () => { try { return localStorage.getItem(PRANK_KEY) === "1"; } catch (e) { return false; } };
+  const setPrank = (on) => { try { if (on) localStorage.setItem(PRANK_KEY, "1"); else localStorage.removeItem(PRANK_KEY); } catch (e) { /* just not saved */ } };
+  // Five tasks to beat it (his idea): each sounds easy, but one of the tricks is
+  // in the way. The sneaky ways so far: "easy" is waking the
+  // cat with the button that falls off (see looseButton), "wall" is luck, "speed" is a level full of wither roses (see creativeWin), "fail" is
+  // dragging the boss's TNT onto yourself (see grabTnt), "boss" is
+  // dragging five of them onto the boss (see tntHitsMech).
+  const PRANK_TASKS_KEY = "blockdash_prank_tasks";
+  const PRANK_TASKS = [["easy", "Turn on Easy mode"], ["boss", "Defeat the boss"], ["wall", "Finish a wall jump"], ["speed", "Play a level on the same speed"], ["fail", "Fail a level"]];
+  const prankTasks = () => { try { return JSON.parse(localStorage.getItem(PRANK_TASKS_KEY)) || {}; } catch (e) { return {}; } };
+  const prankTask = (id) => {
+    const got = prankTasks();
+    if (got[id]) return;
+    got[id] = 1;
+    try { localStorage.setItem(PRANK_TASKS_KEY, JSON.stringify(got)); } catch (e) { /* just not saved */ }
+    toast(`✅ Task done: ${PRANK_TASKS.find((t) => t[0] === id)[1]}! ${Object.keys(got).length} of ${PRANK_TASKS.length}`);
+    if (Object.keys(got).length < PRANK_TASKS.length) return;
+    // (after the finish show, if that's playing)
+    const ending = () => { if (window.BDPrankShow.showing()) setTimeout(ending, 500); else dealShow(askDeal); };
+    setTimeout(ending, 2500);
+  };
+  // All five done: beaten! The ending is a deal (his idea), and his dad can't have
+  // both: "fixed" takes the TNT Mech's hiding place out of the normal fight too,
+  // and allows the mode his dad wants to make; "kept" keeps the hiding place, and
+  // that mode isn't allowed. The mode isn't made yet: it should ask prankDeal().
+  // The mode stays on until he picks, so it asks again on the menu if he left.
+  const DEAL_KEY = "blockdash_prank_deal";
+  const prankDeal = () => { try { return localStorage.getItem(DEAL_KEY); } catch (e) { return null; } };
+  // The show before the question (his ask): it goes dark, the five things he beat
+  // fly in, whirl round faster and faster, crash together, and the title slams
+  // down. A click skips it. On low effects nothing flashes or shakes.
+  const DEAL_SHOW = 5.2, DEAL_CRASH = 3.4;
+  const dealScene = (ctx, w, h, t, calm) => {
+    const cx = w / 2, cy = h / 2, u = Math.min(w, h) / 10, ease = (k) => 1 - (1 - k) ** 3;
+    const part = (from, long) => clamp((t - from) / long, 0, 1);
+    const after = t - DEAL_CRASH;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    // two dark doors slide shut
+    const shut = ease(part(0, 0.6));
+    ctx.fillStyle = "#07070c";
+    ctx.fillRect(0, 0, cx * shut + 1, h);
+    ctx.fillRect(w - cx * shut - 1, 0, cx * shut + 1, h);
+    if (after > 0 && after < 0.5 && !calm) ctx.translate(Math.sin(t * 90) * u * 0.3 * (1 - after * 2), Math.cos(t * 77) * u * 0.3 * (1 - after * 2));
+    if (after > 0) {
+      // rays of light turning behind the title
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(t * 0.4);
+      ctx.fillStyle = "#ffd54a";
+      ctx.globalAlpha = 0.16 * Math.min(1, after * 2);
+      for (let i = 0; i < 12; i++) {
+        ctx.rotate(Math.PI / 6);
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(w, -w * 0.12); ctx.lineTo(w, w * 0.12); ctx.fill();
+      }
+      ctx.restore();
+    }
+    // the cat, the boss, the wall jump, the wither rose and the TNT
+    if (after < 0) {
+      const inwards = part(DEAL_CRASH - 0.6, 0.6);
+      const turn = t * 1.2 + Math.max(0, t - 1.6) ** 2 * 2.6;
+      [SLEEPY_CAT, "boss", WALL_JUMP, "w", "t"].forEach((key, i) => {
+        const come = ease(part(0.5 + i * 0.3, 0.45));
+        if (!come) return;
+        const far = (w + h) * (1 - come) + u * 3 * (1 - inwards ** 2);
+        for (let ghost = calm ? 0 : 3; ghost >= 0; ghost--) { // with a trail when it's going fast
+          if (ghost && t < 2) continue;
+          const a = turn + i * Math.PI * 0.4 - ghost * 0.12;
+          const size = u * 1.7, x = cx + Math.cos(a) * far, y = cy + Math.sin(a) * far;
+          ctx.globalAlpha = ghost ? 0.28 - ghost * 0.07 : 1;
+          if (key === "boss") Art.drawSprite(ctx, "boss", x - size * 0.45, y - size * 0.6, size * 0.9, size * 1.2);
+          else drawTile(ctx, key, x - size / 2, y - size / 2, size, 0, false);
+        }
+      });
+      ctx.globalAlpha = 1;
+      return;
+    }
+    // the crash: rings, and blocky bits flying everywhere
+    const colors = ["#ffd54a", "#ff8a3d", "#e04a2f", "#4fe0d8", "#c58bff", "#ffffff"];
+    for (let i = 0; i < 3; i++) {
+      const k = clamp((after - i * 0.12) / 0.9, 0, 1);
+      if (!k || k === 1) continue;
+      ctx.globalAlpha = 1 - k;
+      ctx.lineWidth = u * 0.35 * (1 - k);
+      ctx.strokeStyle = colors[i];
+      ctx.beginPath(); ctx.arc(cx, cy, ease(k) * w * 0.6, 0, Math.PI * 2); ctx.stroke();
+    }
+    for (let i = 0; i < 90; i++) {
+      const a = i * 2.4, v = u * (4 + (i * 37 % 11)), s = u * (0.12 + (i % 4) * 0.07);
+      ctx.globalAlpha = clamp(1.8 - after, 0, 1);
+      ctx.fillStyle = colors[i % colors.length];
+      ctx.fillRect(cx + Math.cos(a) * v * after, cy + Math.sin(a) * v * after + u * 4 * after * after, s, s);
+    }
+    if (!calm && after < 0.35) { ctx.globalAlpha = 0.85 * (1 - after / 0.35); ctx.fillStyle = "#fff"; ctx.fillRect(-u, -u, w + u * 2, h + u * 2); }
+    // the title slams down
+    const slam = part(DEAL_CRASH + 0.25, 0.3);
+    if (slam) {
+      ctx.globalAlpha = slam;
+      ctx.translate(cx, cy);
+      const big = calm ? 1 : 1 + (1 - slam) ** 2 * 5;
+      ctx.scale(big, big);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (const [text, y, size, color] of [["YOU BEAT", -u * 0.9, u * 1.1, "#ffffff"], ["DADDY FUN EDITION!", u * 0.6, Math.min(u * 1.3, w / 13), "#ffd54a"]]) {
+        ctx.font = `bold ${size}px ui-monospace, monospace`;
+        ctx.fillStyle = "#7a3b00"; ctx.fillText(text, size * 0.07, y + size * 0.07);
+        ctx.fillStyle = color; ctx.fillText(text, 0, y);
+      }
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+  };
+  // The show when you win a level in Daddy mode (blockdash-prankshow.js)
+  const finishShow = () => window.BDPrankShow.play({
+    tile: (ctx, key, x, y, size) => drawTile(ctx, key, x, y, size, 0, false),
+    boss: (ctx, x, y, w, h) => Art.drawSprite(ctx, "boss", x, y, w, h),
+    cat: SLEEPY_CAT,
+    things: ["d", "t", SLEEPY_CAT, "$", WALL_JUMP, "w", "+"],
+  });
+  const dealShow = (then) => {
+    if (document.querySelector(".prank-deal")) return;
+    const c = el("canvas", "deal-show prank-deal");
+    c.width = innerWidth; c.height = innerHeight;
+    document.body.appendChild(c);
+    const ctx = c.getContext("2d"), calm = window.BDEffects.calm(), start = performance.now();
+    const beats = [0.9, 1.2, 1.5, 1.8, 2.1].map((at) => [at, "thud"]).concat([[DEAL_CRASH, "boom"]]);
+    let over = false;
+    const finish = () => { if (over) return; over = true; c.remove(); then(); };
+    const draw = () => {
+      if (over) return;
+      const t = (performance.now() - start) / 1000;
+      while (beats.length && t >= beats[0][0]) window.BDMusic.sfx(beats.shift()[1]);
+      dealScene(ctx, c.width, c.height, t, calm);
+      requestAnimationFrame(draw);
+    };
+    c.onclick = finish;
+    setTimeout(finish, DEAL_SHOW * 1000); // (not from draw: that stops in a hidden tab)
+    draw();
+  };
+  const askDeal = () => {
+    if (!prankOn() || Object.keys(prankTasks()).length < PRANK_TASKS.length || document.querySelector(".prank-deal")) return;
+    const shade = el("div", "reward-shade prank-deal"), box = el("div", "reward-box");
+    box.append(el("div", "reward-big", "😜 YOU BEAT DADDY FUN EDITION!"), el("p", null, "Now you have to choose. You can't have both!"));
+    const pick = (deal, text, done) => {
+      const b = el("button", "green", text);
+      b.onclick = () => {
+        try { localStorage.setItem(DEAL_KEY, deal); } catch (e) { /* just not saved */ }
+        setPrank(false);
+        shade.remove();
+        toast(done);
+        if (document.querySelector(".prank-tasks")) showMenu();
+      };
+      box.appendChild(b);
+    };
+    pick("fixed", "🔧 Remove the boss glitch, and have your features", "🤝 Deal! The boss glitch is gone, and you can have your features");
+    pick("kept", "🤖 Keep the boss glitch, but no features for you", "🤝 Deal! The boss glitch stays, and no features for you");
+    shade.appendChild(box);
+    document.body.appendChild(shade);
+  };
+  // Flung out of the boss fight (see hidingUnderArm): every level after the first
+  // is locked until the first one is beaten again. Only in Daddy mode: the real
+  // progress isn't touched.
+  const PRANK_LOCK_KEY = "blockdash_prank_locked";
+  const prankLocked = () => { try { return prankOn() && localStorage.getItem(PRANK_LOCK_KEY) === "1"; } catch (e) { return false; } };
+  const setPrankLock = (on) => { try { if (on) localStorage.setItem(PRANK_LOCK_KEY, "1"); else localStorage.removeItem(PRANK_LOCK_KEY); } catch (e) { /* ignore */ } };
+  const prankPanel = () => {
+    const got = prankTasks();
+    const panel = el("div", "panel prank-tasks");
+    panel.appendChild(el("h2", null, `😜 Daddy Fun Edition: ${Object.keys(got).length} of ${PRANK_TASKS.length} tasks`));
+    PRANK_TASKS.forEach(([id, name], i) => panel.appendChild(el("div", "prank-task", `${got[id] ? "✅" : "⬜"} ${i + 1}. ${name}`)));
+    return panel;
+  };
+  // ...and a cat is asleep on the modes and the player's settings (his idea), so
+  // they can't be clicked. Never on Special effects (someone may need it to stop
+  // the flashing) or the sound.
+  const SNORES = ["😴 Zzz… the cat is sleeping on that", "😾 Shhh! You'll wake the cat", "😴 The cat rolled over and went back to sleep"];
+  let snores = 0;
+  const catNaps = (buttons) => {
+    if (!prankOn()) return;
+    for (const b of buttons) {
+      if (catsUp.has(b.dataset.nap)) continue; // this one's been woken up
+      const works = b.onclick;
+      b.wakeCat = () => {
+        catsUp.add(b.dataset.nap);
+        b.classList.remove("cat-nap");
+        b.classList.add("cat-up");
+        setTimeout(() => cat.remove(), 700); // after it has run off
+        b.onclick = works;
+        window.BDMusic.sfx("cat");
+        toast("🙀 MEOW! You woke up the cat, and it ran away");
+      };
+      const cat = spriteThumb(SLEEPY_CAT, 48, 32);
+      cat.classList.add("nap-cat");
+      b.classList.add("cat-nap");
+      b.appendChild(cat);
+      b.onclick = () => { window.BDMusic.sfx("cat"); toast(SNORES[snores++ % SNORES.length]); };
+    }
+  };
   let testMode = "normal"; // the mode the Level Maker's ▶ Test plays in
   // the mode picker on the Play tab (where it goes is still his call)
+  // The way to wake a cat (his idea): the "into the nether" button is broken. Tap
+  // it enough and it falls off, and you can drag it onto a cat. All of this
+  // starts over with a new go, or when the page is loaded again.
+  const LOOSE_LEVEL = "into the nether";
+  const QUIET_TAPS = 10, LOOSE_TAPS = 16; // nothing at all for the first 10 (his number), then it creaks, then it falls
+  const catsUp = new Set(); // the buttons whose cat is awake
+  let looseTaps = 0, looseAt = null; // where the fallen button was left
+  const looseReset = () => { catsUp.clear(); looseTaps = 0; looseAt = null; };
+  const looseButton = (b) => {
+    if (looseTaps >= LOOSE_TAPS) { b.style.visibility = "hidden"; dropButton(b, false); return; }
+    // no messages: it shouldn't be obvious (his ask)
+    const hang = () => { b.style.transformOrigin = "top left"; b.style.transform = `rotate(${Math.max(0, looseTaps - QUIET_TAPS) * 3}deg)`; };
+    hang();
+    b.onclick = () => {
+      if (looseTaps >= LOOSE_TAPS) return;
+      looseTaps++;
+      hang();
+      if (looseTaps > QUIET_TAPS) window.BDMusic.sfx(looseTaps < LOOSE_TAPS ? "creak" : "thud");
+      if (looseTaps < LOOSE_TAPS) return;
+      b.style.visibility = "hidden";
+      dropButton(b, true);
+      toast("💥 CLUNK! The button fell off. You can pick it up and drag it");
+    };
+  };
+  const dropButton = (from, falling) => {
+    const b = el("button", from.className + " loose-button" + (falling ? " falling" : ""), from.textContent);
+    if (looseAt) { b.style.left = looseAt.x + "px"; b.style.top = looseAt.y + "px"; b.style.bottom = "auto"; }
+    b.onpointerdown = (e) => {
+      e.preventDefault();
+      const box = b.getBoundingClientRect(), dx = e.clientX - box.left, dy = e.clientY - box.top;
+      b.classList.remove("falling");
+      const move = (m) => {
+        if (m.pointerId !== e.pointerId) return;
+        looseAt = { x: clamp(m.clientX - dx, 0, Math.max(0, innerWidth - box.width)), y: clamp(m.clientY - dy, 0, Math.max(0, innerHeight - box.height)) };
+        b.style.left = looseAt.x + "px"; b.style.top = looseAt.y + "px"; b.style.bottom = "auto";
+      };
+      const stop = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        window.removeEventListener("pointercancel", stop);
+      };
+      const up = (u) => {
+        if (u.pointerId !== e.pointerId) return;
+        stop();
+        b.style.visibility = "hidden"; // to see what's under it
+        const under = document.elementFromPoint(u.clientX, u.clientY);
+        b.style.visibility = "";
+        const napping = under && under.closest(".cat-nap");
+        if (napping) napping.wakeCat();
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      window.addEventListener("pointercancel", stop);
+    };
+    root.appendChild(b);
+  };
   const modeRow = () => {
     const row = el("div", "mode-row");
     row.appendChild(el("span", "mode-label", "Mode:"));
     for (const [key, m] of Object.entries(MODES)) {
       const b = el("button", "small" + (key === modeNow() ? " green" : ""), m.name);
-      b.onclick = () => { setMode(key); window.BDStats?.tap("mode", key); showMenu(); };
+      b.dataset.nap = "mode " + key;
+      b.onclick = () => {
+        setMode(key);
+        window.BDStats?.tap("mode", key);
+        if (prankOn() && key === "easy") prankTask("easy");
+        showMenu();
+      };
       row.appendChild(b);
     }
+    catNaps(row.querySelectorAll("button"));
     return row;
   };
   // A level as this mode plays it: only the save points that are for it. Hard
@@ -3285,6 +3566,7 @@
       };
       panel.appendChild(fx);
     }
+    catNaps(panel.querySelectorAll("button, .pal-item"));
     const effects = window.BDEffects.button(); // full, or low: no flashing or shaking
     effects.style.marginTop = "8px";
     panel.appendChild(el("div")).appendChild(effects);
@@ -3725,6 +4007,8 @@
     search[0].classList.add("menu-search");
     root.append(...search);
     root.appendChild(modeRow());
+    if (prankOn()) root.appendChild(prankPanel());
+    askDeal();
     if (!builtin.length) {
       root.appendChild(el("div", "panel empty-note", "No levels yet — check back soon!"));
       return;
@@ -3742,7 +4026,8 @@
       groupLine(list, i);
       const locked = i > open;
       let action;
-      if (groupLocked(builtin, i)) {
+      const flungLock = prankLocked() && i > 0 && lvl.name !== LOOSE_LEVEL; // (its button is broken anyway, and has to be there to fall off)
+      if (flungLock || groupLocked(builtin, i)) {
         action = lockedLabel();
       } else if (locked) {
         action = el("button", "skip small", "Skip to level");
@@ -3755,9 +4040,10 @@
         action = el("button", "green small", i ? "▶ Play" : "▶ Start");
         action.onclick = () => playSeries(builtin, i, 0, () => showMenu());
       }
+      if (prankOn() && lvl.name === LOOSE_LEVEL && action.tagName === "BUTTON") looseButton(action);
       const card = levelCard(lvl, [action], i + 1, true);
       card.insertBefore(levelPic(lvl), card.querySelector(".name"));
-      if (groupLocked(builtin, i)) lockCard(card);
+      if (flungLock || groupLocked(builtin, i)) lockCard(card);
       else if (locked) card.classList.add("ahead");
       list.appendChild(card);
     });
@@ -3765,7 +4051,7 @@
       groupLine(list, builtin.length);
       const play = el("button", "green small", "▶ Play");
       play.onclick = () => showPlay(GLITCH_LEVEL, () => showMenu());
-      const card = levelCard(GLITCH_LEVEL, [play], "?");
+      const card = levelCard(GLITCH_LEVEL, [prankLocked() ? lockedLabel() : play], "?");
       card.classList.add("glitch-card");
       list.appendChild(card);
     }
@@ -3793,6 +4079,24 @@
       const q = levelSearch.value.trim().toLowerCase();
       if (window.BDSync.typed(q)) return; // ☁ the phrase that opens syncing
       // secret: searching "cool cat" unlocks Creative mode
+      if (LOCAL && q.replace(/\s+/g, " ") === "daddy ending") { // just to look at the show: only on this computer
+        levelSearch.value = "";
+        dealShow(() => {});
+        return;
+      }
+      if (LOCAL && q.replace(/\s+/g, " ") === "daddy finish") { // the same, for the show after a level
+        levelSearch.value = "";
+        finishShow();
+        return;
+      }
+      if (q.replace(/\s+/g, " ") === PRANK_PHRASE) {
+        toast(prankOn() ? "😜 It's already on! Want out? Find the badge for a mistake, and make it 5 times" : "😜 Daddy Fun Edition is ON. Good luck beating a boss!");
+        if (!prankOn()) { looseReset(); setPrankLock(false); }
+        if (!prankOn()) { try { localStorage.removeItem(PRANK_TASKS_KEY); } catch (e) { /* ignore */ } } // a new go starts with no tasks done
+        setPrank(true);
+        showMenu();
+        return;
+      }
       if (q.replace(/\s+/g, " ") === "cool cat" && !creative().unlocked) {
         setCreative({ unlocked: true, on: true });
         levelSearch.value = "";
@@ -3895,7 +4199,7 @@
         play.onclick = () => playSeries(builtin, i, 0, () => showMenu());
         const copy = el("button", "small", "✏ Copy & edit");
         copy.onclick = () => { showEditor({ name: lvl.name + " copy", rows: lvl.rows, bg: lvl.bg, notes: lvl.notes, hero: lvl.hero, music: lvl.music, song: lvl.song, emoji: lvl.emoji, num: lvl.num, ...placesData(lvl) }, null); };
-        const shut = groupLocked(builtin, i);
+        const shut = (prankLocked() && i > 0) || groupLocked(builtin, i);
         const card = levelCard(lvl, shut ? [lockedLabel()] : [play, copy], i + 1);
         if (shut) lockCard(card);
         card.insertBefore(levelPic(lvl), card.querySelector(".name"));
@@ -3905,7 +4209,7 @@
         groupLine(list, builtin.length);
         const play = el("button", "green small", "▶ Play");
         play.onclick = () => showPlay(GLITCH_LEVEL, () => showMenu());
-        const card = levelCard(GLITCH_LEVEL, [play], "?");
+        const card = levelCard(GLITCH_LEVEL, [prankLocked() ? lockedLabel() : play], "?");
         card.classList.add("glitch-card");
         list.appendChild(card);
       }
@@ -5502,7 +5806,7 @@
     const ITEMS = ["d", "b", "w", POTION, GROW_POTION, "f", "r", "o", "9", "$", "+", "@", "%", KEY, FISH, YARN, CATNIP, WALL_JUMP, NINE_LIVES, CHEST, GOLD_APPLE];
     const MACHINES = [ELEVATOR, LIFT, ELEV_DOOR, UP_LIFT, UP_LIFT_SHORT, UP_DOOR, PUSH, SHOVE, ...WIRES, BUTTON, LEVER, LAMP,
       PLAT_SIDE, PLAT_UPDOWN, TELEPORT, ...DOORS, "I", "m", "0", CAT_BED, SCRATCH_POST, CAT_LEAVES, "\u01c6", "\u01ca", "\u01cb", APPLE_DETECTOR, PISTON, RED_ENERGY];
-    const SPECIAL = ["P", "E", "C", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "G", "R", "H", "J", BG_CHANGE, MINIGAME, BOX, CAT_DOOR, ZOMBIE_TRAP, ENTER, FAN, CRASH, GLITCH_END, ESSENCE, DEEP_PORTAL, SIFT_PORTAL, SCULK_SENSOR, CODE0];
+    const SPECIAL = ["P", "E", "C", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "G", "R", "H", "J", BG_CHANGE, COOL_FALL, MINIGAME, BOX, CAT_DOOR, ZOMBIE_TRAP, ENTER, FAN, CRASH, GLITCH_END, ESSENCE, DEEP_PORTAL, SIFT_PORTAL, SCULK_SENSOR, CODE0];
     // Texture packs: tick one to get its blocks (THEMES and PACKS are up top)
     const PACKS_KEY = "blockdash_packs"; // the ticked ones, for every level
     let packsOn = [];
@@ -6787,7 +7091,7 @@
   // blockdash.js's own names that the play files (blockdash-play-*.js) use
   const BD = {
     CODE0, fightAt, fightField, AIR, APPLE_DETECTOR, APPLE_DETECTOR_ON, ARENA_W, arenaBgOf, arenaGrid, armorPic, ARROW_SPEED, Art,
-    baseOf, bestKey, BG_CHANGE, bgOf, BLAZE_DRIFT, BLAZE_MAX, BLAZE_REACH, BLAZE_SHOOT,
+    baseOf, bestKey, BG_CHANGE, COOL_FALL, bgOf, BLAZE_DRIFT, BLAZE_MAX, BLAZE_REACH, BLAZE_SHOOT,
     BLINK_TIME, blinkOn, BLOCK_STEP, BOSS_BODY, BOSS_HP, BOSS_PX, BOSS_SHOT_SPEED,
     BOSS_STAGE, BOSS_TOP, BOSS_X, BOUNCE_V, BOX, BOX_OPEN, boxArenaGrid, builtinLevels,
     BULLET_LIFE, BULLET_SPEED, BULLET_TURN, BUTTON, BUTTON_ON, CARDBOARD, CASTLE_WALL,
@@ -6825,7 +7129,7 @@
     // only work when the level starts (mobs, movers, shooters, portals and
     // other blocks that carry settings)
     CREATIVE_BLOCKS: PALETTE.filter((ch) => ch !== "P" && ch !== ERASER && !isMob(ch) && !CRITTERS.includes(ch) &&
-      !"UDSZWYJCKOMGHRE".includes(ch) && ![PLAT_SIDE, PLAT_UPDOWN, ZOMBIE_TRAP, MINIGAME, BG_CHANGE, LAG, CUTSCENE, LINK, CODE_SCREEN, DEEP_PORTAL,
+      !"UDSZWYJCKOMGHRE".includes(ch) && ![PLAT_SIDE, PLAT_UPDOWN, ZOMBIE_TRAP, MINIGAME, BG_CHANGE, COOL_FALL, LAG, CUTSCENE, LINK, CODE_SCREEN, DEEP_PORTAL,
       SIFT_PORTAL, CRASH, GLITCH_END, ESSENCE, SOUL, FLY_CAT, POTION, GROW_POTION].includes(ch)),
   };
 
@@ -6964,6 +7268,24 @@
       header.appendChild(step);
     }
     if (mode !== "normal") header.appendChild(el("span", "play-step mode-tag", MODE.name));
+    P.armFixed = prankDeal() === "fixed";
+    if (prankOn() && !offPage && !level.endless && !level.daily && !level.onWin && !creative().on) {
+      S.prank = true;
+      P.prankTask = prankTask;
+      P.prankShow = finishShow;
+      P.flungOut = () => {
+        if (!running) return; // left the level while flying
+        setPrankLock(true);
+        stop();
+        playSeries(builtinLevels(), 0, 0, () => showMenu());
+      };
+      P.prankWon = () => {
+        if (!prankLocked() || !level.builtin || level.statId !== builtinLevels()[0].statId) return;
+        setPrankLock(false);
+        toast("🔓 The other levels are open again");
+      };
+      header.appendChild(el("span", "play-step mode-tag", "😜 Daddy Fun Edition"));
+    }
     const pauseBtn = el("button", "small pause-btn", "⏸ Pause");
     pauseBtn.title = "Pause (P or Esc)";
     const fullBtn = el("button", "small", "⛶");
@@ -6985,6 +7307,7 @@
 
     const canvas = el("canvas");
     canvas.id = "play-canvas";
+    if (S.prank) canvas.style.touchAction = "none"; // so a finger can drag the TNT
     // a sideways phone's wider screen shows more columns (blockdash-phone.js)
     canvas.width = (chain && chain.review && chain.review.width) || window.BDPhone?.viewWidth() || 960;
     canvas.height = 540;
@@ -7134,7 +7457,7 @@
     // True when the run beat the saved ghost. The very first run just
     // becomes the ghost: there's nothing to beat yet.
     const endRun = (finished) => {
-      if (!S.run || S.run.ended || level.endless || S.creative) return false;
+      if (!S.run || S.run.ended || level.endless || S.creative || S.prank) return false;
       S.run.ended = true;
       const r = { path: S.run.path, far: S.run.far, boss: S.run.boss, done: finished, t: S.runStep, at: Date.now() };
       const old = S.best;
@@ -7277,6 +7600,12 @@
       S.lifeStep = 0;
       trail.length = 0;
       if (fromStart) {
+        S.slipped = false;
+        S.flyers = null; // Daddy mode's diamonds that are flying away
+        S.tinyJump = false;
+        S.springs = 0;
+        S.prankSlow = 0;
+        S.prankT = 0; // Daddy mode's speed-up starts over
         S.wallJump = false; // the cat powers last until you start the level again
         S.nineLives = 0;
         S.apples = 0; // golden apples eaten
@@ -7292,6 +7621,12 @@
       }
       const at = S.checkpoint || S.spawn;
       S.bgNow = S.checkpoint ? S.checkpoint.bg || null : null; // set by Background change blocks
+      S.coolFall = !!(S.checkpoint && S.checkpoint.coolFall); // touched a Cool fall block
+      S.fallTop = null; // your highest point since you last stood on something
+      S.face = 1; // which way you last ran: 1 right, -1 left
+      S.running = false; // on the ground and moving: your legs go
+      S.ranFar = 0; // blocks you've run, for which step your legs are on
+      S.fallK = 0; // how fast you're falling, for the Cool fall: 0 to 1
       S.climb = null;
       S.wallT = 0;
       S.runDir = 1;
@@ -7507,7 +7842,16 @@
         S.lag.owed -= more;
         dt += more;
       }
-      acc += dt * MODE.time; // slow motion (noob) or fast-forward (hard, pro)
+      let rush = 1;
+      if (S.prank) { // Daddy mode: the level slowly gets faster, but not while a wither rose slows you
+        const slowed = S.effect === "slow";
+        if (S.state === "run") {
+          if (slowed) S.prankSlow = (S.prankSlow || 0) + dt;
+          else S.prankT = (S.prankT || 0) + dt;
+        }
+        if (!slowed) rush = 1 + (PRANK_TOP - 1) * Math.min(1, (S.prankT || 0) / PRANK_RAMP);
+      }
+      acc += dt * MODE.time * rush; // slow motion (noob) or fast-forward (hard, pro)
       let guard = 0;
       while (acc >= STEP && guard++ < 30 && !frozen()) { update(STEP); afterStep(); acc -= STEP; lagStep(); }
       render();
@@ -7592,6 +7936,32 @@
       else P.leaveBox(true);
       return true;
     };
+    // Daddy mode: hold a falling TNT and it follows the finger or mouse until you let go
+    const spotOf = (e) => {
+      const r = canvas.getBoundingClientRect();
+      return [S.camX + ((e.clientX - r.left) / r.width) * canvas.width / TS / S.zoom,
+        S.camY + ((e.clientY - r.top) / r.height) * canvas.height / TS / S.zoom];
+    };
+    const grabbedTnt = (e) => {
+      if (!S.prank || e.currentTarget !== canvas) return false;
+      const tnt = P.grabTnt(...spotOf(e));
+      if (!tnt) return false;
+      const move = (m) => {
+        if (m.pointerId !== e.pointerId) return;
+        const [x, y] = spotOf(m);
+        tnt.x = x - 0.5;
+        tnt.y = Math.min(y - 0.5, H - 2); // not into the floor
+      };
+      const drop = (u) => {
+        if (u.type !== "blur" && u.pointerId !== e.pointerId) return;
+        tnt.held = false;
+        window.removeEventListener("pointermove", move);
+        for (const ev of ["pointerup", "pointercancel", "blur"]) window.removeEventListener(ev, drop);
+      };
+      window.addEventListener("pointermove", move);
+      for (const ev of ["pointerup", "pointercancel", "blur"]) window.addEventListener(ev, drop);
+      return true;
+    };
     let jumpPointer = null; // the finger or mouse that's holding jump
     const press = (e) => {
       e.preventDefault();
@@ -7602,7 +7972,7 @@
         P.clickLink(((e.clientX - r.left) / r.width) * canvas.width, ((e.clientY - r.top) / r.height) * canvas.height);
         return;
       }
-      if (clickedDoor(e)) return;
+      if (clickedDoor(e) || grabbedTnt(e)) return;
       if (S.creative && e.currentTarget === canvas && P.placeBlock(e)) return; // Creative: a click places a block
       if (!pressJump()) S.holding = true;
     };
