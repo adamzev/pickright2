@@ -48,7 +48,7 @@ window.BDPrankShow = (() => {
     if (t < FAKE || t >= SPIN) {
       ctx.fillStyle = "#fff";
       for (let i = 0; i < (calm ? 40 : 140); i++) {
-        const k = (t * (calm ? 0.08 : 0.35) + i * 0.618) % 1, a = i * 2.4, d = k * k * Math.max(w, h) * 0.75;
+        const k = (t * (calm ? 0.08 : 0.35) + i * 0.7549) % 1, a = i * 2.4, d = k * k * Math.max(w, h) * 0.75;
         ctx.globalAlpha = k;
         ctx.fillRect(cx + Math.cos(a) * d, cy + Math.sin(a) * d, u * 0.1 * k + 1, u * 0.1 * k + 1);
       }
@@ -92,7 +92,7 @@ window.BDPrankShow = (() => {
       // everything is sucked into a whirlpool, while it counts down
       const k = (t - SPIN) / (BANG - SPIN);
       for (let i = 0; i < (calm ? 14 : 40); i++) {
-        const far = Math.max(w, h) * 0.7 * (0.25 + (i * 0.618) % 1) * (1 - k ** 3);
+        const far = Math.max(w, h) * 0.7 * (0.25 + (i * 0.7549) % 1) * (1 - k ** 3);
         const a = i * 2.4 + (calm ? k * 3 : k * 4 + k ** 3 * 14);
         tile(art.things[i % art.things.length], cx + Math.cos(a) * far, cy + Math.sin(a) * far, u * (0.8 + (i % 3) * 0.3), a);
       }
