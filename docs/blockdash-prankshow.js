@@ -1,11 +1,11 @@
 // Daddy mode's finish show (his idea): win a level in Daddy Fun Edition and you
 // have to sit through a show that's even cooler than the big ending, and much
 // longer: four rounds (he asked for 4x longer), each bigger than the last. It keeps
-// pretending to be over. A click skips all of it.
+// pretending to be over. It can't be skipped (his pick), but it always ends by itself.
 // On low effects nothing flashes or shakes, and there are fewer things flying.
 window.BDPrankShow = (() => {
   "use strict";
-  const ROUND = 22, SKIP_AFTER = 1; // seconds (you may still be mashing jump at first)
+  const ROUND = 22; // seconds
   const FLY = 0.6, DANCE = 5, FAKE = 9.5, KIDDING = 11.5, SPIN = 13, BANG = 17.5; // when each part starts
   // what changes from round to round; also one more boss dances each time
   const ROUNDS = [
@@ -148,10 +148,9 @@ window.BDPrankShow = (() => {
     const ctx = c.getContext("2d"), calm = window.BDEffects.calm(), start = performance.now(), beats = BEATS.slice();
     const time = () => (performance.now() - start) / 1000;
     let over = false;
-    // the game's keys wait until it's over; Escape skips it, like a click
-    const keys = (e) => { e.stopImmediatePropagation(); e.preventDefault(); if (e.key === "Escape") skip(); };
+    // the game's keys wait until it's over; the browser's own (F5, Ctrl+R, Ctrl+W) still work
+    const keys = (e) => { e.stopImmediatePropagation(); if (!e.ctrlKey && !e.metaKey && !e.altKey && !/^F\d/.test(e.key)) e.preventDefault(); };
     const finish = () => { if (over) return; over = true; window.removeEventListener("keydown", keys, true); c.remove(); };
-    const skip = () => { if (time() > SKIP_AFTER) finish(); };
     const draw = () => {
       if (over) return;
       const t = time();
@@ -159,7 +158,7 @@ window.BDPrankShow = (() => {
       scene(ctx, c.width, c.height, t, calm, art);
       requestAnimationFrame(draw);
     };
-    c.onclick = skip;
+    c.style.cursor = "default"; // nothing to click
     window.addEventListener("keydown", keys, true);
     setTimeout(finish, ROUNDS.length * ROUND * 1000); // (not from draw: that stops in a hidden tab)
     draw();
