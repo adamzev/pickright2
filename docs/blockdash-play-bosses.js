@@ -794,7 +794,7 @@ window.BDPlayBosses = (S, P, BD) => {
   // Daddy mode: hide under the TNT Mech's arm, where the TNT can't reach, and it
   // flings you all the way back to the first level (his idea). Not in the normal
   // fight: the hiding place is meant to stay there.
-  const HIDE_TIME = 1, FLING_TIME = 1.3;
+  const HIDE_TIME = 0.2, FLING_TIME = 1.3; // seconds: it grabs you almost at once (he found a whole second too slow)
   const hidingUnderArm = (dt) => {
     const under = S.player.onGround && S.player.x + PLAYER_W / 2 > BOSS_X + 0.2 && S.player.y > BOSS_TOP + 5;
     S.hideT = under ? (S.hideT || 0) + dt : 0;
