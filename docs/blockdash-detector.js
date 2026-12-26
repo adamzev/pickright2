@@ -7,7 +7,9 @@
 // It never says what you got wrong. "Never mind" closes it and changes nothing.
 window.BDDetector = (() => {
   "use strict";
-  const PRESSES = 20, SECONDS = 5, SCAN = 2600; // the speed to beat; how long the scan takes (ms)
+  // The speed test is a trap: it says to go as fast as you can, but too fast means
+  // Daddy. (They tried it, 2026-12-26: Theo got 24 and 23, his dad 37 and 36.)
+  const SECONDS = 5, FEWEST = 10, MOST = 30, SCAN = 2600; // how long the scan takes (ms)
 
   // Quiz questions: [question, is this answer right?]. Everyone can read this
   // file, so no real secrets in here.
@@ -74,7 +76,7 @@ window.BDDetector = (() => {
           timer = setInterval(() => {
             const s = (end - performance.now()) / 1000;
             left.textContent = s > 0 ? `${s.toFixed(1)} seconds left` : "Stop!";
-            if (s <= 0) { if (n < PRESSES) theo = false; scan(); }
+            if (s <= 0) { if (n < FEWEST || n > MOST) theo = false; scan(); }
           }, 50);
         }
         count.textContent = ++n;
