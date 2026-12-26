@@ -199,6 +199,7 @@ window.BDPlayPhysics = (S, P, BD) => {
   // --- physics ---
   const update = (dt) => {
     S.time += dt;
+    if (S.prank) P.prankTick(dt); // Daddy mode's glitches (blockdash-play-prank.js)
     if (S.inside) {
       // inside the giant vacuum: everything waits while you mash your way
       // out; too slow and the fan gets you
@@ -459,6 +460,7 @@ window.BDPlayPhysics = (S, P, BD) => {
             // Daddy mode's task: two or more wall jumps, then landing higher up
             if (S.prank && S.springs >= 2 && !S.slipped && S.player.y < S.springY) P.prankTask("wall");
             S.lastWall = 0; S.slipped = false; S.springs = 0;
+            if (S.prank) P.prankLand(x, footRow);
             // somewhere to come back to (Nine lives): real ground, not the bottom of a pit
             if (footRow < S.grid.length && !isLava(S.grid[footRow - 1] ? S.grid[footRow - 1][x] : AIR)) {
               S.safe = { x: S.player.x, y: S.player.y };
@@ -865,6 +867,7 @@ window.BDPlayPhysics = (S, P, BD) => {
     const pct = clamp(Math.round((S.player.x / S.width) * 100), 0, 100);
     fill.style.width = level.endless ? "0%" : pct + "%";
     pctEl.textContent = level.endless ? "🏃 " + Math.floor(S.player.x) : pct + "%";
+    if (S.prank) P.prankView((n) => { fill.style.width = Math.max(0, n) + "%"; pctEl.textContent = n + "%"; });
   };
 
   return {

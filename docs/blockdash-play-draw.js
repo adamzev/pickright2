@@ -1007,14 +1007,17 @@ window.BDPlayDraw = (S, P, BD) => {
         drawWind();
         // a cat has no hands to put up: it rears up, front paws in the air
         const rot = coolFalling() && !heroShape().shape ? S.rot - 0.9 * S.fallK : S.rot;
-        if (!P.catCapeSpot(sprite)) P.drawCape((S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2, mid - ph / 2, pw, ph); // won in Code 0's epic level
-        drawMe(hero, (S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2, mid - ph / 2, pw, ph, rot);
-        P.drawCatCape(sprite, (S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2, mid - ph / 2, pw, ph, rot); // on a cat it lies on top
-        // the armor, worn over your look until it breaks; cat-shaped on the
-        // cat and on the Galaxy skin
-        if (S.armor > 0) {
-          drawMe(hero === CAT_LOOK || hero === GALAXY_LOOK || hero === "playerMowMow" ? "armorCat" : "armorSuit",
-            (S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2, mid - ph / 2, pw, ph, rot);
+        if (P.prankBody()) P.drawPrankBody(ctx, (S.player.x + PLAYER_W / 2 - S.camX) * TS, mid, TS * k, rot); // Daddy mode: turned into something
+        else {
+          if (!P.catCapeSpot(sprite)) P.drawCape((S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2, mid - ph / 2, pw, ph); // won in Code 0's epic level
+          drawMe(hero, (S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2, mid - ph / 2, pw, ph, rot);
+          P.drawCatCape(sprite, (S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2, mid - ph / 2, pw, ph, rot); // on a cat it lies on top
+          // the armor, worn over your look until it breaks; cat-shaped on the
+          // cat and on the Galaxy skin
+          if (S.armor > 0) {
+            drawMe(hero === CAT_LOOK || hero === GALAXY_LOOK || hero === "playerMowMow" ? "armorCat" : "armorSuit",
+              (S.player.x + PLAYER_W / 2 - S.camX) * TS - pw / 2, mid - ph / 2, pw, ph, rot);
+          }
         }
         if (window.BDBadges.has("master")) drawCrown(rot, pw, ph);
         drawWarning();

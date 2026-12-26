@@ -7598,6 +7598,7 @@
         startRun();
       }
       S.lifeStep = 0;
+      S.prankGlitch = null;
       trail.length = 0;
       if (fromStart) {
         S.slipped = false;
@@ -7780,6 +7781,9 @@
         "to place the block picked in the bar (scroll or click to pick, Next ▶ for more). E, Enter or 🔫 shoots a laser. You can't lose, " +
         "and wins give no coins or badges.";
     }
+
+    // Daddy mode's fake glitches (blockdash-play-prank.js)
+    Object.assign(P, window.BDPlayPrank(S, P, BD));
 
     // how the player moves each step (running, jumping, doors and what you touch) (blockdash-play-physics.js)
     const physics = window.BDPlayPhysics(S, P, BD);
