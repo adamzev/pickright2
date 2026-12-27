@@ -10,7 +10,7 @@ window.BDPlayPhysics = (S, P, BD) => {
   const BOX_REACH = 4, BOX_PULL = 45; // a Box pulls you in from this many blocks away, and how hard
   const SPACE_FLY_V = 6; // how fast you float up or down in Meteor dodge
   const {
-    AIR, baseOf, BG_CHANGE, COOL_FALL, BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
+    AIR, baseOf, BG_CHANGE, COOL_FALL, NEW_AREA, BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
     CAT_BED_BOUNCE, CAT_DOOR, CATNIP, CHEST, CHEST_OPEN, clamp, CLIMB_V, CLIMBABLE, COBWEB,
     COIN_VALUE, COYOTE, FISH, LAG, LAG_DEFAULT, CODE0, CRASH, dailyNote, DEEP_PORTAL, DOOR_REACH, EFFECT_TIME, ELEV_DOOR,
     ELEVATOR, FLIP, FLY_THRUST, FLY_UP_V, GLIDE_FALL, GLITCH_END, GLITCH_STONE, GOLD_APPLE,
@@ -89,6 +89,10 @@ window.BDPlayPhysics = (S, P, BD) => {
       if (S.time - S.talkAt > 0.35) { S.state = "run"; S.talk = null; }
       return true;
     }
+    if (S.state === "area") { // skip the unlock screen, once you've had a look at it
+      if (S.time - S.area.at > window.BDAreas.SKIP) S.state = "run";
+      return true;
+    }
     if (S.state === "run" && catDoorNear()) { P.leaveBox(true); return true; }
     if (S.inside) { P.mashOut(); return true; } // inside the giant vacuum: each press moves you forward
     if (S.state === "run") {
@@ -155,6 +159,19 @@ window.BDPlayPhysics = (S, P, BD) => {
     sparkle(x + 0.5, y + 0.5, ["#ffffff", "#b6fffa"]);
   };
   const canWallJump = () => !S.slipped && S.wallJump && S.wallT > 0 && !S.player.onGround && (S.wallSide || 1) !== S.lastWall;
+  // Mini jumps, like the dinosaur game (his dad's prize): let go of jump early and
+  // you only do a little hop. It always clears one block. Hold for a full jump.
+  // S.hop is the speed this jump should have now: if anything else has changed
+  // it (a slime, wings, a web), it isn't a plain jump any more and is left alone.
+  const HOP_MIN = 0.8, HOP_V = 8; // blocks you always go up first, then the most speed left
+  const cutHop = () => {
+    if (S.hop == null) return;
+    if (S.hop !== S.player.vy) S.hop = null;
+    else if (!S.holding && S.hopY - S.player.y >= HOP_MIN) {
+      S.player.vy = Math.max(S.player.vy, -HOP_V);
+      S.hop = null;
+    }
+  };
   const doJump = () => {
     if (S.state !== "run" || S.stopT > 0 || S.thrown > 0) return;
     if (S.movie) return; // no jumping in a cutscene (his pick)
@@ -189,6 +206,8 @@ window.BDPlayPhysics = (S, P, BD) => {
       S.buffer = 0;
     } else if (S.player.onGround || S.coyote > 0) {
       S.player.vy = -JUMP_V * (S.nipT > 0 ? NIP_JUMP : 1) * (S.prank ? prankJump() : 1); // catnip: mega jumps
+      S.hop = P.miniJump && !S.prank ? S.player.vy : null;
+      S.hopY = S.player.y;
       S.player.onGround = false;
       S.coyote = 0;
       S.buffer = 0;
@@ -287,6 +306,7 @@ window.BDPlayPhysics = (S, P, BD) => {
     }
     S.runT += dt;
 
+    if (S.fire) P.fireShow(dt); // fireworks after a level
     for (const p of S.particles) {
       p.vy += (p.g === undefined ? 26 : p.g) * dt;
       p.x += p.vx * dt;
@@ -301,6 +321,15 @@ window.BDPlayPhysics = (S, P, BD) => {
         f.y -= (2 + f.t * 6) * dt;
       }
       S.flyers = S.flyers.filter((f) => f.t < FLY_OFF);
+    }
+
+    if (S.state === "area") { // New area unlocked: the padlock's sound, the name's, then on you go
+      const t = S.time - S.area.at, A = window.BDAreas;
+      for (const [i, at, sound] of [[0, A.OPEN, "door"], [1, A.NAME, "thud"]]) {
+        if (S.area.sounds === i && t >= at) { S.area.sounds++; window.BDMusic.sfx(sound); }
+      }
+      if (t >= A.SHOW) S.state = "run";
+      return;
     }
 
     if (S.warp) {
@@ -480,7 +509,11 @@ window.BDPlayPhysics = (S, P, BD) => {
       const row = Math.floor(S.player.y + PLAYER_H - 0.05);
       if (S.grid[row] && CLIMBABLE.includes(S.grid[row][S.climb])) S.player.vy = -CLIMB_V;
       else { S.climb = null; S.player.vy = -JUMP_V * 0.45; }
-    } else S.player.vy += GRAVITY * dt;
+    } else {
+      cutHop();
+      S.player.vy += GRAVITY * dt;
+      if (S.hop != null) S.hop = S.player.vy;
+    }
     if (S.flying && S.wingsOff != null && S.player.x >= S.wingsOff) {
       S.flying = false;
       S.wingsOff = null;
@@ -772,6 +805,17 @@ window.BDPlayPhysics = (S, P, BD) => {
           if (want && want !== S.bgNow) S.bgNow = want;
         }
         if (ch === COOL_FALL) S.coolFall = true;
+        if (ch === NEW_AREA) {
+          S.grid[y][x] = AIR;
+          const name = notes[noteKey(x, y)] || "Secret place";
+          if (!S.areasSeen.includes(name)) { // (once each: a whole wall of them shows one screen)
+            S.areasSeen.push(name);
+            S.area = { name, at: S.time, sounds: 0 };
+            S.state = "area";
+            S.holding = false;
+          }
+          continue;
+        }
         if (ch === CRASH) {
           S.grid[y][x] = AIR;
           S.crashFrom = { x, y }; // which crash arena: a level can have several

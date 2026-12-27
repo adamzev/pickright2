@@ -426,6 +426,7 @@ button.tool-btn.sel {
 .play-stage { position: relative; }
 .play-msg { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
   padding: 12px; margin: 0 !important; background: rgba(13, 13, 24, 0.55); }
+.play-msg.fireworks { background: rgba(13, 13, 24, 0.15); }
 .play-msg:empty { display: none; }
 .play-msg .overlay-msg, .play-pause .overlay-msg { max-width: 560px; width: 100%; box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.5); }
 .coin-sum { margin-top: 4px; color: var(--gold); }
@@ -472,7 +473,7 @@ html:fullscreen #play-canvas { width: 100%; height: 100%; object-fit: contain; b
 .mode-row button { margin: 0; }
 .prank-task { margin: 6px 0; }
 .deal-show { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 9999; cursor: pointer; }
-.prank-deal .reward-box button { display: block; width: 100%; margin: 10px 0 0; }
+.prank-deal .reward-box button, .admin-switches .reward-box button { display: block; width: 100%; margin: 10px 0 0; }
 .movie-skip { position: fixed; top: 14px; right: 14px; margin: 0; z-index: 10000; }
 /* the Theo or Daddy Detector (blockdash-detector.js) */
 .detector { padding: 14px; box-sizing: border-box; z-index: 200; }
@@ -813,3 +814,17 @@ html:fullscreen #play-canvas { width: 100%; height: 100%; object-fit: contain; b
 .dialog-row { margin-top: 8px; }
 .dialog-row[hidden] { display: none; }
 .dialog-row input { flex: 1; min-width: 180px; }
+
+/* Japanese (blockdash-lang.js): the pixel font has no Japanese letters, so a
+   pixel one that does comes next; it's drawn thinner, so a bit bigger */
+html:lang(ja) :is(h1, .menu-tabs button) { font-family: "Press Start 2P", "DotGothic16", ui-monospace, monospace; }
+html:lang(ja) .menu-tabs button { font-size: 0.85rem; }
+html:is(:lang(zh), :lang(ko)) :is(h1, .menu-tabs button) { font-family: "Press Start 2P", system-ui, sans-serif; font-weight: 700; }
+html:is(:lang(zh), :lang(ko)) .menu-tabs button { font-size: 0.85rem; }
+html:lang(ja) :is(button, .btn, .name, h2) { word-break: keep-all; overflow-wrap: anywhere; }
+/* "translated by AI", under the menu's tabs (never in English) */
+/* the 文A sign: made of squares, no circles */
+.lang-pick { padding-left: 42px; background: #4a4a5a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffd54a' d='M3 0h1v1h-1zM0 1h1v1h-1zM1 1h1v1h-1zM2 1h1v1h-1zM3 1h1v1h-1zM4 1h1v1h-1zM5 1h1v1h-1zM6 1h1v1h-1zM1 2h1v1h-1zM5 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM11 2h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM8 3h1v1h-1zM12 3h1v1h-1zM3 4h1v1h-1zM8 4h1v1h-1zM12 4h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM8 5h1v1h-1zM9 5h1v1h-1zM10 5h1v1h-1zM11 5h1v1h-1zM12 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM12 6h1v1h-1zM8 7h1v1h-1zM12 7h1v1h-1z'/%3E%3C/svg%3E") 8px center / 26px 16px no-repeat; }
+.lang-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
+/* Spanish words are longer: a bit smaller, so the tabs stay on one row */
+@media (min-width: 900px) { html:lang(es) .menu-tabs button { font-size: 0.57rem; padding: 14px 5px; } }

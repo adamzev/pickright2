@@ -1141,6 +1141,7 @@ window.BDPlayDraw = (S, P, BD) => {
     P.drawMovie(); // a cutscene's black bars
     P.drawSeep(); // the darkness left from the level before
     if (S.state === "talk") drawDialog();
+    if (S.state === "area") window.BDAreas.draw(ctx, canvas.width, canvas.height, S.area.name, S.time - S.area.at, calm());
 
     if (S.state === "dead") {
       ctx.fillStyle = "rgba(0,0,0,0.35)";

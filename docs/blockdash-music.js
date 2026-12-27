@@ -847,6 +847,7 @@
     },
     // a rusty creak: a few scratchy little slides, each a bit higher
     creak: (t) => { for (let i = 0; i < 5; i++) tone(t + i * 0.05, 58 + i * 2, 0.045, { wave: "sawtooth", gain: 0.09, lowpass: 1800, slide: 61 + i * 2 }); },
+    pop: (t) => { hiss(t, 0.04, 0.35, "bandpass", 900); hiss(t + 0.06, 0.4, 0.1, "highpass", 3500); }, // a firework, with a soft crackle after
     thud: (t) => { tone(t, 52, 0, { wave: "triangle", gain: 0.7, decay: 0.25, slide: 34 }); hiss(t, 0.2, 0.5, "lowpass", 1200); },
   };
 

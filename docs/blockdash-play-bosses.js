@@ -792,8 +792,8 @@ window.BDPlayBosses = (S, P, BD) => {
   };
 
   // Daddy mode: hide under the TNT Mech's arm, where the TNT can't reach, and it
-  // flings you all the way back to the first level (his idea). Not in the normal
-  // fight: the hiding place is meant to stay there.
+  // flings you all the way back to the first level (his idea). In the normal
+  // fight the arm itself gets you there (see armEnd).
   const HIDE_TIME = 0.2, FLING_TIME = 1.3; // seconds: it grabs you almost at once (he found a whole second too slow)
   const hidingUnderArm = (dt) => {
     const under = S.player.onGround && S.player.x + PLAYER_W / 2 > BOSS_X + 0.2 && S.player.y > BOSS_TOP + 5;
@@ -895,8 +895,11 @@ window.BDPlayBosses = (S, P, BD) => {
         S.player.x = BOSS_BODY - PLAYER_W;
       }
     }
-    // the spike arm hanging at its side
-    if (P.touches(b.x + 0.1, BOSS_TOP + 12 * BOSS_PX, b.x + 0.9, BOSS_TOP + 28 * BOSS_PX)) {
+    // the spike arm hanging at its side. It reaches right down to the floor, so
+    // hiding under it beats you at once (his ask), unless the deal kept the
+    // hiding place. Daddy mode has its own answer to hiding: see hidingUnderArm.
+    const armEnd = P.armFixed && !S.prank ? 32 : 28;
+    if (P.touches(b.x + 0.1, BOSS_TOP + 12 * BOSS_PX, b.x + 0.9, BOSS_TOP + armEnd * BOSS_PX)) {
       P.die("poof", true);
       return true;
     }
@@ -912,8 +915,8 @@ window.BDPlayBosses = (S, P, BD) => {
       if (b.stage === 0) {
         b.spawnT = [0.3, 0.25, 0.2][anger] || 0.2;
         // nearly half are aimed right at you, so you have to keep moving
-        // (it can't reach under the arm, unless that was traded away: see askDeal)
-        const reach = (P.armFixed ? BOSS_BODY : BOSS_X) - 1;
+        // (it can't reach under the arm)
+        const reach = BOSS_X - 1;
         const x = Math.random() < 0.45 ? S.player.x - 0.15 : Math.random() * reach;
         b.rain.push({ x: clamp(x, 0, reach), y: -1 });
       } else if (b.stage === 2) {
