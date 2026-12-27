@@ -12,7 +12,7 @@ window.BDPlayLife = (S, P, BD) => {
   } = BD;
   const {
     bag, chain, endRun, fromEditor, hasEyes, hasPearls, hasRods, jumpBtn, level, msgSlot,
-    onExit, petBase, reset, shieldEl, showItems, sword, tellOnce
+    onExit, petBase, reset, shieldEl, showItems, sword, tellOnce, VIEW_COLS
   } = P;
 
   const explode = (cx, cy, colors) => {
@@ -167,12 +167,48 @@ window.BDPlayLife = (S, P, BD) => {
     P.prankTask("fail");
   };
 
+  // Fireworks after a level (his dad's prize): rockets fly up from the bottom of
+  // the screen and burst. On low effects there are only a few, and they're slower.
+  const FIRE_COLORS = [["#ffd54a", "#fff3b0"], ["#ff5a4a", "#ffb0a0"], ["#4fe0d8", "#b6fffa"], ["#c58bff", "#ead4ff"], ["#5fd35f", "#c8ffc8"]];
+  const startFire = () => {
+    if (!P.fireworks) return;
+    msgSlot.classList.add("fireworks"); // not so dark behind the message, so you can see them
+    const calm = window.BDEffects.calm();
+    S.fire = { left: calm ? 4 : 12, gap: calm ? 1.1 : 0.4, t: 0.3, n: 0, up: [] };
+  };
+  const fireShow = (dt) => {
+    const f = S.fire, cols = VIEW_COLS / S.zoom, rows = H / S.zoom;
+    f.t -= dt;
+    if (f.t <= 0 && f.left > 0) {
+      f.left--;
+      f.t = f.gap;
+      // (steps of 0.62 so they spread out over the whole screen)
+      f.up.push({ x: S.camX + cols * (0.06 + 0.88 * ((f.n * 0.62 + 0.15) % 1)), y: S.camY + rows,
+        to: S.camY + rows * (0.12 + Math.random() * 0.25), c: FIRE_COLORS[f.n % FIRE_COLORS.length] });
+      f.n++;
+    }
+    for (const r of f.up) {
+      r.y -= rows * 1.3 * dt;
+      S.particles.push({ x: r.x, y: r.y, vx: (Math.random() - 0.5) * 0.8, vy: 1, g: 2, life: 0.35, c: "#ffd54a" });
+      if (r.y > r.to) continue;
+      r.done = true;
+      window.BDMusic.sfx("pop");
+      for (let i = 0; i < 48; i++) { // two rings, one inside the other
+        const a = (i / 24) * Math.PI * 2, sp = i < 24 ? 6 : 3.2;
+        S.particles.push({ x: r.x, y: r.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, g: 4,
+          life: 0.9 + Math.random() * 0.5, s: 0.2, c: r.c[i < 24 ? 0 : 1] });
+      }
+    }
+    f.up = f.up.filter((r) => !r.done);
+    if (!f.left && !f.up.length) S.fire = null;
+  };
+
   // Creative mode's win: just for fun, so no coins, badges, best score or ghost
   const creativeWin = () => {
     S.state = "win";
     // Daddy mode's task (his answer to it): wither roses nearly the whole way, so it never sped up
     if (S.prank && S.prankSlow > 1 && S.prankSlow > 3 * S.prankT) P.prankTask("speed");
-    if (S.prank) { P.prankWon(); P.prankShow(); }
+    if (S.prank) { P.prankWon(); P.prankShow(); } else startFire();
     jumpBtn.disabled = true;
     explode(S.player.x + PLAYER_W / 2, S.player.y + PLAYER_H / 2, ["#4fe0d8", "#b6fffa", "#ffd54a", "#c58bff"]);
     const box = el("div", "overlay-msg");
@@ -245,6 +281,7 @@ window.BDPlayLife = (S, P, BD) => {
     jumpBtn.disabled = true;
     explode(S.player.x + PLAYER_W / 2, S.player.y + PLAYER_H / 2,
       ["#4fe0d8", "#b6fffa", "#ffd54a", "#c58bff"]);
+    startFire();
     const carried = chain ? chain.carried : 0;
     const runTotal = carried + S.score;
     const lock = chain && chain.nextLock ? chain.nextLock() : ""; // the next group of levels isn't open yet
@@ -370,6 +407,6 @@ window.BDPlayLife = (S, P, BD) => {
 
   return {
     linkOf, nextAhead, nextAheadOfRow,
-    blink, boom, die, ember, explode, fakeCrash, gotRod, ownTnt, puff, sparkle, win
+    blink, boom, die, ember, explode, fakeCrash, fireShow, gotRod, ownTnt, puff, sparkle, win
   };
 };

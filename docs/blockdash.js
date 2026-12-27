@@ -4108,6 +4108,11 @@
         finishShow();
         return;
       }
+      if (LOCAL && q === "admin") { // features that can be switched off: only on this computer
+        levelSearch.value = "";
+        window.BDFeatures.panel();
+        return;
+      }
       if (q.replace(/\s+/g, " ") === PRANK_PHRASE) {
         levelSearch.value = "";
         window.BDDetector.run((who) => { // is it Theo or Daddy?
@@ -7295,6 +7300,9 @@
     }
     if (mode !== "normal") header.appendChild(el("span", "play-step mode-tag", MODE.name));
     P.armFixed = prankDeal() !== "kept"; // (his dad chose "fixed", so that's how it is until someone picks "kept")
+    // what his dad won in the deal, each with its admin switch (blockdash-features.js)
+    P.miniJump = P.armFixed && window.BDFeatures.on("miniJump");
+    P.fireworks = P.armFixed && window.BDFeatures.on("fireworks");
     if (prankOn() && !offPage && !level.endless && !level.daily && !level.onWin && !creative().on) {
       S.prank = true;
       P.prankTask = prankTask;
@@ -7626,6 +7634,7 @@
       }
       S.lifeStep = 0;
       S.prankGlitch = null;
+      S.fire = null; // the fireworks after a level
       S.boxPull = null; // a Box pulling you in
       trail.length = 0;
       if (fromStart) {

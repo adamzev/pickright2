@@ -426,6 +426,7 @@ button.tool-btn.sel {
 .play-stage { position: relative; }
 .play-msg { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
   padding: 12px; margin: 0 !important; background: rgba(13, 13, 24, 0.55); }
+.play-msg.fireworks { background: rgba(13, 13, 24, 0.15); }
 .play-msg:empty { display: none; }
 .play-msg .overlay-msg, .play-pause .overlay-msg { max-width: 560px; width: 100%; box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.5); }
 .coin-sum { margin-top: 4px; color: var(--gold); }
@@ -472,7 +473,7 @@ html:fullscreen #play-canvas { width: 100%; height: 100%; object-fit: contain; b
 .mode-row button { margin: 0; }
 .prank-task { margin: 6px 0; }
 .deal-show { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 9999; cursor: pointer; }
-.prank-deal .reward-box button { display: block; width: 100%; margin: 10px 0 0; }
+.prank-deal .reward-box button, .admin-switches .reward-box button { display: block; width: 100%; margin: 10px 0 0; }
 .movie-skip { position: fixed; top: 14px; right: 14px; margin: 0; z-index: 10000; }
 /* the Theo or Daddy Detector (blockdash-detector.js) */
 .detector { padding: 14px; box-sizing: border-box; z-index: 200; }
