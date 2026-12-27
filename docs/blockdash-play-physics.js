@@ -90,7 +90,7 @@ window.BDPlayPhysics = (S, P, BD) => {
       return true;
     }
     if (S.state === "area") { // skip the unlock screen, once you've had a look at it
-      if (S.time - S.area.at > 1.3) S.state = "run";
+      if (S.time - S.area.at > window.BDAreas.SKIP) S.state = "run";
       return true;
     }
     if (S.state === "run" && catDoorNear()) { P.leaveBox(true); return true; }

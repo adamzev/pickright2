@@ -5,8 +5,9 @@
 window.BDAreas = (() => {
   "use strict";
   const MAX = 24; // letters in a name
-  const SHOW = 3; // seconds
+  const SHOW = 5; // seconds (3 was too fast to read, he found)
   const OPEN = 0.7, NAME = 0.95; // when the lock springs open, and when the name lands
+  const SKIP = 2.8; // jump can't skip it before this, so there's always time to read the name
   const FONT = '"Press Start 2P", ui-monospace, monospace';
   const part = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
 
@@ -78,5 +79,5 @@ window.BDAreas = (() => {
     ctx.restore();
   };
 
-  return { MAX, SHOW, OPEN, NAME, draw };
+  return { MAX, SHOW, SKIP, OPEN, NAME, draw };
 })();
