@@ -52,9 +52,10 @@ window.BDEffects = (() => {
   };
 
   // The warning, once for each level until the page is opened again.
-  // Gives true if it's showing: go() starts the level when they've picked.
+  // Gives true if it's showing: go() starts the level when they've picked,
+  // cancel() is for ← Back.
   const told = new Set();
-  const warn = (level, id, baseOf, go) => {
+  const warn = (level, id, baseOf, go, cancel) => {
     if (low || told.has(id) || !flashes(level, baseOf)) return false;
     const shade = make("div", "reward-shade flash-shade");
     const box = make("div", "flash-warning");
@@ -82,8 +83,9 @@ window.BDEffects = (() => {
     const back = make("button", "small", "← Back");
     box.append(make("h1", null, level.name || "Level"), mid, make("div", "flash-read", "Please read!"), back);
     const close = () => { window.removeEventListener("keydown", key, true); shade.remove(); };
-    const key = (e) => { if (e.key === "Escape") { e.preventDefault(); close(); } };
-    back.onclick = close;
+    const key = (e) => { if (e.key === "Escape") { e.preventDefault(); goBack(); } };
+    const goBack = () => { close(); if (cancel) cancel(); };
+    back.onclick = goBack;
     window.addEventListener("keydown", key, true);
     shade.append(box);
     document.body.append(shade);

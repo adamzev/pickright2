@@ -14,7 +14,7 @@ window.BDPlayHazards = (S, P, BD) => {
     FLIP_WOBBLE, FLIPPED, FLOWED, GLITCH_EVERY, GLITCH_HOP, GLITCH_IRON, GRAVITY, H,
     HURT_SAFE, inCone, isDoor, isSolid, isWire, JUMP_V, LAMP, LAVA_FALL, LAVA_RISE, LEVER_ON,
     LIFT, LOGGABLE, MOB_H, MOB_W, nextToWater, noteKey, PISTON, PISTON_HEAD, PLAT_RANGE,
-    PLAT_SIDE, PLAT_STEP, PLAT_UPDOWN, PLAYER_H, PLAYER_W, PUSH, RED_ENERGY, REINFORCED,
+    PLAT_SIDE, PLAT_STEP, PLAT_UPDOWN, PLAYER_H, PLAYER_W, PUSH, OBSIDIAN, RED_ENERGY, REINFORCED,
     SHOOT_EVERY, SHOVE, SKELETON, SKELETON_SHOOT, SKELETON_SPEED, SLIME_MOB, SLIME_SIZES,
     SOLDIER_BLAST, SOLDIER_FUSE, SOLDIER_SPEED, SPAWN_EVERY, TELEPORT, TNT_SOLDIER, toast,
     UP_DEFAULT, UP_DOOR, UP_LIFT, UP_LIFT_SHORT, UP_SPEED, VAC_DIRT, VAC_ESCAPE, VAC_FAN, VAC_HP,
@@ -574,7 +574,10 @@ window.BDPlayHazards = (S, P, BD) => {
     const p = S.player || { x: -99, y: -99 }; // (at the start of a level there's no player yet)
     const free = (x, y) => at(x, y) === AIR && !(x < p.x + PLAYER_W && x + 1 > p.x && y < p.y + PLAYER_H && y + 1 > p.y);
     window.BDPistons.movePistons(g, P.notes, lit, PISTON, PISTON_HEAD,
-      (ch) => ch === REINFORCED || ch === PISTON || ch === PISTON_HEAD || baseOf(ch) === "P", at, free, S.pistons || (S.pistons = {}));
+      // (Reinforced deepslate and Obsidian can't be pushed: his rule. Obsidian acts like stone, so it's told by its look)
+      (ch, x, y) => ch === REINFORCED || ch === PISTON || ch === PISTON_HEAD || baseOf(ch) === "P"
+        || (OBSIDIAN.includes(S.looks[noteKey(x, y)]) && baseOf(S.looks[noteKey(x, y)]) === ch),
+      at, free, S.pistons || (S.pistons = {}), P.moveProps);
     // what's touching power: lamps light, doors open
     for (const k of lit) {
       const [x, y] = k.split(",").map(Number);
@@ -635,6 +638,10 @@ window.BDPlayHazards = (S, P, BD) => {
     for (const b of blocks) {
       S.grid[b.y][b.x] = AIR;
       if (baseOf(b.ch) === UP_LIFT_SHORT) far = Math.min(far, +P.notes[noteKey(b.x, b.y)] || UP_DEFAULT);
+      // its own look and height go with it
+      b.look = S.looks[noteKey(b.x, b.y)];
+      b.note = S.notes[noteKey(b.x, b.y)];
+      P.moveProps([], [[b.x, b.y]]);
     }
     // A door shuts. It's two squares tall, so its top half rises as a block of
     // its own (half: the bottom one draws both, and is the one that lands). If
@@ -647,7 +654,7 @@ window.BDPlayHazards = (S, P, BD) => {
       }
     }
     const ys = blocks.map((b) => b.y);
-    S.risers.push(...blocks.map((b) => ({ x: b.x, y: b.y, ch: b.ch, half: b.half, elevator: true, up: true, group: blocks, top: Math.min(...ys), from: b.y })));
+    S.risers.push(...blocks.map((b) => ({ x: b.x, y: b.y, ch: b.ch, look: b.look, note: b.note, half: b.half, elevator: true, up: true, group: blocks, top: Math.min(...ys), from: b.y })));
     blocks.far = far;
     blocks.moved = 0;
   };
@@ -729,7 +736,12 @@ window.BDPlayHazards = (S, P, BD) => {
         // stopped: blocks again, where they ended up
         for (const r of mine) {
           const at = Math.round(r.y);
-          if (!r.half && at >= 0 && S.grid[at] && S.grid[at][r.x] === AIR) S.grid[at][r.x] = r.ch;
+          if (!r.half && at >= 0 && S.grid[at] && S.grid[at][r.x] === AIR) {
+            S.grid[at][r.x] = r.ch;
+            P.moveProps([], [[r.x, at]]);
+            if (r.look !== undefined) S.looks[noteKey(r.x, at)] = r.look;
+            if (r.note !== undefined) S.notes[noteKey(r.x, at)] = r.note;
+          }
           r.done = true;
         }
       }
@@ -757,6 +769,7 @@ window.BDPlayHazards = (S, P, BD) => {
     S.grid[y][x] = AIR;
     if (baseOf(S.grid[ny][nx]) === ENTER) {
       S.grid[ny][nx] = ENTER_DONE;
+      P.moveProps([], [[x, y], [nx, ny]]);
       updatePower(); // a green Enter powers the wires touching it
       sparkle(nx + 0.5, ny + 0.5, ["#4fbf5a", "#b6ffb0", "#ffffff"]);
       S.entersLeft--;
@@ -764,6 +777,7 @@ window.BDPlayHazards = (S, P, BD) => {
       return true;
     }
     S.grid[ny][nx] = ch;
+    P.moveProps([[x, y, nx, ny]]);
     return true;
   };
 

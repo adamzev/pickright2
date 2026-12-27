@@ -20,7 +20,7 @@ window.BDPlayPhysics = (S, P, BD) => {
   } = BD;
   const {
     blink, boom, die, ember, endCut, endlessOver, enterBoss, fill, gotRod, level, megaAt,
-    megaEl, megaTimes, moveBlock, notes, pctEl, petBase, puff, reset, scoreEl, setBoost,
+    megaEl, megaTimes, moveBlock, pctEl, petBase, puff, reset, scoreEl, setBoost,
     setFree, showItems, sparkle, tellOnce, updateBoss, updateBossDown, updateCut,
     updateHazards, updatePower, VIEW_COLS, win
   } = P;
@@ -584,7 +584,7 @@ window.BDPlayPhysics = (S, P, BD) => {
         // (they come back when the level resets).
         if (ch === "K") {
           S.grid[y][x] = AIR;
-          S.talk = notes[noteKey(x, y)] || "…";
+          S.talk = S.notes[noteKey(x, y)] || "…";
           S.talkAt = S.time;
           S.state = "talk";
           S.holding = false;
@@ -600,13 +600,13 @@ window.BDPlayPhysics = (S, P, BD) => {
           if (blink(x, y, TELEPORT)) return;
         }
         if (ch === MINIGAME) {
-          const setting = notes[noteKey(x, y)];
+          const setting = S.notes[noteKey(x, y)];
           for (const [gx, gy] of miniGroup(S.grid, x, y)) S.grid[gy][gx] = AIR;
           P.startMini(setting);
           return;
         }
         if (ch === BG_CHANGE) {
-          const want = notes[noteKey(x, y)];
+          const want = S.notes[noteKey(x, y)];
           if (want && want !== S.bgNow) S.bgNow = want;
         }
         if (ch === CRASH) {
@@ -622,11 +622,11 @@ window.BDPlayPhysics = (S, P, BD) => {
         }
         if (ch === "O") {
           S.grid[y][x] = AIR;
-          S.stopT = notes[noteKey(x, y)] || STOP_DEFAULT;
+          S.stopT = S.notes[noteKey(x, y)] || STOP_DEFAULT;
           S.stopQuiet = S.stopT < 0.5; // too short to read "STOP": it's a hitch
         } else if (ch === LAG) {
           // a second one while it's lagging keeps it going
-          const secs = notes[noteKey(x, y)] || LAG_DEFAULT;
+          const secs = S.notes[noteKey(x, y)] || LAG_DEFAULT;
           S.grid[y][x] = AIR;
           if (S.lag) S.lag.left = Math.max(S.lag.left, secs);
           else S.lag = { left: secs, run: 0, beat: 0, hold: 0, owed: 0 };
@@ -645,7 +645,7 @@ window.BDPlayPhysics = (S, P, BD) => {
           setBoost(false);
           setFree(false); // like wings, free moving ends at a save point
           S.grid[y][x] = "checkpointOn";
-          S.checkpoint = { x, y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.grid.map((r) => r.slice()), bg: S.bgNow, yarn: S.yarnGot };
+          S.checkpoint = { x, y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.grid.map((r) => r.slice()), looks: { ...S.looks }, notes: { ...S.notes }, bg: S.bgNow, yarn: S.yarnGot };
           // glitchy iron still falling goes back where it is, to fall again after a respawn
           for (const f of S.fallers) {
             const fy = Math.floor(f.y);
@@ -735,7 +735,7 @@ window.BDPlayPhysics = (S, P, BD) => {
           S.state = "glitchend";
           S.holding = false;
           // pressing the glyph button wins, with the usual win screen
-          window.BDGlitchEnd.start(() => { S.state = "run"; win(); }, BD.Art.SPRITES[window.BDCrashPage.ground(S.template, S.looks, BD)]);
+          window.BDGlitchEnd.start(() => { S.state = "run"; win(); }, BD.Art.SPRITES[window.BDCrashPage.ground(S.template, S.startLooks, BD)]);
           return;
         } else if (ch === "G") {
           // Shut until every portal frame in the level has its eye. You run

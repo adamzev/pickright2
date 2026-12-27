@@ -82,7 +82,7 @@ window.BDPlayFlyCat = (S, P, BD) => {
   };
 
   // ---- the fish you carry ----
-  const hasCats = level.rows.concat(level.arena || []).some((r) => [...r].some((ch) => baseOf(ch) === FLY_CAT));
+  const hasCats = BD.playRows(level).some((r) => [...r].some((ch) => baseOf(ch) === FLY_CAT));
   const fishEl = hasCats ? el("span", "score", "🐟 0") : null;
   const fishBtn = hasCats ? el("button", "small", "🐟 Throw") : null;
   const showFish = () => { if (fishEl) fishEl.textContent = "🐟 " + (S.fish || 0); };

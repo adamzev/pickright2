@@ -36,7 +36,7 @@ window.BDPlayTiny = (S, P, BD) => {
   const GROW_FROM_END = 6; // the Grow potion stands this many squares before the far end
 
   // the level is put aside while you're tiny (as for the Sift)
-  const WORLD = ["grid", "template", "looks", "width", "movers", "shooters", "bullets", "spawners", "blazes", "critters", "arrows",
+  const WORLD = ["grid", "template", "looks", "startLooks", "startNotes", "notes", "pistons", "flippersOn", "bgNow", "width", "movers", "shooters", "bullets", "spawners", "blazes", "critters", "arrows",
     "fireballs", "watchers", "mobs", "plats", "fallers", "slides", "doorsLanded", "powered", "camX", "camY", "free", "risers",
     "souls", "flyCats", "tossed", "gifts", "potions"];
   const FRESH = ["movers", "shooters", "bullets", "spawners", "blazes", "fireballs", "watchers", "mobs", "plats", "fallers",
@@ -87,7 +87,7 @@ window.BDPlayTiny = (S, P, BD) => {
     : baseOf(ch) === TREE ? { w: TREE_W, h: TREE_H, dx: -(TREE_W - 1) / 2, dy: 1 - TREE_H } : { w: 1, h: 1, dx: 0, dy: 0 });
   };
   // the level as it was built, each block with its own look
-  const levelBlocks = () => S.template.map((r, y) => r.map((ch, x) => S.looks[noteKey(x, y)] || ch));
+  const levelBlocks = () => S.template.map((r, y) => r.map((ch, x) => S.startLooks[noteKey(x, y)] || ch));
 
   // Build the giant world: solid blocks become solid pixels, others
   // see-through ones you pass in front of; carved pixels are cracks; tiny
@@ -194,7 +194,9 @@ window.BDPlayTiny = (S, P, BD) => {
     const eye = t.at && { x: (S.camX - t.at.x) * PX, y: (S.camY - t.at.y) * PX }; // the level's camera, in tiny squares
     S.template = t.grid;
     S.grid = t.grid.map((r) => r.slice());
-    S.looks = {};
+    S.looks = S.startLooks = {};
+    S.notes = S.startNotes = {};
+    S.pistons = {};
     S.width = t.W;
     for (const k of FRESH) S[k] = [];
     S.powered = new Set();
