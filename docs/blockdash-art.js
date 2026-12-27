@@ -1608,6 +1608,25 @@ window.BDArt = (() => {
     "................",
   ], { k: "#3a2a1a", y: "#c9a04a", b: "#4c9fe0", w: "#ffffff", g: "#5fb53a", m: "#ffd54a" });
 
+  // the New area block's look in the Level Maker (it's invisible in play): a padlock
+  const newAreaMark = paintMap([
+    "................",
+    ".....kkkkkk.....",
+    "....kwwwwwwk....",
+    "...kwwkkkkwwk...",
+    "...kwk....kwk...",
+    "...kwk....kwk...",
+    "...kwk....kwk...",
+    "..kkkkkkkkkkkk..",
+    "..kyyyyyyyyyyk..",
+    "..kooookkooook..",
+    "..kooookkooook..",
+    "..kooookkooook..",
+    "..kooooooooook..",
+    "..kbbbbbbbbbbk..",
+    "..kkkkkkkkkkkk..",
+    "................",
+  ], { k: "#0c0c11", w: "#c9c9d6", y: "#fff3b0", o: "#ffd54a", b: "#c08a1e" });
   // the Cool fall block's look in the Level Maker (it's invisible in play):
   // his player, falling with both hands in the air
   const coolFallMark = paintMap([
@@ -4495,6 +4514,7 @@ window.BDArt = (() => {
     "\u01ad": bgChange,
     "\u0211": lagMark,
     "\u0225": coolFallMark,
+    "\u0226": newAreaMark,
     "\u01ae": miniGame,
     "\u01af": catBed,
     "\u01b0": scratchPost,
@@ -4743,6 +4763,7 @@ window.BDArt = (() => {
     { key: "\u01ac", label: "Up elevator (short)" },
     { key: "\u01ad", label: "Background change" },
     { key: "\u0225", label: "Cool fall" },
+    { key: "\u0226", label: "New area" },
     { key: "\u01ae", label: "Mini game" },
     { key: "\u01af", label: "Cat bed" },
     { key: "\u01b0", label: "Scratching post" },

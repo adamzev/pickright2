@@ -10,7 +10,7 @@ window.BDPlayPhysics = (S, P, BD) => {
   const BOX_REACH = 4, BOX_PULL = 45; // a Box pulls you in from this many blocks away, and how hard
   const SPACE_FLY_V = 6; // how fast you float up or down in Meteor dodge
   const {
-    AIR, baseOf, BG_CHANGE, COOL_FALL, BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
+    AIR, baseOf, BG_CHANGE, COOL_FALL, NEW_AREA, BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
     CAT_BED_BOUNCE, CAT_DOOR, CATNIP, CHEST, CHEST_OPEN, clamp, CLIMB_V, CLIMBABLE, COBWEB,
     COIN_VALUE, COYOTE, FISH, LAG, LAG_DEFAULT, CODE0, CRASH, dailyNote, DEEP_PORTAL, DOOR_REACH, EFFECT_TIME, ELEV_DOOR,
     ELEVATOR, FLIP, FLY_THRUST, FLY_UP_V, GLIDE_FALL, GLITCH_END, GLITCH_STONE, GOLD_APPLE,
@@ -87,6 +87,10 @@ window.BDPlayPhysics = (S, P, BD) => {
     if (S.state === "talk") {
       // a short grace so a jump you were already mashing doesn't skip the words
       if (S.time - S.talkAt > 0.35) { S.state = "run"; S.talk = null; }
+      return true;
+    }
+    if (S.state === "area") { // skip the unlock screen, once you've had a look at it
+      if (S.time - S.area.at > 1.3) S.state = "run";
       return true;
     }
     if (S.state === "run" && catDoorNear()) { P.leaveBox(true); return true; }
@@ -317,6 +321,15 @@ window.BDPlayPhysics = (S, P, BD) => {
         f.y -= (2 + f.t * 6) * dt;
       }
       S.flyers = S.flyers.filter((f) => f.t < FLY_OFF);
+    }
+
+    if (S.state === "area") { // New area unlocked: the padlock's sound, the name's, then on you go
+      const t = S.time - S.area.at, A = window.BDAreas;
+      for (const [i, at, sound] of [[0, A.OPEN, "door"], [1, A.NAME, "thud"]]) {
+        if (S.area.sounds === i && t >= at) { S.area.sounds++; window.BDMusic.sfx(sound); }
+      }
+      if (t >= A.SHOW) S.state = "run";
+      return;
     }
 
     if (S.warp) {
@@ -792,6 +805,17 @@ window.BDPlayPhysics = (S, P, BD) => {
           if (want && want !== S.bgNow) S.bgNow = want;
         }
         if (ch === COOL_FALL) S.coolFall = true;
+        if (ch === NEW_AREA) {
+          S.grid[y][x] = AIR;
+          const name = notes[noteKey(x, y)] || "Secret place";
+          if (!S.areasSeen.includes(name)) { // (once each: a whole wall of them shows one screen)
+            S.areasSeen.push(name);
+            S.area = { name, at: S.time, sounds: 0 };
+            S.state = "area";
+            S.holding = false;
+          }
+          continue;
+        }
         if (ch === CRASH) {
           S.grid[y][x] = AIR;
           S.crashFrom = { x, y }; // which crash arena: a level can have several
