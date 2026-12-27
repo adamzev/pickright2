@@ -5599,7 +5599,10 @@ window.BDArt = (() => {
     { key: "sift", label: "🌸 The Sift" },
     { key: "beach", label: "🏖 Beach" },
     { key: "icecaves", label: "🧊 Ice caves" },
-    { key: "factory", label: "🏭 Block factory", moves: true }, // (blockdash-bg-factory.js; moves: in the Level Maker too)
+    // technology (blockdash-bg-tech.js; moves: in the Level Maker too)
+    { key: "factory", label: "🏭 Block factory", tech: true, moves: true },
+    { key: "catcomputer", label: "😺 Cat computer", tech: true, moves: true },
+    { key: "powercube", label: "🔋 Power cube", tech: true, moves: true },
     // mega: bought in the shop, then pickable in the Level Maker
     { key: "megaOverworld", label: "✨ Mega Overworld", mega: true, base: "overworld" },
     { key: "megaNether", label: "✨ Mega Nether", mega: true, base: "nether" },
@@ -6339,8 +6342,8 @@ window.BDArt = (() => {
           ctx.fillRect(hx + k * px * 3, groundY - (k + 1) * px * 4, ts * 4 - k * px * 6, px * 4);
         }
       }
-    } else if (kind === "factory") {
-      window.BDFactoryBG.draw(ctx, W, H, scroll, t);
+    } else if (BACKGROUNDS.some((b) => b.tech && b.key === kind)) {
+      window.BDTechBG.draw(kind, ctx, W, H, scroll, t);
     } else if (kind === "cathouse") {
       // inside a giant cat house: you're tiny, so the sofa, the yarn and the
       // cat tree are huge. A window shows the cat sky outside.
