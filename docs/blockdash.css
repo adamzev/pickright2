@@ -426,6 +426,7 @@ button.tool-btn.sel {
 .play-stage { position: relative; }
 .play-msg { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
   padding: 12px; margin: 0 !important; background: rgba(13, 13, 24, 0.55); }
+.play-msg.fireworks { background: rgba(13, 13, 24, 0.15); }
 .play-msg:empty { display: none; }
 .play-msg .overlay-msg, .play-pause .overlay-msg { max-width: 560px; width: 100%; box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.5); }
 .coin-sum { margin-top: 4px; color: var(--gold); }
@@ -470,6 +471,7 @@ html:fullscreen #play-canvas { width: 100%; height: 100%; object-fit: contain; b
 .mode-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
 .mode-row .mode-label { font-size: 0.8rem; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; margin-right: 4px; }
 .mode-row button { margin: 0; }
+.admin-switches .reward-box button { display: block; width: 100%; margin: 10px 0 0; }
 .save-dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 1px solid #000; }
 .play-bar .mode-tag { color: var(--diamond); }
 

@@ -52,6 +52,8 @@ function boot(profile) {
   });
   const w = dom.window;
   for (const [k, v] of Object.entries(PROFILES[profile])) w.localStorage.setItem(k, JSON.stringify(v));
+  // the saved results are from before these, so they're off (blockdash-features.js)
+  w.localStorage.setItem("blockdash_features", JSON.stringify({ miniJump: false, fireworks: false, crashGame: false }));
 
   // a fixed day (for the daily level) and a clock that only moves when we say
   let now = 0;

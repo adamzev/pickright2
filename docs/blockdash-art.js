@@ -1608,6 +1608,46 @@ window.BDArt = (() => {
     "................",
   ], { k: "#3a2a1a", y: "#c9a04a", b: "#4c9fe0", w: "#ffffff", g: "#5fb53a", m: "#ffd54a" });
 
+  // the New area block's look in the Level Maker (it's invisible in play): a padlock
+  const newAreaMark = paintMap([
+    "................",
+    ".....kkkkkk.....",
+    "....kwwwwwwk....",
+    "...kwwkkkkwwk...",
+    "...kwk....kwk...",
+    "...kwk....kwk...",
+    "...kwk....kwk...",
+    "..kkkkkkkkkkkk..",
+    "..kyyyyyyyyyyk..",
+    "..kooookkooook..",
+    "..kooookkooook..",
+    "..kooookkooook..",
+    "..kooooooooook..",
+    "..kbbbbbbbbbbk..",
+    "..kkkkkkkkkkkk..",
+    "................",
+  ], { k: "#0c0c11", w: "#c9c9d6", y: "#fff3b0", o: "#ffd54a", b: "#c08a1e" });
+  // the Cool fall block's look in the Level Maker (it's invisible in play):
+  // his player, falling with both hands in the air
+  const coolFallMark = paintMap([
+    "kkk.w......w.kkk",
+    "kyk..w....w..kyk",
+    "kok.kkkkkkkk.kok",
+    "klk.kllllllk.klk",
+    "klk.ktwllwtk.klk",
+    "kok.kllllllk.kok",
+    "klk.kllllllk.klk",
+    "klkkkkkkkkkkkklk",
+    "klllloolloollllk",
+    "kkkkloolloolkkkk",
+    "...klloooollk...",
+    "...kkkkkkkkkk...",
+    "...kllk..kllk...",
+    "...kyyk..kyyk...",
+    "...kook..kook...",
+    "...kkkk..kkkk...",
+  ], { k: "#000000", l: "#b9b0d8", t: "#3ad0c8", w: "#ffffff", o: "#ff6b3d", y: "#ddbe46" });
+
   // the Mini game block: one big 2x2 picture of a game controller
   const miniGame = paintMap([
     "pppppppppppppppppppppppppppppppp",
@@ -4473,6 +4513,8 @@ window.BDArt = (() => {
     "\u01ac": upLiftShort,
     "\u01ad": bgChange,
     "\u0211": lagMark,
+    "\u0225": coolFallMark,
+    "\u0226": newAreaMark,
     "\u01ae": miniGame,
     "\u01af": catBed,
     "\u01b0": scratchPost,
@@ -4626,6 +4668,7 @@ window.BDArt = (() => {
   // Editor-facing list: which sprites can be repainted, and what to call them.
   const SPRITE_INFO = [
     { key: "player", label: "Player" },
+    { key: "playerSide", label: "Player from the side" },
     { key: "g", label: "Grass" },
     { key: "dirt", label: "Dirt" },
     { key: "s", label: "Stone" },
@@ -4719,6 +4762,8 @@ window.BDArt = (() => {
     { key: "\u01ab", label: "Up elevator" },
     { key: "\u01ac", label: "Up elevator (short)" },
     { key: "\u01ad", label: "Background change" },
+    { key: "\u0225", label: "Cool fall" },
+    { key: "\u0226", label: "New area" },
     { key: "\u01ae", label: "Mini game" },
     { key: "\u01af", label: "Cat bed" },
     { key: "\u01b0", label: "Scratching post" },
@@ -4924,6 +4969,10 @@ window.BDArt = (() => {
 
   for (const { key } of ICONS) SPRITES[key] = mk(16, 16, () => {});
   SPRITES.icon_shared = iconShared;
+
+  // The player from the side, for running (his idea): his to draw, facing right.
+  // Until he does, it's the ordinary player (see syncDerived) and isn't used.
+  SPRITES.playerSide = SPRITES.player;
 
   const ORIGINALS = Object.assign({}, SPRITES);
 
@@ -5184,6 +5233,7 @@ window.BDArt = (() => {
     syncBackgrounds();
     const own = Object.assign({}, window.BDArtPack || {}, readStore());
     if (!("h" in own)) SPRITES.h = ghostOf(SPRITES.t);
+    if (!("playerSide" in own)) SPRITES.playerSide = SPRITES.player; // something to start painting from
     for (const [b, m] of Object.entries(MEGA)) if (!(m in own)) SPRITES[m] = megaLook(SPRITES[b]);
   };
 
@@ -5396,7 +5446,121 @@ window.BDArt = (() => {
     ctx.save();
     ctx.translate(x + w / 2, y + h / 2);
     ctx.rotate(rot);
-    drawCrisp(ctx, SPRITES[look] || SPRITES.player, -w / 2, -h / 2, w, h);
+    drawCrisp(ctx, look && typeof look === "object" ? look : SPRITES[look] || SPRITES.player, -w / 2, -h / 2, w, h); // (or a picture, like runLegs makes)
+    ctx.restore();
+  };
+
+  // Hands in the air (the Cool fall block, his idea), made from whatever the
+  // player looks like: their own arms, turned over and moved up beside the head.
+  // armShape finds the lines between the arms and the body, or gives null for a
+  // look with no arms (the cats). The armor goes by the shape of who's wearing it.
+  const ARM_TOP = 8, ARM_END = 17, UP_PAD = 2, UP_ABOVE = 2; // rows of the arms; room added at the sides and top
+  const armShape = (sp) => {
+    if (sp.width !== 16 || sp.height !== 21) return null;
+    const d = sp.getContext("2d").getImageData(0, 0, 16, 21).data;
+    const at = (x, y) => (y * 16 + x) * 4;
+    const count = (x0, x1, y0, y1) => {
+      let n = 0;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (d[at(x, y) + 3] > 60) n++;
+      return n;
+    };
+    // a head, two arms beside the body, and nothing beside the head
+    if (count(5, 10, 2, 5) < 18 || count(1, 2, 10, 14) < 8 || count(12, 13, 10, 14) < 8 || count(0, 1, 1, 6) + count(14, 15, 1, 6) > 4) return null;
+    const dark = (xs) => {
+      const sum = (x) => { let t = 0; for (let y = 10; y <= 14; y++) t += d[at(x, y) + 3] < 60 ? 765 : d[at(x, y)] + d[at(x, y) + 1] + d[at(x, y) + 2]; return t; };
+      return xs.reduce((a, b) => (sum(b) < sum(a) ? b : a));
+    };
+    return { left: dark([3, 4]), right: dark([12, 11, 10]) };
+  };
+  // wave: 0 or 1, which hand is a little higher
+  const armsUp = (sp, shape, wave) => mk(16 + UP_PAD * 2, 21 + UP_ABOVE, (c) => {
+    c.imageSmoothingEnabled = false;
+    c.translate(UP_PAD, UP_ABOVE);
+    const { left, right } = shape, n = ARM_END - ARM_TOP;
+    c.drawImage(sp, 0, 0, 16, ARM_TOP, 0, 0, 16, ARM_TOP); // head
+    c.drawImage(sp, left, ARM_TOP, right - left + 1, n, left, ARM_TOP, right - left + 1, n); // body
+    c.drawImage(sp, 0, ARM_END, 16, 21 - ARM_END, 0, ARM_END, 16, 21 - ARM_END); // legs
+    c.drawImage(sp, 3, ARM_TOP, 10, 1, 3, ARM_TOP, 10, 1); // the line across the shoulders
+    // One arm, exactly as it's drawn (never stretched: his rule), upside down
+    // so the hand is on top. Columns x to x + w - 1 go to column `to`, with the
+    // shoulder at row y. Waving moves the whole arm.
+    const arm = (x, w, to, y) => {
+      for (let r = 0; r < n; r++) c.drawImage(sp, x, ARM_TOP + r, w, 1, to, y - r, w, 1);
+    };
+    arm(0, left + 1, 3 - left, ARM_TOP - wave);
+    arm(right, 16 - right, 12, ARM_TOP - 1 + wave);
+  });
+  // Running legs (his idea): your own legs, moved and never redrawn.
+  // pawsOf: for a look with no arms (a cat), the columns of each leg, or null
+  // if it doesn't stand on separate legs.
+  const pawsOf = (sp) => {
+    if (sp.width !== 16 || sp.height !== 21) return null;
+    const d = sp.getContext("2d").getImageData(0, 20, 16, 1).data, paws = [];
+    for (let x = 0; x < 16; x++) {
+      if (d[x * 4 + 3] <= 60) continue;
+      const last = paws[paws.length - 1];
+      if (last && last[0] + last[1] === x) last[1]++;
+      else paws.push([x, 1]);
+    }
+    return paws.length >= 2 && paws.length <= 6 ? paws : null;
+  };
+  // step 0 to 7: one knee up and down again, then the other. Only up and down:
+  // the player faces you, so legs going sideways look like the splits. paws:
+  // from pawsOf, or null for someone on two legs. The armor uses its wearer's.
+  const runLegs = (sp, paws, step) => mk(16, 21, (c) => {
+    c.imageSmoothingEnabled = false;
+    if (paws) { // every other paw lifts and reaches forward
+      const legs = 19;
+      paws.forEach(([x, w], i) => {
+        const up = step % 4 > 1 && i % 2 === (step < 4 ? 0 : 1) ? 1 : 0;
+        c.drawImage(sp, x, legs, w, 2, x + up, legs - up, w, 2);
+      });
+      c.clearRect(0, 0, 16, legs - 1);
+      c.drawImage(sp, 0, 0, 16, legs, 0, 0, 16, legs);
+      return;
+    }
+    const n = 21 - ARM_END, lift = [0, 1, 2, 1][step % 4];
+    const leg = (x, w, up) => c.drawImage(sp, x, ARM_END, w, n, x, ARM_END - up, w, n);
+    leg(8, 6, step < 4 ? 0 : lift);
+    leg(3, 5, step < 4 ? lift : 0);
+    c.clearRect(0, 0, 16, ARM_END); // a lifted foot goes up behind the body
+    c.drawImage(sp, 0, 0, 16, ARM_END, 0, 0, 16, ARM_END);
+  });
+  // The side view, running: two legs from the hip, the far one darker, swinging
+  // past each other. If one leg is drawn (the bottom rows) it's used twice; if
+  // two are drawn side by side, it's those two. step -1: just the drawing.
+  const sideLegs = (sp) => { // [near, far], each [first column, how many, columns to move to be under the hip]
+    const d = sp.getContext("2d").getImageData(0, 19, 16, 1).data, xs = [];
+    for (let x = 0; x < 16; x++) if (d[x * 4 + 3] > 60) xs.push(x);
+    const x0 = xs[0], x1 = xs[xs.length - 1];
+    if (!xs.length || x1 - x0 < 8) return [[0, 16, 0], [0, 16, 0]];
+    const mid = Math.ceil((x0 + x1) / 2), quarter = Math.round((x1 - x0 + 1) / 4);
+    return [[mid, 16 - mid, -quarter], [0, mid, quarter]];
+  };
+  const runSide = (sp, step, left) => mk(16, 21, (c) => {
+    c.imageSmoothingEnabled = false;
+    if (left) { c.translate(16, 0); c.scale(-1, 1); }
+    if (step < 0) { c.drawImage(sp, 0, 0); return; }
+    const n = 21 - ARM_END;
+    const [near, far] = sideLegs(sp);
+    const leg = ([x, w, dx], at) => { // a leg swings back along the ground, then lifts and comes forward
+      const k = at % 8;
+      c.drawImage(sp, x, ARM_END, w, n, x + dx + [3, 2, 0, -2, -3, -2, 0, 2][k], ARM_END - [0, 0, 0, 0, 0, 1, 1, 1][k], w, n);
+    };
+    leg(far, step + 4);
+    c.globalCompositeOperation = "source-atop";
+    c.fillStyle = "rgba(0, 0, 0, 0.35)";
+    c.fillRect(-16, 0, 48, 21);
+    c.globalCompositeOperation = "source-over";
+    leg(near, step);
+    c.clearRect(0, 0, 16, ARM_END);
+    c.drawImage(sp, 0, 0, 16, ARM_END, 0, 0, 16, ARM_END);
+  });
+  const drawArmsUp = (ctx, up, x, y, w, h, rot) => {
+    ctx.save();
+    ctx.translate(x + w / 2, y + h / 2);
+    ctx.rotate(rot);
+    drawCrisp(ctx, up, -w / 2 - (w * UP_PAD) / 16, -h / 2 - (h * UP_ABOVE) / 21, (w * up.width) / 16, (h * up.height) / 21);
     ctx.restore();
   };
 
@@ -6408,7 +6572,7 @@ window.BDArt = (() => {
     MEGA,
     MEGA_BASE,
     drawTile,
-    drawPlayer,
+    drawPlayer, armShape, armsUp, drawArmsUp, pawsOf, runLegs, runSide,
     drawExplosion,
     drawCloud,
     drawEraser,

@@ -832,8 +832,9 @@ window.BDPlayBosses = (S, P, BD) => {
         S.player.x = BOSS_BODY - PLAYER_W;
       }
     }
-    // the spike arm hanging at its side
-    if (P.touches(b.x + 0.1, BOSS_TOP + 12 * BOSS_PX, b.x + 0.9, BOSS_TOP + 28 * BOSS_PX)) {
+    // the spike arm hanging at its side. It reaches right down to the floor, so
+    // hiding under it, where the TNT can't get you, beats you at once (his ask).
+    if (P.touches(b.x + 0.1, BOSS_TOP + 12 * BOSS_PX, b.x + 0.9, BOSS_TOP + 32 * BOSS_PX)) {
       P.die("poof", true);
       return true;
     }
