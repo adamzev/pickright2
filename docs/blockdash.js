@@ -3067,8 +3067,8 @@
     setTimeout(ending, 2500);
   };
   // All five done: beaten! The ending is a deal (his idea), and his dad can't have
-  // both: "fixed" takes the TNT Mech's hiding place out of the normal fight too,
-  // and allows the mode his dad wants to make; "kept" keeps the hiding place, and
+  // both: "fixed" leaves the TNT Mech's hiding place out of the normal fight,
+  // and allows the mode his dad wants to make; "kept" brings the hiding place back, and
   // that mode isn't allowed. The mode isn't made yet: it should ask prankDeal().
   // The mode stays on until he picks, so it asks again on the menu if he left.
   const DEAL_KEY = "blockdash_prank_deal";
@@ -7294,7 +7294,7 @@
       header.appendChild(step);
     }
     if (mode !== "normal") header.appendChild(el("span", "play-step mode-tag", MODE.name));
-    P.armFixed = prankDeal() === "fixed";
+    P.armFixed = prankDeal() !== "kept"; // (his dad chose "fixed", so that's how it is until someone picks "kept")
     if (prankOn() && !offPage && !level.endless && !level.daily && !level.onWin && !creative().on) {
       S.prank = true;
       P.prankTask = prankTask;
