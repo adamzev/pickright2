@@ -2165,6 +2165,9 @@
   };
 
   const FEEDBACK_KINDS = [["idea", "💡 Idea"], ["broken", "🐛 Something's broken"], ["love", "❤️ I love this"]];
+  // only when the game isn't in English. The backend knows three kinds, so it's
+  // sent as "broken" with [translation ja] in front of the words.
+  const WORDS_KIND = ["words", "💬 Translation"];
   const kindIcon = (k) => ({ idea: "💡", broken: "🐛", love: "❤️" }[k] || "💬");
 
   const SEND_TROUBLE = {
@@ -2173,7 +2176,7 @@
     "full-today": "Lots of notes today! Saved here; try sending again tomorrow.",
     offline: "Couldn't send it right now. It's saved here.",
   };
-  const showFeedback = (justSent) => {
+  const showFeedback = (justSent, startKind = "idea") => {
     window.BDStats?.screen("feedback");
     clear("feedback");
     const head = el("div", "row");
@@ -2186,24 +2189,32 @@
 
     const panel = el("div", "panel");
     panel.appendChild(el("h2", null, "What's your idea or problem?"));
-    let kind = "idea";
+    let kind = startKind;
+    const asks = window.BDLang.lang === "en" ? FEEDBACK_KINDS : [...FEEDBACK_KINDS, WORDS_KIND];
     const kinds = el("div", "row tight");
     kinds.style.marginBottom = "8px";
-    const kindBtns = FEEDBACK_KINDS.map(([k, label]) => {
+    const kindBtns = asks.map(([k, label]) => {
       const b = el("button", "small" + (k === kind ? " green" : ""), label);
-      b.onclick = () => { kind = k; kindBtns.forEach((x, i) => x.classList.toggle("green", FEEDBACK_KINDS[i][0] === k)); };
+      b.onclick = () => { kind = k; kindBtns.forEach((x, i) => x.classList.toggle("green", asks[i][0] === k)); showAsk(); };
       kinds.appendChild(b);
       return b;
     });
     panel.appendChild(kinds);
     const ta = el("textarea");
     ta.rows = 4;
-    ta.maxLength = 1000;
-    ta.placeholder = "Type it here…";
+    ta.maxLength = 980; // (1000, with room for [translation ja])
+    // many players are kids: nothing that says who they are. (A country is fine
+    // for a translation: Spain and Mexico use different words.)
+    const keepOut = el("p", "hint");
+    const showAsk = () => {
+      const words = kind === "words";
+      ta.placeholder = words ? "What didn't sound right? How would you say it?" : "Type it here…";
+      keepOut.textContent = words ? "You can say which country's words you use. Please don't write your name, age, address or town." : "Please don't write your name, age or where you live.";
+    };
+    showAsk();
     ta.style.width = "100%";
     panel.appendChild(ta);
-    // many players are kids: nothing that says who they are
-    panel.appendChild(el("p", "hint", "Please don't write your name, age or where you live."));
+    panel.appendChild(keepOut);
     // the robot check and the hidden box bots fill in
     const check = el("div");
     panel.appendChild(check);
@@ -2218,7 +2229,7 @@
       if (!text) { toast("Type something first!"); return; }
       send.disabled = true;
       status.textContent = "Sending…";
-      const result = fb && window.BDFeedback.on() ? await fb.send({ kind, text }) : "local";
+      const result = fb && window.BDFeedback.on() ? await fb.send(kind === "words" ? { kind: "broken", text: `[translation ${window.BDLang.lang}] ${text}` } : { kind, text }) : "local";
       send.disabled = false;
       // a note with a web address goes nowhere: let them fix it first
       if (result === "no-links") { status.textContent = SEND_TROUBLE[result]; return; }
@@ -3483,15 +3494,17 @@
     // Shown once notes can reach Adam (on the real site, with the robot
     // check set up). Add ?feedback to the address to see it anyway: then
     // notes only save in this browser.
-    if ((window.BDFeedback && window.BDFeedback.on()) || new URLSearchParams(location.search).has("feedback")) {
+    const canTell = (window.BDFeedback && window.BDFeedback.on()) || new URLSearchParams(location.search).has("feedback");
+    if (canTell) {
       const fb = el("button", "small", "📬 Feedback");
       fb.onclick = () => showFeedback();
       head.appendChild(fb);
     }
     const home = el("a", "btn small", "← Home");
     home.href = "index.html";
-    head.appendChild(home);
-    root.append(head, menuNav(tab));
+    head.append(home, window.BDLang.picker());
+    const langNote = window.BDLang.note(canTell ? () => showFeedback(false, "words") : null);
+    root.append(head, menuNav(tab), ...(langNote ? [langNote] : []));
   };
   const menuNav = (tab) => {
     const nav = el("nav", "menu-nav");
