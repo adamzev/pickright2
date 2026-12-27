@@ -388,7 +388,7 @@
         const art = res.body.art ? await G().decodeArt(res.body.art) : {};
         if (!box.isConnected) return;
         remap(lvl, Art().borrow(art));
-        const c = G().drawOffPage(G().normalizeLevel(lvl, lv.title), true);
+        const c = G().drawOffPage(G().normalizeLevel(lvl, lv.title), true, true);
         if (c) { c.className = "gallery-pic"; box.replaceChildren(c); }
       } catch (e) { /* no picture: the card still works */ }
       Art().giveBack();
