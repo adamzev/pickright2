@@ -175,7 +175,8 @@ window.BDFactoryBG = (() => {
       inside(74, y, 18, 8, () => iron(75, y + slide, 0, 6, COOL));
       if (slide >= -5) box(77, y + 5 + slide, 12, 1, 8);
     }
-    if (weld > 0) {
+    const calm = !!window.BDEffects && window.BDEffects.calm(); // low effects: it all still moves, but nothing flashes
+    if (weld > 0 && !calm) {
       ctx.globalAlpha = weld;
       box(75, 68, 16, 2, 7); box(75, 69, 16, 1, 9);
       const a = ease(1.36, 2.05);
@@ -187,7 +188,7 @@ window.BDFactoryBG = (() => {
       }
       ctx.globalAlpha = 1;
     }
-    glow(83, 60, 26, 7, 0.11 + 0.16 * weld);
+    glow(83, 60, 26, 7, 0.11 + (calm ? 0 : 0.16 * weld));
   };
 
   const paint = (t) => {
@@ -218,8 +219,7 @@ window.BDFactoryBG = (() => {
       tile.height = H;
       ctx = tile.getContext("2d");
     }
-    // (it stands still on low effects)
-    const frame = window.BDEffects && window.BDEffects.calm() ? 22 : floor(((t % LOOP) + LOOP) % LOOP * FPS);
+    const frame = floor(((t % LOOP) + LOOP) % LOOP * FPS);
     if (frame !== drawn) { paint(frame / FPS); drawn = frame; }
     const wide = max(1, round(W * h / H)), was = to.imageSmoothingEnabled;
     to.imageSmoothingEnabled = false;

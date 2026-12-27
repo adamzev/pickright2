@@ -6989,13 +6989,14 @@
 
       // the editor canvas is the whole level, so draw the backdrop once per screen-width
       const view = Math.min(canvas.width, 24 * TS);
+      const moves = Art.BACKGROUNDS.some((b) => b.moves && b.key === shownBg());
       for (let x0 = 0; x0 < canvas.width; x0 += view) {
         ctx.save();
         ctx.translate(x0, 0);
         ctx.beginPath();
         ctx.rect(0, 0, view, canvas.height);
         ctx.clip();
-        Art.drawBackground(ctx, shownBg(), view, canvas.height, 0, TS, 0, null);
+        Art.drawBackground(ctx, shownBg(), view, canvas.height, 0, TS, moves ? animT : 0, null);
         ctx.restore();
       }
       syncLayers();

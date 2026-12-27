@@ -5599,7 +5599,7 @@ window.BDArt = (() => {
     { key: "sift", label: "🌸 The Sift" },
     { key: "beach", label: "🏖 Beach" },
     { key: "icecaves", label: "🧊 Ice caves" },
-    { key: "factory", label: "🏭 Block factory" }, // (blockdash-bg-factory.js)
+    { key: "factory", label: "🏭 Block factory", moves: true }, // (blockdash-bg-factory.js; moves: in the Level Maker too)
     // mega: bought in the shop, then pickable in the Level Maker
     { key: "megaOverworld", label: "✨ Mega Overworld", mega: true, base: "overworld" },
     { key: "megaNether", label: "✨ Mega Nether", mega: true, base: "nether" },
