@@ -3,9 +3,9 @@
 // the last one. Respawn goes on to the crash arena.
 //
 // With the show on (blockdash-features.js) it's like the broken part of a movie
-// he made instead: a silly reason, a fix that gets to 99% and then goes wrong in
-// its own way, error windows piling up (press them, and more come), and at last
-// whoever broke it shoves them all away. Respawn is there the whole time.
+// he made instead: a cat sat on it, and every fix gets to 99% and then breaks
+// something else. Error windows pile up (close one, and more come), and at last
+// the cat shoves them all away. Respawn is there the whole time.
 (() => {
   "use strict";
   const BLOCKS = 16, STEP_MS = 110;
@@ -48,19 +48,12 @@
   .fake-crash.game > button { position: absolute; z-index: 5; right: 24px; bottom: 20px; }
   .fake-crash.fixed > button { background: #3f8f3f; box-shadow: inset 4px 4px 0 #8fdc8f, inset -4px -4px 0 #2a622a; }
   /* how the fix goes wrong */
-  .fake-crash .water { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 0; background: rgba(60, 170, 255, 0.45); border-top: 6px solid rgba(255, 255, 255, 0.6); pointer-events: none; visibility: hidden; transition: height 3s; }
+  .fake-crash .water { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 0; background: rgba(60, 170, 255, 0.45); border-top: 6px solid rgba(255, 255, 255, 0.6); pointer-events: none; visibility: hidden; transition: height 1.8s, visibility 1.8s; }
   .fake-crash.wrong-swim .water { height: 72%; visibility: visible; }
   .fake-crash.wrong-swim .in > * { animation: crash-bob 2s ease-in-out infinite alternate; }
   .fake-crash.wrong-swim .in > :nth-child(even) { animation-direction: alternate-reverse; }
-  .fake-crash.wrong-bounce .in > * { animation: crash-squish 0.8s ease-in-out infinite; transform-origin: bottom; }
-  .fake-crash.wrong-bounce .in > :nth-child(even) { animation-delay: 0.2s; }
-  .fake-crash.wrong-roll .in > * { transition: transform 2.5s; }
-  .fake-crash.wrong-roll .face { transform: rotate(-24deg); }
-  .fake-crash.wrong-roll h1 { transform: rotate(9deg) translateX(8%); }
-  .fake-crash.wrong-roll .reason { transform: rotate(-7deg) translateX(3%); }
-  .fake-crash.wrong-roll .placed { transform: rotate(6deg); }
-  .fake-crash.wrong-roll .bar { transform: rotate(-5deg); }
-  .fake-crash.wrong-float .in { transform: rotate(180deg); transition: transform 2.5s ease-in-out; }
+  .fake-crash.game .in { transition: transform 1.2s ease-in-out; }
+  .fake-crash.wrong-float .in { transform: rotate(180deg); }
   .fake-crash.wrong-shake .bar { transform: rotate(4deg) translateY(30%); transition: transform 0.2s; }
   .fake-crash.wrong-shake .face { transform: rotate(80deg); transition: transform 0.3s; }
   .fake-crash.wrong-shake h1 { transform: rotate(-5deg); transition: transform 0.2s; }
@@ -68,7 +61,6 @@
   .calm .fake-crash .in > * { animation: none !important; }
   .calm .fake-crash .water, .calm .fake-crash.game .in, .calm .fake-crash.game .in > * { transition: none !important; }
   @keyframes crash-bob { from { transform: translate(-1.5%, -12%) rotate(-2deg); } to { transform: translate(1.5%, 12%) rotate(2deg); } }
-  @keyframes crash-squish { 0%, 100% { transform: scale(1.03, 0.8); } 50% { transform: scale(0.97, 1.15); } }
   @keyframes crash-fly { to { transform: translate(var(--x), 100cqh) rotate(var(--turn)); } }
   /* the error windows */
   .fake-crash .win { position: absolute; z-index: 2; box-sizing: border-box; width: calc(34 * var(--u)); min-width: 170px; background: #d6d3df; color: #1c1c28; box-shadow: 6px 6px 0 #1c1c28; animation: crash-pop 0.15s; }
@@ -93,15 +85,11 @@
   .fake-crash .who { position: absolute; right: calc(5 * var(--u)); top: max(calc(5 * var(--u)), calc(50cqh - 28 * var(--u))); width: max(calc(17 * var(--u)), 80px); image-rendering: pixelated; }
   .fake-crash .who.breathe { animation: crash-breathe 2.4s ease-in-out infinite; transform-origin: bottom; }
   .fake-crash .who.swim { animation: crash-swim 5s ease-in-out infinite; }
-  .fake-crash .who.bounce { animation: crash-bounce 0.9s ease-in-out infinite; transform-origin: bottom; }
-  .fake-crash .who.roll { animation: crash-roll 5s ease-in-out infinite; }
   .fake-crash .who.float { animation: crash-float 6s ease-in-out infinite; }
   .fake-crash .who.shake { animation: crash-shake 1.6s linear infinite; }
   .calm .fake-crash .who { animation: none; }
   @keyframes crash-breathe { 50% { transform: scaleY(0.9); } }
   @keyframes crash-swim { 0%, 100% { transform: translateX(0) scaleX(-1); } 25% { transform: translate(-60%, 12%) scaleX(-1); } 49% { transform: translateX(-120%) scaleX(-1); } 51% { transform: translateX(-120%); } 75% { transform: translate(-60%, -12%); } 98% { transform: translateX(0); } }
-  @keyframes crash-bounce { 0%, 100% { transform: scale(1.1, 0.85); } 50% { transform: translateY(-35%) scale(0.95, 1.05); } }
-  @keyframes crash-roll { 0%, 100% { transform: translateX(0) rotate(0); } 50% { transform: translateX(-130%) rotate(-540deg); } }
   @keyframes crash-float { 0%, 100% { transform: rotate(150deg); } 50% { transform: translateY(-20%) rotate(215deg); } }
   @keyframes crash-shake { 0%, 60%, 100% { transform: none; } 65%, 75%, 85%, 95% { transform: translateX(-4%) rotate(-3deg); } 70%, 80%, 90% { transform: translateX(4%) rotate(3deg); } }
   @container (max-height: 420px) { /* a phone on its side: everything a bit closer */
@@ -167,53 +155,42 @@
   };
   const css3 = (c) => `rgb(${c.join(",")})`;
 
-  // Why it broke: a different silly reason each time, all of them shown before one
-  // comes round again (his ask: like "a cat sat on it", but more of them). Add one
-  // here and it's in the game.
-  //   reason: what the page says   face: the big one at the top   fix: what it's doing about it
-  //   who: the block or mob that did it, moving about in the corner (how: see the
-  //   crash- animations above), and by: what it's called at the end. how is also
-  //   which way the fix goes wrong (wrong- above)   oh: what it says when it does
-  //   sends: another picture of it, for when it moves   ok: what its buttons say
-  //   color: the page's colour and its darker shade
-  const REASONS = [
-    { reason: "a cat sat on it.", fix: "Moving the cat", oh: "Oh no. The cat is un-fixing it...", by: "CAT", ok: "MEOW",
-      face: ":(", who: "\u01b1", sends: "\u01b2", how: "breathe", color: ["#1546b0", "#0b2a70"] },
-    { reason: "a fish swam into the computer.", fix: "Drying everything", oh: "Oh no. It's getting wetter...", by: "FISH", ok: "BLUB",
-      face: ":O", who: "\u01b5", how: "swim", color: ["#0b6478", "#053845"] },
-    { reason: "it got slimed.", fix: "Wiping off the slime", oh: "Oh no. Now everything is bouncy...", by: "SLIME", ok: "SPLAT",
-      face: ":S", who: "\u01a8", how: "bounce", color: ["#2a6b2c", "#143a16"] },
-    { reason: "it's all tangled up in yarn.", fix: "Untangling", oh: "Oh no. Now the words are tangled too...", by: "YARN", ok: "KNOT OK",
-      face: "@_@", who: "\u01b6", how: "roll", color: ["#8a2459", "#4d0f30"] },
-    { reason: "gravity took the day off.", fix: "Looking for down", oh: "Oh no. Wrong way up...", by: "CHAIR", ok: "UP",
-      face: "):", who: "\u0219", how: "float", color: ["#4a3a94", "#271d57"] },
-    { reason: "somebody pressed the TNT button.", fix: "Sweeping up", oh: "Oh no. Somebody pressed it again...", by: "TNT", ok: "BOOM",
-      face: "X_X", who: "t", how: "shake", color: ["#8f2d1c", "#501409"] },
+  // The show: each fix gets the bar to 99%, and then goes wrong. In order; add one
+  // here and it's in the show.
+  //   fix: what it says it's doing   up: seconds to get to 99%   stay: seconds stuck there
+  //   oh: what it says when it goes wrong   how: what happens then (wrong- above)   long: for how many seconds
+  //   who: the block or mob to blame, up in the corner (by how: see crash- above)
+  const CAT = "\u01b1", CAT_UP = "\u01b2"; // asleep, and standing
+  const FIXES = [
+    { fix: "Moving the cat...", up: 2.2, stay: 1.4, oh: "Oh no. The cat is un-fixing it...", how: "breathe", long: 3, who: CAT },
+    { fix: "Trying again...", up: 1.4, stay: 0.4, oh: "Oh no. Now there's a fish in it...", how: "swim", long: 3.2, who: "\u01b5" },
+    { fix: "Drying everything...", up: 1.4, stay: 0.4, oh: "Oh no. Wrong way up...", how: "float", long: 3, who: "\u0219" },
+    { fix: "Looking for down...", up: 1.4, stay: 0.4, oh: "Oh no. Who pressed that?!", how: "shake", long: 2, who: "t" },
   ];
-  let left = [], before = null;
-  const nextReason = () => {
-    if (!left.length) left = REASONS.filter((x) => x !== before);
-    before = left.splice(Math.floor(Math.random() * left.length), 1)[0];
-    return before;
-  };
 
   // The show, second by second (t). It all goes by the clock, so a slow computer
   // sees the same thing.
   const TITLES = ["ERROR", "OOPS", "TOO SILLY", "NO CHEESE", "ERROR ERROR", "WHO DID THAT?", "404 BLOCKS", "UH OH", "TRY A SOFA"];
   const THINGS = ["t", "\u0219", "\u01b5", "\u0206", "\u01b9", "\u01a8", "\u01b6", "\u01b2", "m", "\u01b7"];
-  const FIX = 2.2, ALMOST = 4.8, WRONG = 6.6, WINDOWS = 10, SWEEP = 16.5, DONE = 19, MOST = 40;
+  let FIXED = 2.2; // when the first fix starts; after this, when the last one's gone wrong
+  const STEPS = FIXES.map((f) => {
+    const from = FIXED, wrong = from + f.up + f.stay;
+    FIXED = wrong + f.long;
+    return { ...f, from, wrong, to: FIXED };
+  });
+  const WINDOWS = FIXED, SWEEP = WINDOWS + 6, DONE = SWEEP + 2.5, MOST = 40;
   const part = (t, from, long) => Math.max(0, Math.min(1, (t - from) / long));
   const ease = (v) => v * v * (3 - 2 * v);
-  const show = ({ page, bar, fill, line, percent, broke, Art }) => {
+  const show = ({ page, box, bar, fill, line, percent, Art }) => {
     const calm = window.BDEffects.calm(), sfx = (k) => window.BDMusic.sfx(k);
-    const mover = Art.SPRITES[broke.sends || broke.who], first = performance.now(), wins = [];
-    let made = 0, planned = 0, wrong = false, pusher = null, sweeper = null, over = false;
+    const mover = Art.SPRITES[CAT_UP], first = performance.now(), wins = [];
+    let made = 0, planned = 0, wrong = -1, right = -1, pic = null, pusher = null, sweeper = null, over = false;
     const say = (words) => { if (line.textContent !== words) line.textContent = words; };
 
     const open = () => {
       if (sweeper || wins.length >= MOST) return;
       const i = made++, el = make("div", i % 3 ? "win" : "win red"), body = make("div", "body");
-      const btn = make("button", null, i % 2 ? "OK" : broke.ok);
+      const btn = make("button", null, i % 2 ? "OK" : "MEOW");
       body.append(picture(Art.SPRITES[THINGS[i % THINGS.length]]), btn);
       el.append(make("div", "top", TITLES[i % TITLES.length]), body);
       page.appendChild(el);
@@ -225,17 +202,32 @@
       wins.push(w);
       sfx("pop");
     };
-    const goWrong = () => {
-      wrong = true;
-      page.classList.add("wrong-" + broke.how);
+    const blame = (f) => {
+      if (pic) pic.remove();
+      pic = picture(Art.SPRITES[f.who]);
+      pic.className = "who " + f.how;
+      box.appendChild(pic);
+    };
+    blame(STEPS[0]);
+    // the next fix does work: the water drains, or the page turns the right way up
+    const putRight = () => {
+      page.classList.remove("wrong-" + STEPS[wrong].how);
+      if (pusher) { pusher.remove(); pusher = null; }
+      right = wrong;
+    };
+    const goWrong = (i) => {
+      const f = STEPS[i];
+      if (i) blame(f);
+      wrong = i;
+      page.classList.add("wrong-" + f.how);
       sfx("thud");
-      if (broke.how === "breathe") { // it walks back along the bar, and the green goes with it
+      if (f.how === "breathe") { // it walks back along the bar, and the green goes with it
         pusher = picture(mover);
         pusher.className = "pusher";
         bar.appendChild(pusher);
-        page.querySelector(".who").style.visibility = "hidden";
+        pic.style.visibility = "hidden";
       }
-      if (broke.how === "shake" && !calm) { // the bar in bits
+      if (f.how === "shake" && !calm) { // the bar in bits
         const b = bar.getBoundingClientRect(), size = b.height / 2;
         for (let i = 0; i < 24; i++) {
           const bit = make("i", "bit");
@@ -248,31 +240,33 @@
       over = true;
       sweeper.remove();
       for (const w of wins) w.el.remove();
-      page.classList.remove("wrong-" + broke.how);
+      page.classList.remove("wrong-" + STEPS[wrong].how);
       page.classList.add("fixed");
       const done = make("div", "done");
-      done.appendChild(make("h1", null, "✅ FIXED BY " + broke.by));
+      done.appendChild(make("h1", null, "✅ FIXED BY CAT"));
       page.appendChild(done);
     };
     const frame = (now) => {
       if (!page.isConnected || over) return;
       const t = (now - first) / 1000;
-      const back = part(t, WRONG + 0.4, 2.6), pct = Math.round(99 * ease(part(t, FIX, 2.2)) - 122 * back);
-      bar.style.visibility = line.style.visibility = percent.style.visibility = t < FIX - 0.3 ? "hidden" : "";
+      const i = Math.max(0, STEPS.findLastIndex((f) => t >= f.from)), f = STEPS[i], last = i === STEPS.length - 1;
+      // up to 99%, stuck there, and all the way back (the last one, to less than nothing)
+      const back = part(t, f.wrong + 0.3, f.long - 0.6), pct = Math.round(99 * ease(part(t, f.from, f.up)) - (last ? 122 : 99) * back);
+      bar.style.visibility = line.style.visibility = percent.style.visibility = t < STEPS[0].from - 0.3 ? "hidden" : "";
       fill.style.width = Math.max(0, pct) + "%";
       if (percent.textContent !== pct + "%") percent.textContent = pct + "%";
-      say(t < ALMOST ? broke.fix + "..." : t < WRONG ? "Almost there..." : broke.oh);
-      if (t >= WRONG && !wrong) goWrong();
-      if (pusher) pusher.style.left = `${Math.max(-4, 99 - 122 * back)}%`;
+      say(t >= f.wrong ? f.oh : t >= f.from + f.up ? "Almost there..." : f.fix);
+      if (wrong < i && right < wrong) putRight();
+      if (t >= f.wrong && wrong < i) goWrong(i);
+      if (pusher) pusher.style.left = `${Math.max(-4, 99 - 104 * back)}%`;
       // faster and faster
       const many = calm ? 9 : 22;
       while (planned < many && t >= WINDOWS + 5 * (1 - (1 - planned / many) ** 0.6)) { planned++; open(); }
       if (t >= SWEEP) {
         if (!sweeper) {
           sweeper = picture(mover);
-          sweeper.className = "sweeper";
+          sweeper.className = "sweeper"; // (in front of everything)
           page.appendChild(sweeper);
-          if (pusher) pusher.remove(); // (it's the same cat, only bigger)
           sfx("cat");
         }
         const wide = sweeper.offsetWidth, x = -wide + part(t, SWEEP, DONE - SWEEP) * (page.clientWidth + wide * 1.2);
@@ -330,10 +324,9 @@
     const Art = BD.Art, block = ground(rows, looks, BD);
     const page = make("div", game ? "fake-crash game" : "fake-crash");
 
-    const broke = game ? nextReason() : null;
-    if (broke) {
-      page.style.setProperty("--crash", broke.color[0]);
-      page.style.setProperty("--crash-dark", broke.color[1]);
+    if (game) {
+      page.style.setProperty("--crash", "#1546b0");
+      page.style.setProperty("--crash-dark", "#0b2a70");
     } else {
       page.appendChild(torn(page, bg, Art));
     }
@@ -348,16 +341,15 @@
     road.appendChild(you);
 
     const low = make("div", "low"), btn = make("button", "respawn", "Respawn"), percent = make("p");
-    if (broke) {
-      const pic = picture(Art.SPRITES[broke.who]), bar = make("div", "bar"), fill = make("div", "fill");
-      pic.className = "who " + broke.how;
+    if (game) {
+      const bar = make("div", "bar"), fill = make("div", "fill");
       bar.appendChild(fill);
       low.append(percent);
-      box.append(make("div", "face", broke.face), make("h1", null, "Block Dash broke."), make("p", "reason", "Reason: " + broke.reason), placed, bar, low, pic);
+      box.append(make("div", "face", ":("), make("h1", null, "Block Dash broke."), make("p", "reason", "Reason: a cat sat on it."), placed, bar, low);
       page.append(box, make("div", "water"), btn);
       btn.onclick = () => { page.remove(); onRespawn(); };
       document.body.appendChild(page);
-      show({ page, bar, fill, line: placed, percent, broke, Art });
+      show({ page, box, bar, fill, line: placed, percent, Art });
       return;
     }
     const why = make("div", "why"), words = make("div");
