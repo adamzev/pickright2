@@ -242,7 +242,7 @@ window.BDTutorial = (() => {
       start = performance.now();
       const frame = (now) => {
         if (!canvas.isConnected) { raf = null; return; } // the page was left some other way
-        const t = (now - start) / 1000;
+        const t = Math.max(0, now - start) / 1000; // (the first frame can be timed just before the start)
         Art().drawBackground(ctx, "overworld", W, H, t * 20, TS, t, null);
         SCENES[p.scene](ctx, t, look);
         raf = requestAnimationFrame(frame);

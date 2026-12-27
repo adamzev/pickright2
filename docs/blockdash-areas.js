@@ -72,9 +72,9 @@ window.BDAreas = (() => {
       ctx.font = `${Math.round(size)}px ${FONT}`;
       const y = top + tall * 0.79, off = Math.max(2, size * 0.09);
       ctx.fillStyle = "#7a4a00";
-      ctx.fillText(words, w / 2 + off, y + off);
+      ctx.fillText(words, w / 2 + off, y + off, w); // (with a most-width: the player's own words, so they're never translated)
       ctx.fillStyle = "#ffd54a";
-      ctx.fillText(words, w / 2, y);
+      ctx.fillText(words, w / 2, y, w);
     }
     ctx.restore();
   };
