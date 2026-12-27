@@ -37,9 +37,9 @@ window.BDStory = (() => {
   const T = { sorted: 4.2, look: 5.2, walk: 7, touch: 7.8, big: 10.6, out: 11.6, boom: 12.6, hit: 13.3, land: 16.4, end: 19 };
   const INTRO = 3.4; // before all that: you walk in with your loot
   const CHEST = 6 * TS, SORTING = 8 * TS, WALL = HOUSE.x1 * TS;
-  const WORDS = [[-3, -0.4, "Home at last!"], [0.2, 4, "Time to sort your loot."], [4.4, 7, "Huh? What's wrong with that wall?"], [7.4, 8.6, "You touch it..."],
-    [8.7, 10.8, "It's getting bigger!"], [T.boom, T.boom + 1.2, "BOOM!", true], [T.land + 0.8, 18.7, "A mushroom island?!"]]
-    .map(([a, b, say, quiet]) => [a + INTRO, b + INTRO, say, quiet]); // quiet: not read out (the boom says it)
+  const WORDS = [[-3, -0.4, "Home at last!", "home"], [0.2, 4, "Time to sort your loot.", "sort"], [4.4, 7, "Huh? What's wrong with that wall?", "wall"], [7.4, 8.6, "You touch it...", "touch"],
+    [8.7, 10.8, "It's getting bigger!", "bigger"], [T.boom, T.boom + 1.2, "BOOM!"], [T.land + 0.8, 18.7, "A mushroom island?!", "island"]]
+    .map(([a, b, say, clip]) => [a + INTRO, b + INTRO, say, clip]); // clip: its recording (none for BOOM!: the boom says it)
   const SOUNDS = [[-2.25, "door"], [-0.1, "drop"], [T.boom + 0.8, "thud"], [T.sorted, "crackle"], [T.touch, "crackle"], [9.2, "crackle"], [10.2, "crackle"], [T.boom, "boom"], [T.land, "thud"],
     ...LOOT.map((_, i) => [0.95 + i * 0.5, "drop"])].map(([at, kind]) => [at + INTRO, kind]);
 
@@ -334,10 +334,7 @@ window.BDStory = (() => {
     // draw on the picture: see-through blocks go on top of what's there, the
     // eraser takes off the top one first
     let stroke = null;
-    const paint = (e) => {
-      const r = c.getBoundingClientRect();
-      const x = Math.floor((e.clientX - r.left) / r.width * COLS);
-      let y = Math.floor((e.clientY - r.top) / r.height * ROWS);
+    const paint = ({ x, y }) => {
       // rubbing out the top half of a door takes the door
       const foot = block === ERASE && y + 1 < ROWS && cellAt(now[4], blocksOf(id)[now[0]], x, y + 1)[1];
       if (foot && opts.tall(foot)) y++;
@@ -347,11 +344,16 @@ window.BDStory = (() => {
       const solid = (opts.blocks.find((b) => b.key === block) || {}).solid;
       edits[x + "," + y] = block === ERASE ? [on ? under : "", ""] : solid ? [block, ""] : [under, block];
       write(BLOCK_KEY, { ...mine, [now[0]]: edits });
-      refresh();
     };
-    c.addEventListener("pointerdown", (e) => { e.preventDefault(); remember(); stroke = new Set(); c.setPointerCapture(e.pointerId); paint(e); });
-    c.addEventListener("pointermove", (e) => { if (stroke) paint(e); });
-    for (const n of ["pointerup", "pointercancel"]) c.addEventListener(n, () => { stroke = null; });
+    opts.strokes(c, {
+      cellAt: (e) => {
+        const r = c.getBoundingClientRect();
+        return { x: Math.floor((e.clientX - r.left) / r.width * COLS), y: Math.floor((e.clientY - r.top) / r.height * ROWS) };
+      },
+      start: (at, e) => { e.preventDefault(); remember(); stroke = new Set(); return true; },
+      draw: (cells) => { cells.forEach(paint); refresh(); },
+      end: () => { stroke = null; },
+    });
 
     const row = make("div", "story-picks");
     const close = (then) => { window.removeEventListener("keydown", key, true); page.remove(); then(); };
@@ -402,21 +404,12 @@ window.BDStory = (() => {
     refresh();
   };
 
-  // A voice reads the words (his idea): the computer's own, so nothing is sent anywhere
-  const synth = window.speechSynthesis;
-  if (synth) synth.getVoices(); // (the list takes a moment to arrive the first time)
-  const hush = () => { if (synth) synth.cancel(); };
-  const speak = (words) => {
-    if (!synth || window.BDMusic.muted) return;
-    // a higher voice if there is one: the usual one was too deep (he said)
-    const HIGH = /zira|jenny|aria|ana\b|samantha|karen|moira|tessa|hazel|susan|female/i;
-    const own = synth.getVoices().filter((v) => v.localService && /^en/i.test(v.lang));
-    const voice = own.find((v) => HIGH.test(v.name)) || own.find((v) => /^en[-_]US/i.test(v.lang)) || own[0];
-    if (!voice) return; // only ever a voice that's on this device
-    const u = new SpeechSynthesisUtterance(words.replace(/\.\.\./g, "."));
-    u.voice = voice; u.lang = voice.lang; u.rate = 1.05; u.pitch = 1.5;
-    synth.speak(u);
-  };
+  // A voice reads the words (his idea): recordings in docs/voice, made with Kokoro's
+  // "Bella" (Apache 2.0 license). A new or changed line needs a new recording.
+  // If one can't load, the words are still on the screen.
+  const clipOf = (clip) => `voice/story-${clip}.mp3?v=1`;
+  const hush = () => window.BDMusic.voice(null);
+  const speak = (clip) => window.BDMusic.voice(clipOf(clip));
 
   // Play a level's story, then done(). opts: Art, look (the player's picture)
   const play = (id, opts, done) => {
@@ -437,13 +430,14 @@ window.BDStory = (() => {
     const sound = document.createElement("button");
     sound.className = "small sound";
     const showSound = () => { sound.textContent = window.BDMusic.muted ? "🔇 Turn sound on" : "🔊 Sound is on"; };
-    sound.onclick = () => { window.BDMusic.mute(!window.BDMusic.muted); showSound(); sound.blur(); hush(); if (line && !line[3]) speak(line[2]); };
+    sound.onclick = () => { window.BDMusic.mute(!window.BDMusic.muted); showSound(); sound.blur(); hush(); if (line && line[3]) speak(line[3]); };
     showSound();
     page.append(c, words, sound, skip);
     document.body.appendChild(page);
     const ctx = c.getContext("2d");
     opts = { ...opts, bgs: bgsOf(id, opts.Art), blocks: blocksOf(id) };
     let line = null; // what's being said
+    window.BDMusic.loadVoice(story.words.filter((w) => w[3]).map((w) => clipOf(w[3])));
     let t = 0, last = 0, over = false, next = 0;
     const sounds = story.sounds.slice().sort((a, b) => a[0] - b[0]);
     const finish = () => {
@@ -480,7 +474,7 @@ window.BDStory = (() => {
       if (say !== line) {
         line = say;
         words.textContent = say ? say[2] : "";
-        if (say && !say[3]) speak(say[2]);
+        if (say && say[3]) speak(say[3]);
       }
       requestAnimationFrame(frame);
     };

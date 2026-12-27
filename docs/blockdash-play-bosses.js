@@ -7,7 +7,7 @@ window.BDPlayBosses = (S, P, BD) => {
   "use strict";
   const {
     AIR, ARENA_W, arenaBgOf, arenaGrid, BOSS_BODY, BOSS_HP, BOSS_PX, BOSS_STAGE, BOSS_TOP,
-    baseOf, BOSS_X, BOX_OPEN, boxArenaGrid, BULLET_LIFE, clamp, CRASH, crashArenaGrid, CRITTERS, CUT_END, fightAt, fightField,
+    baseOf, BOSS_X, BOX_OPEN, boxArenaGrid, BULLET_LIFE, clamp, CRASH, crashArenaGrid, CRITTERS, CUT_END, fightAt, fightField, fightKey,
     ENDER_BULLET_SPEED, findSpawn, GALAXY_H, GALAXY_SHOOT, GALAXY_W, GLITCH_BLOCKS,
     GLITCH_COLORS, GLITCH_FIX_TIME, GLITCH_HP, GLITCH_SIZE, GLITCH_SOLID, GLITCH_SPOTS,
     GRAVITY, H, JUMP_V, makeCritter, MINI_DEFAULT, miniArenaGrid, MOB_H, MOB_W,
@@ -15,7 +15,7 @@ window.BDPlayBosses = (S, P, BD) => {
     ZOMBIE_LIVES, ZOMBIE_SPEED, ZOMBIE_TRAP
   } = BD;
   const {
-    bossMax, canvas, level, reset, setFree, strip
+    bossMax, canvas, level, reset, setFree, setPlace
   } = P;
 
   // ----- the TNT Mech boss fight -----
@@ -24,25 +24,30 @@ window.BDPlayBosses = (S, P, BD) => {
   // arena is set up as a save point, so dying restarts the fight, not the level.
   // x, y: the Boss portal you went through (it has its own fight)
   const enterBoss = (x, y) => {
+    const fight = fightAt(P.notes, x, y);
     keepLevel(x, y);
-    enterArena(arenaGrid(level[fightField("arena", x == null ? 1 : fightAt(P.notes, x, y))], arenaBgOf(level)));
+    const n = x == null ? 1 : fight;
+    enterArena(arenaGrid(level[fightField("arena", n)], arenaBgOf(level)), fightKey("arena", n));
   };
 
   // Every block that leads to the same fight as the one at x, y: the ones it
   // touches (a wall of crash blocks is one doorway), and any with its number.
+  // (Looked up in the level as it was built, unless a piston has moved this one.)
+  const builtHere = (x, y) => ["G", CRASH, ZOMBIE_TRAP].includes(baseOf(S.template[y][x]));
   const sameFight = (x, y) => {
-    const t = S.template, kind = baseOf(t[y][x]), n = fightAt(P.notes, x, y), cells = [], seen = new Set();
+    const built = builtHere(x, y), t = built ? S.template : S.grid, notes = built ? S.startNotes : S.notes;
+    const kind = baseOf(t[y][x]), n = fightAt(notes, x, y), cells = [], seen = new Set();
     const add = (cx, cy) => {
       if (!t[cy] || t[cy][cx] === undefined || baseOf(t[cy][cx]) !== kind || seen.has(cx + "," + cy)) return;
       seen.add(cx + "," + cy);
       cells.push([cx, cy]);
     };
     add(x, y);
-    t.forEach((row, cy) => row.forEach((c, cx) => { if (fightAt(P.notes, cx, cy) === n) add(cx, cy); }));
+    t.forEach((row, cy) => row.forEach((c, cx) => { if (fightAt(notes, cx, cy) === n) add(cx, cy); }));
     for (let i = 0; i < cells.length; i++) { // (it grows as it goes)
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) add(cells[i][0] + dx, cells[i][1] + dy);
     }
-    return { cells, has: (cx, cy) => seen.has(cx + "," + cy) };
+    return { cells, kind, has: (cx, cy) => seen.has(cx + "," + cy) };
   };
 
   // A level can have several boss fights (his design). Beating one that isn't
@@ -52,10 +57,10 @@ window.BDPlayBosses = (S, P, BD) => {
     S.bossBack = null;
     if (x == null) return;
     const mine = sameFight(x, y);
-    const later = S.template.some((row, cy) => row.some((c, cx) => cx > x && !mine.has(cx, cy) && [ "G", CRASH, ZOMBIE_TRAP].includes(baseOf(c))));
+    const later = (builtHere(x, y) ? S.template : S.grid).some((row, cy) => row.some((c, cx) => cx > x && !mine.has(cx, cy) && [ "G", CRASH, ZOMBIE_TRAP].includes(baseOf(c))));
     if (!later) return;
-    S.bossBack = { template: S.template, looks: S.looks, width: S.width, spawn: S.spawn, grid: S.grid.map((r) => r.slice()),
-      x, y, cells: mine.cells, bg: S.bgNow, yarn: S.yarnGot, free: S.free };
+    S.bossBack = { template: S.template, startLooks: S.startLooks, startNotes: S.startNotes, looks: S.looks, notes: S.notes, width: S.width, spawn: S.spawn, grid: S.grid.map((r) => r.slice()),
+      x, y, cells: mine.cells, kind: mine.kind, bg: S.bgNow, yarn: S.yarnGot, free: S.free };
   };
   const backFromBoss = () => {
     const b = S.bossBack;
@@ -63,11 +68,11 @@ window.BDPlayBosses = (S, P, BD) => {
     S.inBoss = false;
     S.crash = false;
     S.boss = null;
-    ({ template: S.template, looks: S.looks, width: S.width, spawn: S.spawn } = b);
-    for (const [cx, cy] of b.cells) if (baseOf(b.grid[cy][cx]) === baseOf(b.template[cy][cx])) b.grid[cy][cx] = AIR; // used up: they won't send you in again
+    ({ template: S.template, startLooks: S.startLooks, startNotes: S.startNotes, width: S.width, spawn: S.spawn } = b);
+    for (const [cx, cy] of b.cells) if (baseOf(b.grid[cy][cx]) === b.kind) b.grid[cy][cx] = AIR; // used up: they won't send you in again
     b.grid[b.y][b.x] = AIR;
     S.checkpoint = { x: b.x + 1, y: b.y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys,
-      fish: S.fish, grid: b.grid, bg: b.bg, yarn: b.yarn };
+      fish: S.fish, grid: b.grid, looks: b.looks, notes: b.notes, bg: b.bg, coolFall: S.coolFall, yarn: b.yarn };
     S.bossesBeaten = (S.bossesBeaten || 0) + 1;
     S.attempts--; // coming back isn't a new attempt
     reset();
@@ -75,11 +80,11 @@ window.BDPlayBosses = (S, P, BD) => {
     S.state = "run";
     BD.toast("🏆 Boss beaten! Back to the level: there's more ahead");
   };
-  const enterArena = (g) => {
-    [S.template, S.looks] = strip(g);
+  const enterArena = (g, key) => {
+    setPlace(g, key);
     S.width = g[0].length; // the crash arena can be longer than one screen
     S.spawn = findSpawn(S.template);
-    S.checkpoint = { x: S.spawn.x, y: S.spawn.y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.template.map((r) => r.slice()) };
+    S.checkpoint = { x: S.spawn.x, y: S.spawn.y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.template.map((r) => r.slice()), looks: S.startLooks, notes: S.startNotes, coolFall: S.coolFall };
     S.inBoss = true;
     S.attempts--; // stepping through the portal isn't a new attempt
     reset();
@@ -89,11 +94,12 @@ window.BDPlayBosses = (S, P, BD) => {
   // Monstrosity in it instead of the TNT Mech.
   const enterCrash = () => {
     const from = S.crashFrom || {};
+    const n = from.x == null ? 1 : fightAt(P.notes, from.x, from.y);
     S.crashFrom = null;
     keepLevel(from.x, from.y);
     S.crash = true;
     S.flying = false;
-    enterArena(crashArenaGrid(level[fightField("crash", from.x == null ? 1 : fightAt(P.notes, from.x, from.y))]));
+    enterArena(crashArenaGrid(level[fightField("crash", n)]), fightKey("crash", n));
     S.attempts++; // the crash took you here, not a portal, so it is the same attempt either way
   };
 
@@ -377,7 +383,7 @@ window.BDPlayBosses = (S, P, BD) => {
   // ----- the Zombie trap -----
   // The level is put aside (exactly as it is) while you're in the plains,
   // and brought back afterwards.
-  const WORLD = ["grid", "template", "looks", "width", "movers", "shooters", "bullets", "spawners", "blazes", "critters", "arrows",
+  const WORLD = ["grid", "template", "looks", "startLooks", "startNotes", "notes", "pistons", "flippersOn", "bgNow", "width", "movers", "shooters", "bullets", "spawners", "blazes", "critters", "arrows",
     "fireballs", "watchers", "mobs", "plats", "fallers", "slides", "doorsLanded", "powered", "camX", "camY", "free"];
   const startZombie = () => {
     S.zombieQueued = false;
@@ -391,7 +397,7 @@ window.BDPlayBosses = (S, P, BD) => {
   };
   const toPlains = () => {
     // the level's own plains (drawn in the Level Maker's 🌾 Plains arena tab), or the ready-made one
-    [S.template, S.looks] = strip(plainsGrid(level[fightField("plains", S.zombieFight || 1)]));
+    setPlace(plainsGrid(level[fightField("plains", S.zombieFight || 1)]), fightKey("plains", S.zombieFight || 1));
     S.grid = S.template.map((r) => r.slice());
     S.width = ARENA_W;
     const at = findSpawn(S.grid);
@@ -402,6 +408,7 @@ window.BDPlayBosses = (S, P, BD) => {
     S.player.vy = 0;
     S.camY = 0;
     setFree(true);
+    P.updatePower(); // Red energy blocks give power from the start
   };
   const backToLevel = () => {
     const z = S.zombie;
@@ -489,7 +496,7 @@ window.BDPlayBosses = (S, P, BD) => {
   const startBox = (bx, by) => {
     const back = { player: { ...S.player }, free: S.free, flying: S.flying };
     for (const k of WORLD.concat(["risers"])) back[k] = S[k];
-    [S.template, S.looks] = strip(boxArenaGrid(level.box));
+    setPlace(boxArenaGrid(level.box), "box");
     S.grid = S.template.map((r) => r.slice());
     S.width = ARENA_W;
     for (const k of BOX_KEEP) S[k] = [];
@@ -509,6 +516,7 @@ window.BDPlayBosses = (S, P, BD) => {
     S.runDir = 1;
     setFree(true);
     S.box = { x: bx, y: by, back };
+    P.updatePower();
     S.warp = null;
     P.sparkle(at.x + 0.5, at.y + 0.5, ["#c8955a", "#ffd9a0", "#ffffff"]);
   };
@@ -543,9 +551,8 @@ window.BDPlayBosses = (S, P, BD) => {
     back.player = { ...S.player };
     back.risers = S.risers;
     back.free = S.free;
-    [S.template, S.looks] = game === "meteor"
-      ? strip(Array.from({ length: H }, () => Array(ARENA_W).fill(AIR)))
-      : strip(miniArenaGrid(level.mini));
+    if (game === "meteor") setPlace(Array.from({ length: H }, () => Array(ARENA_W).fill(AIR)), null);
+    else setPlace(miniArenaGrid(level.mini), "mini");
     S.grid = S.template.map((r) => r.slice());
     S.width = ARENA_W;
     for (const k of ["movers", "shooters", "bullets", "spawners", "blazes", "fireballs", "watchers", "mobs", "plats", "fallers", "slides", "doorsLanded", "critters", "arrows", "risers"]) S[k] = [];
@@ -565,6 +572,7 @@ window.BDPlayBosses = (S, P, BD) => {
       p1: { down: false, face: 1, hp: PVP_HP, swordT: 0, shotT: 0, swing: 0, safeT: 0, wantSword: false, wantShot: false },
       shots: [] };
     S.state = "mini";
+    P.updatePower();
   };
   // the arrow keys belong to player 2 in a two-player game
   const miniKey = (key, down) => {

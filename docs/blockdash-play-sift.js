@@ -10,14 +10,14 @@ window.BDPlaySift = (S, P, BD) => {
     AIR, ARENA_W, CRITTERS, findSpawn, isMob, JUMP_V, makeCritter, MOB_H, MOB_W, PLAYER_H,
     PLAYER_W, siftArenaGrid, SOUL
   } = BD;
-  const { ctx, level, setFree, strip, TS } = P;
+  const { ctx, level, setFree, setPlace, TS } = P;
   const { Art } = BD;
 
   const SOUL_SPEED = 1.2; // squares a second
   const SOUL_SIZE = 0.6;
   const CORRUPT_BOOST = 0.6; // a corrupted mob moves this much further each step (60% faster)
   // The level is put aside while you're in the Sift (as for a Box).
-  const WORLD = ["grid", "template", "looks", "width", "movers", "shooters", "bullets", "spawners", "blazes", "critters", "arrows",
+  const WORLD = ["grid", "template", "looks", "startLooks", "startNotes", "notes", "pistons", "flippersOn", "bgNow", "width", "movers", "shooters", "bullets", "spawners", "blazes", "critters", "arrows",
     "fireballs", "watchers", "mobs", "plats", "fallers", "slides", "doorsLanded", "powered", "camX", "camY", "free", "risers", "souls"];
   const FRESH = ["movers", "shooters", "bullets", "spawners", "blazes", "fireballs", "watchers", "mobs", "plats", "fallers",
     "slides", "doorsLanded", "critters", "arrows", "risers"];
@@ -36,7 +36,7 @@ window.BDPlaySift = (S, P, BD) => {
   const startSift = (px, py) => {
     const back = { player: { ...S.player }, flying: S.flying, x: px, y: py };
     for (const k of WORLD) back[k] = S[k];
-    [S.template, S.looks] = strip(siftArenaGrid(level.sift));
+    setPlace(siftArenaGrid(level.sift), "sift");
     S.grid = S.template.map((r) => r.slice());
     S.width = S.template[0].length; // one screen, or longer if it was built longer
     for (const k of FRESH) S[k] = [];
@@ -59,6 +59,7 @@ window.BDPlaySift = (S, P, BD) => {
     S.climb = null;
     S.warp = null;
     S.sift = { back };
+    P.updatePower();
     P.sparkle(at.x + 0.5, at.y + 0.5, ["#2ad0c8", "#ff8ac0", "#ffffff"]);
   };
 

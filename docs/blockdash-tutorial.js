@@ -7,7 +7,7 @@ window.BDTutorial = (() => {
 
   // The words for each page. Change them here.
   const PAGES = [
-    { title: "Controls", scene: "controls",
+    { title: "Controls", scene: "controls", tall: 222,
       words: (TOUCH ? "Hold your finger down" : "Hold Space") + " to keep jumping. You run by yourself, except in free-move zones: there, ◀ ▶ make you walk." },
     { title: "Moving and jumping", scene: "jump",
       words: TOUCH ? "Tap the screen to jump over holes!" : "Press Space to jump over holes!" },
@@ -54,12 +54,14 @@ window.BDTutorial = (() => {
   // Each scene draws one moment; t is seconds since the page opened.
   const SCENES = {
     // every control, with its key (or what to tap) next to it
-    controls(ctx) {
+    controls(ctx, t) {
       ctx.fillStyle = "rgba(10, 10, 18, 0.7)";
-      ctx.fillRect(0, 0, W, H);
-      const FONT = '16px "Press Start 2P", ui-monospace, monospace', MID = 200; // keys end here, words start after it
+      ctx.fillRect(0, 0, W, 222);
+      const FONT = '16px "Press Start 2P", ui-monospace, monospace', MID = 180; // keys end here, words start after it
       ctx.textBaseline = "middle";
-      const key = (right, y, w, text) => {
+      const key = (right, y, least, text) => {
+        ctx.font = FONT;
+        const w = Math.max(least, Math.ceil(ctx.measureText(text).width) + 24); // other languages' words can be longer
         const x = right - w;
         ctx.fillStyle = "#000000"; ctx.fillRect(x, y - 20, w, 42);
         ctx.fillStyle = "#b9b4aa"; ctx.fillRect(x + 3, y - 17, w - 6, 36); // the key's front edge
@@ -69,17 +71,19 @@ window.BDTutorial = (() => {
           for (let i = 0; i < 4; i++) ctx.fillRect(x + w / 2 - 8 + (text === "<" ? i : 3 - i) * 4, y - 3 - i * 3 - 1, 4, 3 + i * 6);
           return;
         }
-        ctx.textAlign = "center"; ctx.font = FONT;
+        ctx.textAlign = "center";
         ctx.fillText(text, x + w / 2, y - 1);
       };
-      const words = (y, text) => {
+      const words = (y, text, x = MID + 20) => {
         ctx.textAlign = "left"; ctx.font = FONT;
-        ctx.fillStyle = "#000000"; ctx.fillText(text, MID + 22, y + 2);
-        ctx.fillStyle = "#ffffff"; ctx.fillText(text, MID + 20, y);
+        ctx.fillStyle = "#000000"; ctx.fillText(text, x + 2, y + 2);
+        ctx.fillStyle = "#ffffff"; ctx.fillText(text, x, y);
       };
-      key(MID, 34, 104, TOUCH ? "TAP" : "SPACE"); words(34, "Jump");
-      key(MID, 90, TOUCH ? 120 : 44, TOUCH ? "PAUSE" : "P"); words(90, "Pause");
-      key(MID - 52, 146, 44, "<"); key(MID, 146, 44, ">"); words(146, "Walk");
+      key(MID, 30, 104, TOUCH ? "TAP" : "SPACE"); words(30, "Jump");
+      // the same key, while you're touching the teleport block
+      key(MID, 84, 104, TOUCH ? "TAP" : "SPACE"); Art().drawTile(ctx, "I", MID + 20, 68, 32, t, false); words(84, "Teleport", MID + 62);
+      key(MID, 138, TOUCH ? 120 : 44, TOUCH ? "PAUSE" : "P"); words(138, "Pause");
+      key(MID - 52, 192, 44, "<"); key(MID, 192, 44, ">"); words(192, "Walk");
     },
 
     // run along and hop over a two-block hole, again and again
@@ -209,7 +213,7 @@ window.BDTutorial = (() => {
       const panel = el("div", "panel tutorial");
       const canvas = el("canvas");
       canvas.width = W;
-      canvas.height = H;
+      canvas.height = p.tall || H;
       canvas.className = "tutorial-scene";
       panel.appendChild(canvas);
       panel.appendChild(el("p", "tutorial-words", p.words));
@@ -243,7 +247,7 @@ window.BDTutorial = (() => {
       const frame = (now) => {
         if (!canvas.isConnected) { raf = null; return; } // the page was left some other way
         const t = Math.max(0, now - start) / 1000; // (the first frame can be timed just before the start)
-        Art().drawBackground(ctx, "overworld", W, H, t * 20, TS, t, null);
+        Art().drawBackground(ctx, "overworld", W, canvas.height, t * 20, TS, t, null);
         SCENES[p.scene](ctx, t, look);
         raf = requestAnimationFrame(frame);
       };
