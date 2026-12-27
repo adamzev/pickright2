@@ -1,5 +1,5 @@
 // The Theo or Daddy Detector (his idea): search "daddy mode" and it works out who's
-// playing. First a trick question only the maker of the game knows, then a speed
+// playing. First trick questions only the maker of the game knows, then a speed
 // test, then it scans.
 //   Daddy: Daddy mode turns on.
 //   Theo: it turns on too, but he gets secret powers (see theoIn in blockdash.js):
@@ -20,7 +20,20 @@ window.BDDetector = (() => {
       /\bno (na?me?|naem)\b/.test(a) || // "it has no name", "no nam"
       /\b(doe?snt|dosent|dont|hasnt|havent|does not|do not|has not)( have| hav| got)?( a| any)? (na?me?|naem)\b/.test(a); // "it doesn't have a name"
   };
-  const QUIZ = [["What is the character's name?", noName]];
+  const doesNothing = (s) => {
+    const a = plain(s);
+    return /\b(nothing|nothin|nuthing|nuthin|nothig|nohting|nothign|noting|nuting)\b/.test(a) || // "nothing", "it does nothing"
+      /\b(doe?snt|dosent|dosnt|dont|does not|dose not|do not) (do|doo) (any ?thing|a thing|enything)\b/.test(a); // "it doesn't do anything"
+  };
+  const bestBuild = (s) => { // a skyscraper or a cat statue, spelled any old way
+    const a = plain(s);
+    return /\bsk[yi]+ ?sc?r?[ae]+i?p+[eo]?r?s?\b/.test(a) || (/\b(cat|cats|kat|kitty)\b/.test(a) && /\bst[aeo]+(t|c|ch|tch)[a-z]*\b/.test(a));
+  };
+  const QUIZ = [
+    ["What is the character's name?", noName],
+    ["What does the cute cat block do?", doesNothing],
+    ["What is my favorite Minecraft build?", bestBuild],
+  ];
 
   const make = (tag, cls, text) => {
     const n = document.createElement(tag);
@@ -113,5 +126,5 @@ window.BDDetector = (() => {
     };
     ask(0);
   };
-  return { run, noName };
+  return { run, noName, doesNothing, bestBuild };
 })();
