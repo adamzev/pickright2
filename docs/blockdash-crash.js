@@ -29,8 +29,24 @@
   .fake-crash .road .you { position: absolute; bottom: 100%; width: ${100 / BLOCKS * 0.75}%; aspect-ratio: auto; }
   .fake-crash.game { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
   .fake-crash.game .road { margin-top: calc(13.5 * var(--u)); }
+  .fake-crash .who { position: absolute; right: calc(5 * var(--u)); top: calc(5 * var(--u)); width: calc(17 * var(--u)); image-rendering: pixelated; }
+  .fake-crash .who.breathe { animation: crash-breathe 2.4s ease-in-out infinite; transform-origin: bottom; }
+  .fake-crash .who.swim { animation: crash-swim 5s ease-in-out infinite; }
+  .fake-crash .who.bounce { animation: crash-bounce 0.9s ease-in-out infinite; transform-origin: bottom; }
+  .fake-crash .who.roll { animation: crash-roll 5s ease-in-out infinite; }
+  .fake-crash .who.float { animation: crash-float 6s ease-in-out infinite; }
+  .fake-crash .who.shake { animation: crash-shake 1.6s linear infinite; }
+  .calm .fake-crash .who { animation: none; }
+  @keyframes crash-breathe { 50% { transform: scaleY(0.9); } }
+  @keyframes crash-swim { 0%, 100% { transform: translateX(0) scaleX(-1); } 25% { transform: translate(-60%, 12%) scaleX(-1); } 49% { transform: translateX(-120%) scaleX(-1); } 51% { transform: translateX(-120%); } 75% { transform: translate(-60%, -12%); } 98% { transform: translateX(0); } }
+  @keyframes crash-bounce { 0%, 100% { transform: scale(1.1, 0.85); } 50% { transform: translateY(-35%) scale(0.95, 1.05); } }
+  @keyframes crash-roll { 0%, 100% { transform: translateX(0) rotate(0); } 50% { transform: translateX(-130%) rotate(-540deg); } }
+  @keyframes crash-float { 0%, 100% { transform: rotate(150deg); } 50% { transform: translateY(-20%) rotate(215deg); } }
+  @keyframes crash-shake { 0%, 60%, 100% { transform: none; } 65%, 75%, 85%, 95% { transform: translateX(-4%) rotate(-3deg); } 70%, 80%, 90% { transform: translateX(4%) rotate(3deg); } }
   @container (max-height: 420px) { /* a phone on its side: the face moves out of the way */
     .fake-crash.game .face { position: absolute; right: calc(4 * var(--u)); top: calc(2.5 * var(--u)); margin: 0; }
+    .fake-crash .who { width: calc(13 * var(--u)); }
+    .fake-crash.game:has(.who) .face { display: none; }
     .fake-crash.game .road { margin-top: calc(17 * var(--u)); }
   }
   .fake-crash .road .wrong { position: absolute; bottom: 100%; width: ${100 / BLOCKS * 0.8}%; aspect-ratio: 1; }
@@ -77,6 +93,8 @@
     return name.replace(/\s+v\d+$/i, "").toLowerCase();
   };
 
+  const foundOf = (ch, BD) => (ch === "t" ? "TNT" : nameOf(ch, BD));
+
   // One flat colour for the page, from the level's background: its own hue,
   // but dark enough to read white words on.
   const tint = (ctx, w, h) => {
@@ -93,18 +111,48 @@
   };
   const css3 = (c) => `rgb(${c.join(",")})`;
 
+  // Why it broke: a different silly reason each time, all of them shown before one
+  // comes round again (his ask: like "a cat sat on it", but more of them). Add one
+  // here and it's in the game.
+  //   reason, code: what the page says   fix: what it's doing about it
+  //   stuck: what it says when it can't place the last block
+  //   who: the block or mob that did it, moving about in the corner (how: see the
+  //   crash- animations above); it's also the first thing to jump over (or sends is)
+  //   color: the page's colour and its darker shade
+  const REASONS = [
+    { reason: "a cat sat on it.", code: "CAT_ON_KEYBOARD", fix: "Moving the cat", stuck: "The cat came back.",
+      who: "\u01b1", sends: "\u01b2", how: "breathe", color: ["#1545ad", "#0b2a6e"] },
+    { reason: "a fish swam into the computer.", code: "TOO_WET", fix: "Drying everything", stuck: "It's still wet.",
+      who: "\u01b5", how: "swim", color: ["#0b6478", "#053845"] },
+    { reason: "it got slimed.", code: "STICKY_BUTTONS", fix: "Wiping off the slime", stuck: "Now the cloth is stuck too.",
+      who: "\u01a8", how: "bounce", color: ["#2a6b2c", "#143a16"] },
+    { reason: "it's all tangled up in yarn.", code: "TOO_MANY_KNOTS", fix: "Untangling", stuck: "Oops. Made another knot.",
+      who: "\u01b6", how: "roll", color: ["#8a2459", "#4d0f30"] },
+    { reason: "gravity took the day off.", code: "NO_DOWN_FOUND", fix: "Looking for down", stuck: "It's not up there either.",
+      who: "\u0219", how: "float", color: ["#4a3a94", "#271d57"] },
+    { reason: "somebody pressed the TNT button.", code: "KABOOM", fix: "Sweeping up", stuck: "Who keeps pressing it?!",
+      who: "t", how: "shake", color: ["#8f2d1c", "#501409"] },
+  ];
+  let left = [], before = null;
+  const nextReason = () => {
+    if (!left.length) left = REASONS.filter((x) => x !== before);
+    before = left.splice(Math.floor(Math.random() * left.length), 1)[0];
+    return before;
+  };
+
   // The little game: wrong things pop out of the hole and slide at you, and every
   // one you jump over gets jammed into the road. Everything is in blocks, with
   // x from the left of the road and y up from the top of it.
   const WRONG = ["t", "\u01b2", "\u0219", "\u01b5", "\u0206", "\u01b9", "\u01a8", "\u01b6", "m", "\u01b7"];
   const OUCH = ["Oops. Fixing the fixing.", "That was also the wrong block.", "Have you tried jumping?", "We blame the cat."];
   const RUN_X = 1.5, FALL = 42, JUMP = 12.8, HOP = 7, HOLE = BLOCKS - 1;
-  const play = ({ page, road, you, placed, why, words, btn, block, BD, miniJump }) => {
+  const play = ({ page, road, you, placed, why, words, btn, block, BD, miniJump, who }) => {
     const Art = BD.Art, expected = nameOf(block, BD);
-    let y = 0, vy = 0, x = HOLE - 1, held = false, cut = false, wait = 1.2, wrong = [], jumped = 0, best = 0, ouches = 0, last = performance.now();
+    const order = who ? [who, ...WRONG.filter((ch) => ch !== who)] : WRONG;
+    let y = 0, vy = 0, x = HOLE - 1, held = false, cut = false, wait = 1.2, wrong = [], sent = 0, jumped = 0, best = 0, ouches = 0, last = performance.now();
     const say = (ch) => {
       why.replaceChild(picture(Art.SPRITES[ch]), why.querySelector("canvas"));
-      words.children[1].textContent = `Expected ${expected}. Found ${ch === "t" ? "TNT" : nameOf(ch, BD)}.`;
+      words.children[1].textContent = `Expected ${expected}. Found ${foundOf(ch, BD)}.`;
     };
     const tiles = () => [...road.children].filter((c) => c !== you && !c.classList.contains("wrong"));
     const down = () => {
@@ -150,7 +198,7 @@
       }
       wait -= dt;
       if (wait <= 0) {
-        const ch = WRONG[(jumped + wrong.length + ouches) % WRONG.length], el = picture(Art.SPRITES[ch]);
+        const ch = order[sent++ % order.length], el = picture(Art.SPRITES[ch]);
         el.className = "wrong";
         road.appendChild(el);
         wrong.push({ ch, el, x: HOLE + 0.1 });
@@ -207,9 +255,11 @@
     const sc = scene.getContext("2d"), bc = back.getContext("2d");
     Art.drawBackground(sc, bg, W, H, 0, 15, 0, null);
     const col = tint(sc, W, H);
-    page.style.setProperty("--crash", css3(col.page));
-    page.style.setProperty("--crash-dark", css3(col.dark));
-    bc.fillStyle = css3(col.page);
+    const broke = game ? nextReason() : null;
+    const [main, dark] = broke ? broke.color : [css3(col.page), css3(col.dark)];
+    page.style.setProperty("--crash", main);
+    page.style.setProperty("--crash-dark", dark);
+    bc.fillStyle = main;
     bc.fillRect(0, 0, W, H);
     bc.globalAlpha = 0.2;
     bc.drawImage(scene, 0, 0);
@@ -238,19 +288,26 @@
     road.appendChild(you);
 
     const low = make("div", "low"), why = make("div", "why"), words = make("div");
-    words.append(make("p", null, "Stop code: WRONG_BLOCK"), make("p", null, `Expected ${nameOf(block, BD)}. Found TNT.`));
-    why.append(picture(Art.SPRITES.t), words);
+    words.append(make("p", null, "Stop code: " + (broke ? broke.code : "WRONG_BLOCK")), make("p", null, `Expected ${nameOf(block, BD)}. Found ${foundOf(broke ? broke.who : "t", BD)}.`));
+    why.append(picture(Art.SPRITES[broke ? broke.who : "t"]), words);
     const btn = make("button", null, "Respawn");
     low.append(why, btn);
-    box.append(face, make("h1", null, "Block Dash ran into a block."), make("p", null, "We're putting your level back together."), placed, road, low);
+    box.append(face, make("h1", null, broke ? "Block Dash broke." : "Block Dash ran into a block."),
+      make("p", null, broke ? "Reason: " + broke.reason : "We're putting your level back together."), placed, road, low);
+    if (broke) {
+      const pic = picture(Art.SPRITES[broke.who]);
+      pic.className = "who " + broke.how;
+      box.appendChild(pic);
+    }
     page.appendChild(box);
 
     let n = 0, stopGame = null, soon = 0;
     const stuck = () => {
-      if (game) soon = setTimeout(() => { stopGame = play({ page, road, you, placed, why, words, btn, block, BD, miniJump }); }, 1200);
+      if (game) soon = setTimeout(() => { stopGame = play({ page, road, you, placed, why, words, btn, block, BD, miniJump, who: broke.sends || broke.who }); }, 2400);
     };
     const show = () => {
-      placed.textContent = `${n} / ${BLOCKS} blocks placed`;
+      const done = Math.floor(n * 100 / BLOCKS) + "%";
+      placed.textContent = !broke ? `${n} / ${BLOCKS} blocks placed` : n < BLOCKS - 1 ? `${broke.fix}... ${done}` : `${done}. ${broke.stuck}`;
       [...road.children].forEach((c, i) => { if (c.tagName === "I") c.classList.toggle("next", i === n); });
       you.style.left = `${(Math.max(n - 1, 0) + 0.125) * 100 / BLOCKS}%`;
     };
