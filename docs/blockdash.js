@@ -748,7 +748,47 @@
       (bar || game).getBoundingClientRect().top - 8);
     if (down > 0) scrollBy(0, down);
   };
+  // Drawing by dragging, the same in every editor. A fast drag skips squares, so
+  // the ones in between are filled in, and only the finger that started it draws.
+  //   cellAt(e): the square under the pointer
+  //   start(cell, e): give false if this press isn't the start of a stroke
+  //   draw(cells): the new squares     end(): let go
+  const strokes = (canvas, { cellAt, start, draw, end }) => {
+    let last = null, id = null;
+    canvas.addEventListener("pointerdown", (e) => {
+      if (last) return;
+      const c = cellAt(e);
+      if (start(c, e) === false) return;
+      last = c;
+      id = e.pointerId;
+      if (canvas.setPointerCapture) canvas.setPointerCapture(id);
+      draw([c]);
+    });
+    canvas.addEventListener("pointermove", (e) => {
+      if (!last || e.pointerId !== id) return;
+      const c = cellAt(e), steps = Math.max(Math.abs(c.x - last.x), Math.abs(c.y - last.y));
+      if (!steps) return;
+      const cells = Array.from({ length: steps }, (_, i) => ({
+        x: Math.round(last.x + ((c.x - last.x) * (i + 1)) / steps), y: Math.round(last.y + ((c.y - last.y) * (i + 1)) / steps) }));
+      last = c;
+      draw(cells);
+    });
+    const stop = (e) => {
+      if (!last || (e && e.pointerId !== id)) return;
+      last = id = null;
+      if (end) end();
+    };
+    for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(n, stop);
+    return () => stop(); // to end one early
+  };
+  // The Level Maker saves once a stroke, not once a square. This saves what's
+  // been drawn so far, if you leave in the middle of one.
+  let saveStroke = null;
+  window.addEventListener("pagehide", () => { if (saveStroke) saveStroke(); });
+
   const clear = (screen) => {
+    if (saveStroke) saveStroke();
+    saveStroke = null;
     if (screenNow === "level maker") makerY = scrollY;
     const backToMaker = screen === "level maker" && (screenNow === "test play" || screenNow === "art studio");
     root.innerHTML = "";
@@ -2145,7 +2185,7 @@
     });
   };
   // tall: doors are two blocks tall
-  const storyOpts = () => ({ Art: window.BDArt, look: pickedHero() || "player", tall: (k) => isTall(baseOf(k)) });
+  const storyOpts = () => ({ strokes, Art: window.BDArt, look: pickedHero() || "player", tall: (k) => isTall(baseOf(k)) });
   // the blocks for the movie editor: anything that looks right as a block or a decoration
   const storyBlocks = () => {
     const { tall } = storyOpts();
@@ -4720,9 +4760,6 @@
       commit();
     };
 
-    let painting = false;
-    let lastCell = null;
-
     // The canvas is sized to whatever space it has, so work the cell out from
     // the rendered box rather than a fixed pixel size.
     const cellFrom = (e) => {
@@ -4733,51 +4770,28 @@
       };
     };
 
-    canvas.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      const c = cellFrom(e);
-      if (tool === "pick") {
-        if (c.x < 0 || c.y < 0 || c.x >= img.w || c.y >= img.h) return;
-        const hex = img.px[c.y * img.w + c.x];
-        if (!hex) { toast("That bit is see-through"); return; }
-        setColor(hex, false);
-        return;
-      }
-      if (tool === "fill") { floodFill(c.x, c.y); return; }
-      painting = true;
-      pushUndo();
-      lastCell = c;
-      if (setPx(c.x, c.y)) render();
-      if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
-    });
-
-    canvas.addEventListener("pointermove", (e) => {
-      if (!painting) return;
-      const c = cellFrom(e);
-      if (lastCell && c.x === lastCell.x && c.y === lastCell.y) return;
-      // Fill in the cells a fast drag skipped over, or strokes come out dotty.
-      let changed = false;
-      if (lastCell) {
-        const steps = Math.max(Math.abs(c.x - lastCell.x), Math.abs(c.y - lastCell.y));
-        for (let i = 1; i < steps; i++) {
-          changed = setPx(
-            Math.round(lastCell.x + ((c.x - lastCell.x) * i) / steps),
-            Math.round(lastCell.y + ((c.y - lastCell.y) * i) / steps),
-          ) || changed;
+    strokes(canvas, {
+      cellAt: cellFrom,
+      start: (c, e) => {
+        e.preventDefault();
+        if (tool === "pick") {
+          if (c.x < 0 || c.y < 0 || c.x >= img.w || c.y >= img.h) return false;
+          const hex = img.px[c.y * img.w + c.x];
+          if (!hex) { toast("That bit is see-through"); return false; }
+          setColor(hex, false);
+          return false;
         }
-      }
-      lastCell = c;
-      if (setPx(c.x, c.y) || changed) render();
+        if (tool === "fill") { floodFill(c.x, c.y); return false; }
+        pushUndo();
+        return true;
+      },
+      draw: (cells) => {
+        let changed = false;
+        for (const c of cells) changed = setPx(c.x, c.y) || changed;
+        if (changed) render();
+      },
+      end: () => commit(),
     });
-
-    const endPaint = () => {
-      if (!painting) return;
-      painting = false;
-      lastCell = null;
-      commit();
-    };
-    canvas.addEventListener("pointerup", endPaint);
-    canvas.addEventListener("pointercancel", endPaint);
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
     // ---- drawing the paint grid ----
@@ -5039,6 +5053,20 @@
       window.BDSync.changed();
       window.BDBadges.earn("builder");
     };
+    // while you draw: saved when you let go, and once a second in a long stroke
+    let unsaved = false, savedAt = 0;
+    const saveNow = () => {
+      if (!unsaved) return;
+      unsaved = false;
+      savedAt = Date.now();
+      autosave();
+    };
+    const saveSoon = () => {
+      if (!sid) { autosave(); return; } // (a new level gets its id right away)
+      if (!unsaved) { unsaved = true; savedAt = Date.now(); }
+      else if (Date.now() - savedAt > 1000) { saveNow(); }
+    };
+    saveStroke = saveNow;
     nameInput.oninput = () => { name = nameInput.value; autosave(); };
     const testBtn = el("button", "", "▶ Test");
     testBtn.onclick = () => {
@@ -6324,22 +6352,18 @@
       drawCrack();
       crackPanel.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
     };
-    let crackDrag = false;
-    const crackPixel = (e) => {
-      const r = crackCanvas.getBoundingClientRect();
-      const x = Math.floor(((e.clientX - r.left) / r.width) * 16), y = Math.floor(((e.clientY - r.top) / r.height) * 16);
+    let endCrack = () => {};
+    const crackPixel = ({ x, y }) => {
       if (!crackAt || x < 0 || y < 0 || x > 15 || y > 15) return;
       const k = crackAt.x + "," + crackAt.y;
       const rows = maskRows(k);
       const bit = 1 << (15 - x);
       const gem = (crackAt.x * 16 + x) + "," + (crackAt.y * 16 + y);
       if (crackTool === "mini") {
-        if (!miniOk(sel)) { toast("That block can't be mini. Try a building block, an item, a spike, or a mob"); crackDrag = false; return; }
+        if (!miniOk(sel)) { toast("That block can't be mini. Try a building block, an item, a spike, or a mob"); endCrack(); return; }
         if (tinyMinis[gem] === sel) return;
         tinyMinis[gem] = sel;
-        drawCrack();
-        autosave();
-        render();
+        saveSoon();
         return;
       }
       if (crackTool === "carve") rows[y] |= bit;
@@ -6352,20 +6376,22 @@
         tinyGems = tinyGems.concat(gem);
       }
       setMask(k, rows);
-      drawCrack();
-      autosave();
-      render();
+      saveSoon();
     };
-    crackCanvas.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      crackDrag = crackTool !== "gem";
-      pushUndo(); // one step for the whole drag
-      if (crackCanvas.setPointerCapture) crackCanvas.setPointerCapture(e.pointerId);
-      crackPixel(e);
+    endCrack = strokes(crackCanvas, {
+      cellAt: (e) => {
+        const r = crackCanvas.getBoundingClientRect();
+        return { x: Math.floor(((e.clientX - r.left) / r.width) * 16), y: Math.floor(((e.clientY - r.top) / r.height) * 16) };
+      },
+      start: (c, e) => { e.preventDefault(); pushUndo(); return true; }, // one step for the whole drag
+      draw: (cells) => {
+        for (const c of cells) crackPixel(c);
+        drawCrack();
+        render();
+        if (crackTool === "gem") endCrack(); // (one at a time)
+      },
+      end: () => saveNow(),
     });
-    crackCanvas.addEventListener("pointermove", (e) => { if (crackDrag) crackPixel(e); });
-    crackCanvas.addEventListener("pointerup", () => { crackDrag = false; });
-    crackCanvas.addEventListener("pointercancel", () => { crackDrag = false; });
 
     showErase();
     tools.append(drawBtn, crackBtn, roomBtn, fillBtn, linkBtn, pickBtn, eraseBtn, undoBtn, redoBtn, leftBtn, rightBtn, floorBtn,
@@ -6523,7 +6549,7 @@
           grid[cy + dy][cx + dx] = ch;
           if (want !== undefined) notes[noteKey(cx + dx, cy + dy)] = want;
         }
-        autosave();
+        saveSoon();
         window.BDUsage?.block(sid);
         return true;
       }
@@ -6531,19 +6557,12 @@
         for (const [gx, gy] of miniGroup(grid, cx, cy)) { grid[gy][gx] = AIR; delete notes[noteKey(gx, gy)]; }
       }
       grid[cy][cx] = ch;
-      autosave();
+      saveSoon();
       if (ch !== AIR) window.BDUsage?.block(sid);
       return true;
     };
 
-    const paint = (cx, cy) => {
-      if (setCell(cx, cy)) render();
-    };
-
     // pointer painting
-    let painting = false;
-    let lastCell = null;
-
     const cellFrom = (e) => {
       const rect = canvas.getBoundingClientRect();
       // Measure against the drawn size, not TS: the page may be scaled up on
@@ -6554,54 +6573,43 @@
       };
     };
 
-    canvas.addEventListener("pointerdown", (e) => {
+    // one press: false if it isn't the start of drawing blocks
+    const startPaint = (c, e) => {
       if (mode !== "draw") {
         // a finger scrolls by itself; a mouse needs a hand
         if (e.pointerType === "mouse" && e.button === 0) {
           panFrom = { x: e.clientX, left: wrap.scrollLeft };
           canvas.setPointerCapture(e.pointerId);
         }
-        return;
+        return false;
       }
       e.preventDefault();
-      if (filling) { const c = cellFrom(e); fillFrom(c.x, c.y); return; }
-      if (linking) { const c = cellFrom(e); linkTap(c.x, c.y); return; }
-      if (picking) { const c = cellFrom(e); pickFrom(c.x, c.y); return; }
-      if (crackOn && editing === "tiny") { const c = cellFrom(e); openCrack(c.x, c.y); return; }
-      const c = cellFrom(e);
-      if (baseOf(sel) === "K" && !justLooks() && grid[c.y] && baseOf(grid[c.y][c.x] || AIR) === "K") { editDialog(c.x, c.y); return; }
-      painting = true;
+      if (filling) { fillFrom(c.x, c.y); return false; }
+      if (linking) { linkTap(c.x, c.y); return false; }
+      if (picking) { pickFrom(c.x, c.y); return false; }
+      if (crackOn && editing === "tiny") { openCrack(c.x, c.y); return false; }
+      if (baseOf(sel) === "K" && !justLooks() && grid[c.y] && baseOf(grid[c.y][c.x] || AIR) === "K") { editDialog(c.x, c.y); return false; }
       pushUndo();
-      lastCell = c;
-      paint(c.x, c.y);
       // a new Dialog with no words typed yet: type them now
-      if (baseOf(sel) === "K" && !justLooks() && !dialogText.trim() && grid[c.y] && baseOf(grid[c.y][c.x] || AIR) === "K") { painting = false; editDialog(c.x, c.y); return; }
-      if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
-    });
-
-    canvas.addEventListener("pointermove", (e) => {
-      if (panFrom) { wrap.scrollLeft = panFrom.left - (e.clientX - panFrom.x); return; }
-      if (!painting || mode !== "draw") return;
-      const c = cellFrom(e);
-      if (lastCell && c.x === lastCell.x && c.y === lastCell.y) return;
-      // Pointer events are sampled coarsely — fill in the cells the drag
-      // skipped over, or fast swipes leave gaps.
-      if (lastCell) {
-        const steps = Math.max(Math.abs(c.x - lastCell.x), Math.abs(c.y - lastCell.y));
-        for (let i = 1; i < steps; i++) {
-          setCell(
-            Math.round(lastCell.x + ((c.x - lastCell.x) * i) / steps),
-            Math.round(lastCell.y + ((c.y - lastCell.y) * i) / steps),
-          );
-        }
+      if (baseOf(sel) === "K" && !justLooks() && !dialogText.trim()) {
+        if (setCell(c.x, c.y)) { saveNow(); render(); }
+        if (grid[c.y] && baseOf(grid[c.y][c.x] || AIR) === "K") { editDialog(c.x, c.y); return false; }
       }
-      lastCell = c;
-      paint(c.x, c.y);
+      return true;
+    };
+    strokes(canvas, {
+      cellAt: cellFrom,
+      start: startPaint,
+      draw: (cells) => {
+        let changed = false;
+        for (const c of cells) changed = setCell(c.x, c.y) || changed;
+        if (changed) render();
+      },
+      end: () => saveNow(),
     });
-
-    const endPaint = () => { painting = false; lastCell = null; panFrom = null; };
-    canvas.addEventListener("pointerup", endPaint);
-    canvas.addEventListener("pointercancel", endPaint);
+    // Draw is off: a mouse drags the level along
+    canvas.addEventListener("pointermove", (e) => { if (panFrom) wrap.scrollLeft = panFrom.left - (e.clientX - panFrom.x); });
+    for (const n of ["pointerup", "pointercancel"]) canvas.addEventListener(n, () => { panFrom = null; });
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
     let animT = 0;
@@ -7173,7 +7181,7 @@
     pauseBtn.onclick = () => setPaused(!paused, "button");
     resume.onclick = () => setPaused(false);
 
-    window.BDPhone?.enter(root, { header, panel, msgSlot, padRow, jumpBtn,
+    if (!offPage) window.BDPhone?.enter(root, { header, panel, msgSlot, padRow, jumpBtn,
       hide: [prog, header.querySelector(".play-step"), fullBtn] });
 
     const TS = canvas.height / H; // 45px per block
@@ -7661,7 +7669,7 @@
 
     const stop = () => {
       stopHolds();
-      window.BDPhone?.leave();
+      if (!offPage) window.BDPhone?.leave();
       running = false;
       cancelAnimationFrame(raf);
       if (S.run && endRun(false)) ghostBonus();
@@ -7713,12 +7721,31 @@
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
 
+    // Where on the game's picture a tap is, in canvas pixels, or null if it's
+    // beside the picture: full screen and on phones, the canvas can be wider or
+    // taller than what's drawn in it (object-fit: contain), and it has a border.
+    P.tapAt = (e) => {
+      const r = canvas.getBoundingClientRect();
+      const k = r.width / canvas.offsetWidth || 1; // (the page can be scaled up)
+      const w = canvas.clientWidth * k, h = canvas.clientHeight * k;
+      const scale = Math.min(w / canvas.width, h / canvas.height);
+      if (!(scale > 0)) return null;
+      const x = (e.clientX - r.left - canvas.clientLeft * k - (w - canvas.width * scale) / 2) / scale;
+      const y = (e.clientY - r.top - canvas.clientTop * k - (h - canvas.height * scale) / 2) / scale;
+      return x >= 0 && y >= 0 && x < canvas.width && y < canvas.height ? { x, y } : null;
+    };
+    // and which square of the level that is
+    P.tapSquare = (e) => {
+      const at = P.tapAt(e);
+      return at && { x: Math.floor(S.camX + at.x / TS / S.zoom), y: Math.floor(S.camY + at.y / TS / S.zoom) };
+    };
+
     // a click on a Cat door next to you (inside a box) uses the door instead of jumping
     const clickedDoor = (e) => {
       if (e.currentTarget !== canvas || S.state !== "run") return false;
-      const r = canvas.getBoundingClientRect();
-      const gx = Math.floor(S.camX + ((e.clientX - r.left) / r.width) * canvas.width / TS / S.zoom);
-      const gy = Math.floor(S.camY + ((e.clientY - r.top) / r.height) * canvas.height / TS / S.zoom);
+      const at = P.tapSquare(e);
+      if (!at) return false;
+      const { x: gx, y: gy } = at;
       if (!S.grid[gy] || S.grid[gy][gx] !== CAT_DOOR) return false;
       const near = Math.hypot(S.player.x + PLAYER_W / 2 - (gx + 0.5), S.player.y + PLAYER_H / 2 - (gy + 0.5)) < DOOR_REACH;
       if (!S.box) toast("🚪 Cat doors take you out of a box");
@@ -7732,8 +7759,8 @@
       jumpPointer = e.pointerId;
       if (titleOn()) { skipTitle(); return; }
       if (S.state === "link" && e.currentTarget === canvas) {
-        const r = canvas.getBoundingClientRect();
-        P.clickLink(((e.clientX - r.left) / r.width) * canvas.width, ((e.clientY - r.top) / r.height) * canvas.height);
+        const at = P.tapAt(e);
+        if (at) P.clickLink(at.x, at.y);
         return;
       }
       if (clickedDoor(e)) return;

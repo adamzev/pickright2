@@ -91,9 +91,9 @@ window.BDPlayCreative = (S, P, BD) => {
   // empty (or water) and you're not standing in it. True when it was used.
   const place = (e) => {
     if (S.state !== "run") return false;
-    const r = canvas.getBoundingClientRect();
-    const gx = Math.floor(S.camX + ((e.clientX - r.left) / r.width) * canvas.width / TS / S.zoom);
-    const gy = Math.floor(S.camY + ((e.clientY - r.top) / r.height) * canvas.height / TS / S.zoom);
+    const at = P.tapSquare(e);
+    if (!at) return false; // beside the picture: an ordinary tap (a jump)
+    const { x: gx, y: gy } = at;
     if (!S.grid[gy] || gx < 0 || gx >= S.width) return true;
     const here = S.grid[gy][gx];
     if (here !== AIR && here !== WATER) return true;

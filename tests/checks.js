@@ -189,6 +189,23 @@ check('Linking teleports can be undone',({edit,click,tap,saved})=>{
   click('🔗 Link');tap(5,9);tap(8,9);assert.equal(saved().notes?.['5,9'],'8,9')
   click('↶ Undo');assert.equal(saved().notes?.['5,9'],undefined)
 })
+// ---- drawing ----
+check('A fast drag leaves no gaps, and saves once',({w,g,doc,edit,saved,click})=>{
+  edit(level([]));click('Stone','.pal-item')
+  const c=doc.querySelector('#editor-canvas')
+  c.getBoundingClientRect=()=>({top:0,left:0,width:c.width,height:c.height})
+  let writes=0;const set=w.Storage.prototype.setItem
+  w.Storage.prototype.setItem=function(k,v){if(k==='blockdash_levels_v1')writes++;return set.call(this,k,v)}
+  const send=(type,x)=>c.dispatchEvent(new w.MouseEvent(type,{bubbles:true,clientX:(x+0.5)*36,clientY:5.5*36}))
+  send('pointerdown',2);send('pointermove',21);g.showMenu() // (leaving in the middle still saves)
+  assert.equal(saved().rows[5].slice(2,22),'s'.repeat(20));assert.equal(writes,1)
+})
+check('A picture of a level leaves the phone layout alone',({w,g})=>{
+  let calls=0
+  w.BDPhone.enter=w.BDPhone.leave=()=>{calls++}
+  g.drawOffPage(g.builtinLevels()[0],true)
+  assert.equal(calls,0)
+})
 // ---- pistons ----
 const pushRow=(block,extra)=>level([[5,8,'ȁ'],[6,8,'Ɨ'],[7,8,'ǿ'],[8,8,block]],extra)
 check('Obsidian and Reinforced deepslate can\'t be pushed; stone can',({play})=>{

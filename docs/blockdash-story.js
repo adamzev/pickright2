@@ -334,10 +334,7 @@ window.BDStory = (() => {
     // draw on the picture: see-through blocks go on top of what's there, the
     // eraser takes off the top one first
     let stroke = null;
-    const paint = (e) => {
-      const r = c.getBoundingClientRect();
-      const x = Math.floor((e.clientX - r.left) / r.width * COLS);
-      let y = Math.floor((e.clientY - r.top) / r.height * ROWS);
+    const paint = ({ x, y }) => {
       // rubbing out the top half of a door takes the door
       const foot = block === ERASE && y + 1 < ROWS && cellAt(now[4], blocksOf(id)[now[0]], x, y + 1)[1];
       if (foot && opts.tall(foot)) y++;
@@ -347,11 +344,16 @@ window.BDStory = (() => {
       const solid = (opts.blocks.find((b) => b.key === block) || {}).solid;
       edits[x + "," + y] = block === ERASE ? [on ? under : "", ""] : solid ? [block, ""] : [under, block];
       write(BLOCK_KEY, { ...mine, [now[0]]: edits });
-      refresh();
     };
-    c.addEventListener("pointerdown", (e) => { e.preventDefault(); remember(); stroke = new Set(); c.setPointerCapture(e.pointerId); paint(e); });
-    c.addEventListener("pointermove", (e) => { if (stroke) paint(e); });
-    for (const n of ["pointerup", "pointercancel"]) c.addEventListener(n, () => { stroke = null; });
+    opts.strokes(c, {
+      cellAt: (e) => {
+        const r = c.getBoundingClientRect();
+        return { x: Math.floor((e.clientX - r.left) / r.width * COLS), y: Math.floor((e.clientY - r.top) / r.height * ROWS) };
+      },
+      start: (at, e) => { e.preventDefault(); remember(); stroke = new Set(); return true; },
+      draw: (cells) => { cells.forEach(paint); refresh(); },
+      end: () => { stroke = null; },
+    });
 
     const row = make("div", "story-picks");
     const close = (then) => { window.removeEventListener("keydown", key, true); page.remove(); then(); };
