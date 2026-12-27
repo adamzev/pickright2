@@ -1,6 +1,7 @@
 // The fake crash page (the Fake crash block): the game "ran into a block" and
 // is putting the level back together, one block at a time, and gets stuck on
-// the last one. It's made out of the level you're in: its background, its most
+// the last one. Then the wrong things come out of the hole, and you can jump over
+// them until you press Respawn (his ask: funny, and something to play). It's made out of the level you're in: its background, its most
 // common ground, and you. Respawn goes on to the crash arena.
 (() => {
   "use strict";
@@ -26,6 +27,13 @@
   .fake-crash .road i { box-sizing: border-box; border: 2px dashed transparent; }
   .fake-crash .road i.next { border-color: #fff; }
   .fake-crash .road .you { position: absolute; bottom: 100%; width: ${100 / BLOCKS * 0.75}%; aspect-ratio: auto; }
+  .fake-crash.game { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  .fake-crash.game .road { margin-top: calc(13.5 * var(--u)); }
+  @container (max-height: 420px) { /* a phone on its side: the face moves out of the way */
+    .fake-crash.game .face { position: absolute; right: calc(4 * var(--u)); top: calc(2.5 * var(--u)); margin: 0; }
+    .fake-crash.game .road { margin-top: calc(17 * var(--u)); }
+  }
+  .fake-crash .road .wrong { position: absolute; bottom: 100%; width: ${100 / BLOCKS * 0.8}%; aspect-ratio: 1; }
   .fake-crash .low { display: flex; flex-wrap: wrap; gap: max(calc(1.6 * var(--u)), 10px); align-items: center; justify-content: space-between; }
   .fake-crash .why { display: flex; gap: calc(1.5 * var(--u)); align-items: center; }
   .fake-crash .why canvas { width: max(calc(6 * var(--u)), 28px); image-rendering: pixelated; }
@@ -85,8 +93,104 @@
   };
   const css3 = (c) => `rgb(${c.join(",")})`;
 
-  // opts: rows and looks (the level's squares), bg, hero, BD, onRespawn
-  const start = ({ rows, looks, bg, hero, BD, onRespawn }) => {
+  // The little game: wrong things pop out of the hole and slide at you, and every
+  // one you jump over gets jammed into the road. Everything is in blocks, with
+  // x from the left of the road and y up from the top of it.
+  const WRONG = ["t", "\u01b2", "\u0219", "\u01b5", "\u0206", "\u01b9", "\u01a8", "\u01b6", "m", "\u01b7"];
+  const OUCH = ["Oops. Fixing the fixing.", "That was also the wrong block.", "Have you tried jumping?", "We blame the cat."];
+  const RUN_X = 1.5, FALL = 42, JUMP = 12.8, HOP = 7, HOLE = BLOCKS - 1;
+  const play = ({ page, road, you, placed, why, words, btn, block, BD, miniJump }) => {
+    const Art = BD.Art, expected = nameOf(block, BD);
+    let y = 0, vy = 0, x = HOLE - 1, held = false, cut = false, wait = 1.2, wrong = [], jumped = 0, best = 0, ouches = 0, last = performance.now();
+    const say = (ch) => {
+      why.replaceChild(picture(Art.SPRITES[ch]), why.querySelector("canvas"));
+      words.children[1].textContent = `Expected ${expected}. Found ${ch === "t" ? "TNT" : nameOf(ch, BD)}.`;
+    };
+    const tiles = () => [...road.children].filter((c) => c !== you && !c.classList.contains("wrong"));
+    const down = () => {
+      if (held) return;
+      held = true;
+      if (y === 0) { vy = JUMP; cut = miniJump; }
+    };
+    const up = () => { held = false; };
+    const isJump = (e) => [" ", "ArrowUp", "w", "W"].includes(e.key);
+    // (first in line, and kept from the game behind it; it also stops SPACE pressing Respawn)
+    const onKey = (e) => {
+      if (!isJump(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.type === "keydown") { if (!e.repeat) down(); } else up();
+    };
+    const onPress = (e) => { if (!btn.contains(e.target)) down(); };
+    const listen = (how) => {
+      for (const k of ["keydown", "keyup"]) window[how](k, onKey, true);
+      for (const k of ["pointerup", "pointercancel", "blur"]) window[how](k, up);
+    };
+    listen("addEventListener");
+    page.addEventListener("pointerdown", onPress);
+    placed.textContent = "Uh oh. The wrong blocks got out! Jump!";
+
+    const hit = () => {
+      for (const w of wrong) w.el.remove();
+      wrong = [];
+      // the road is put right again
+      tiles().slice(0, HOLE).forEach((c) => road.replaceChild(picture(Art.SPRITES[block]), c));
+      placed.textContent = `${OUCH[ouches++ % OUCH.length]} You jumped ${jumped}. Best: ${best}`;
+      jumped = 0;
+      wait = 1.4;
+      window.BDMusic.sfx("thud");
+    };
+    const step = (dt) => {
+      if (x > RUN_X) x = Math.max(RUN_X, x - 14 * dt); // back to the start of the road first
+      if (cut && !held && vy > 0 && y >= 0.7) { vy = Math.min(vy, HOP); cut = false; }
+      if (y > 0 || vy > 0) {
+        y += vy * dt;
+        vy -= FALL * dt;
+        if (y <= 0) { y = vy = 0; cut = false; }
+      }
+      wait -= dt;
+      if (wait <= 0) {
+        const ch = WRONG[(jumped + wrong.length + ouches) % WRONG.length], el = picture(Art.SPRITES[ch]);
+        el.className = "wrong";
+        road.appendChild(el);
+        wrong.push({ ch, el, x: HOLE + 0.1 });
+        say(ch);
+        wait = Math.max(0.85, 1.7 - jumped * 0.05) + Math.random() * 0.7;
+      }
+      const speed = Math.min(12, 6 + jumped * 0.3);
+      for (const w of wrong) {
+        w.x -= speed * dt;
+        // (0.75 is how wide you are, 0.8 how wide they are, with a bit let off all round)
+        if (w.x < x + 0.6 && w.x + 0.65 > x && y < 0.6) { hit(); return; }
+        if (w.x + 0.8 < x) {
+          w.gone = true;
+          w.el.remove();
+          best = Math.max(best, ++jumped);
+          // a different square each time, until the whole road is wrong
+          road.replaceChild(picture(Art.SPRITES[w.ch]), tiles()[(jumped * 4) % HOLE]);
+          placed.textContent = `${jumped} wrong block${jumped === 1 ? "" : "s"} jumped, and now ${jumped === 1 ? "it's" : "they're"} stuck in your level`;
+        }
+      }
+      wrong = wrong.filter((w) => !w.gone);
+    };
+    const frame = (now) => {
+      if (!page.isConnected) { stop(); return; }
+      let dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+      last = now;
+      for (; dt > 0; dt -= 1 / 120) step(Math.min(dt, 1 / 120));
+      you.style.left = `${x * 100 / BLOCKS}%`;
+      you.style.transform = `translateY(${-y / 0.75 * 100 * you.width / you.height}%)`;
+      for (const w of wrong) w.el.style.left = `${w.x * 100 / BLOCKS}%`;
+      requestAnimationFrame(frame);
+    };
+    const stop = () => listen("removeEventListener");
+    requestAnimationFrame(frame);
+    return stop;
+  };
+
+  // opts: rows and looks (the level's squares), bg, hero, BD, onRespawn, and
+  // game: play while you wait (miniJump: with little hops)
+  const start = ({ rows, looks, bg, hero, BD, onRespawn, game, miniJump }) => {
     if (!styled) {
       const st = make("style");
       st.textContent = css;
@@ -94,7 +198,7 @@
       styled = true;
     }
     const Art = BD.Art, block = ground(rows, looks, BD);
-    const page = make("div", "fake-crash");
+    const page = make("div", game ? "fake-crash game" : "fake-crash");
 
     // the level's own background, faint and torn sideways, like a stuck picture
     const W = 320, H = 180, scene = make("canvas"), back = make("canvas");
@@ -141,7 +245,10 @@
     box.append(face, make("h1", null, "Block Dash ran into a block."), make("p", null, "We're putting your level back together."), placed, road, low);
     page.appendChild(box);
 
-    let n = 0;
+    let n = 0, stopGame = null, soon = 0;
+    const stuck = () => {
+      if (game) soon = setTimeout(() => { stopGame = play({ page, road, you, placed, why, words, btn, block, BD, miniJump }); }, 1200);
+    };
     const show = () => {
       placed.textContent = `${n} / ${BLOCKS} blocks placed`;
       [...road.children].forEach((c, i) => { if (c.tagName === "I") c.classList.toggle("next", i === n); });
@@ -152,11 +259,12 @@
     // the last one never goes in
     if (window.BDEffects.calm()) while (n < BLOCKS - 1) place();
     const timer = n < BLOCKS - 1 ? setInterval(() => {
-      if (!page.isConnected || n >= BLOCKS - 1) { clearInterval(timer); return; }
+      if (!page.isConnected || n >= BLOCKS - 1) { clearInterval(timer); if (page.isConnected) stuck(); return; }
       place();
     }, STEP_MS) : null;
+    if (!timer) stuck();
 
-    btn.onclick = () => { clearInterval(timer); page.remove(); onRespawn(); };
+    btn.onclick = () => { clearInterval(timer); clearTimeout(soon); if (stopGame) stopGame(); page.remove(); onRespawn(); };
     document.body.appendChild(page);
   };
 

@@ -88,7 +88,7 @@ window.BDPlayLife = (S, P, BD) => {
     S.holding = false;
     window.BDMusic.level(null);
     window.BDCrashPage.start({
-      rows: S.template, looks: S.looks, bg: S.bgNow || BD.bgOf(level), hero: P.hero, BD,
+      rows: S.template, looks: S.looks, bg: S.bgNow || BD.bgOf(level), hero: P.hero, BD, game: P.crashGame, miniJump: P.miniJump,
       onRespawn: () => {
         window.BDMusic.level(musicOf(level));
         S.state = "run";

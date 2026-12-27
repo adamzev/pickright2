@@ -11,8 +11,9 @@ window.BDFeatures = (() => {
   const ON = {
     miniJump: true,
     fireworks: true,
+    crashGame: true,
   };
-  const NAMES = { miniJump: "🦖 Mini jumps", fireworks: "🎆 Fireworks after a level" };
+  const NAMES = { miniJump: "🦖 Mini jumps", fireworks: "🎆 Fireworks after a level", crashGame: "💥 Crash page game" };
   const KEY = "blockdash_features";
   const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const mine = () => {

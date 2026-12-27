@@ -7302,6 +7302,7 @@
     P.armFixed = prankDeal() !== "kept"; // (his dad chose "fixed", so that's how it is until someone picks "kept")
     // what his dad won in the deal, each with its admin switch (blockdash-features.js)
     P.miniJump = P.armFixed && window.BDFeatures.on("miniJump");
+    P.crashGame = P.armFixed && window.BDFeatures.on("crashGame");
     P.fireworks = P.armFixed && window.BDFeatures.on("fireworks");
     if (prankOn() && !offPage && !level.endless && !level.daily && !level.onWin && !creative().on) {
       S.prank = true;
