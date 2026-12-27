@@ -3,9 +3,11 @@
 // with Hotbar and a computer with Side by side.
 //   Classic:      the Level Maker as it always was.
 //   Side by side: the blocks in a column next to the level (the column can be
-//                 hidden to see more of the level). Settings behind a button.
+//                 hidden to see more of the level).
 //   Hotbar:       the level first, with your last 8 blocks under it and the
-//                 rest behind "More blocks". Settings behind a button.
+//                 rest behind "More blocks".
+// In those two the settings are always out (his pick: no Settings button), and
+// what you're editing (Level, Background, Boss arena...) sits right above the level.
 // On localhost only, there's also the cursed one (the old "Build on top"),
 // which turns every colour inside out.
 (() => {
@@ -39,7 +41,6 @@
   const HOTBAR_SIZE = 8;
   // what a brand new hotbar starts with: grass, stone, erase, spike, lava, diamond, End, save point
   const HOTBAR_START = ["g", "s", "X", "A", "L", "d", "E", "C"];
-  let settingsOpen = false;
 
   const css = `
     /* wider for Side by side; the side padding keeps ← Levels clear of the mute button */
@@ -59,7 +60,11 @@
     .lay-two > .row { margin-top: 0 !important; }
     .lay-two > .lay-wide { grid-column: 1 / -1; }
     @media (max-width: 600px) { .lay-two { grid-template-columns: 1fr; } }
-    .lay-settings { margin-top: 4px; }
+    .lay-settings { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 8px; align-items: center; position: relative; }
+    /* (static: the lists that pop out get the whole width of the panel, not just their row) */
+    .lay-settings > .row { margin-top: 0 !important; position: static !important; }
+    .lay-settings > .lay-wide { flex: 1 0 100%; }
+    .lay-edit { margin: 0 0 8px !important; }
     /* on a phone the level's name gets a line of its own, or you only see "My" */
     @media (max-width: 600px) { .lay-name > input[type="text"] { flex: 1 0 100% !important; width: 100%; max-width: none !important; } }
     .lay-hotbar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: stretch; }
@@ -99,23 +104,22 @@
     p.header.insertAdjacentElement("afterend", sw);
     if (layout === "default") return;
 
-    // ---- settings: tucked behind a button, or in two columns (cursed) ----
+    // ---- settings: always out, or in two columns (cursed) ----
+    const [emoji, bg, hero, music, edit] = p.settingsRows;
     if (layout === "cursed") {
       // short settings two to a row; Player look is wide, so it gets a row of its own
-      const [emoji, bg, hero, music, edit] = p.settingsRows;
       const two = el("div", "lay-two");
       hero.classList.add("lay-wide");
       two.append(emoji, bg, music, edit, hero);
       p.namePanel.appendChild(two);
     } else {
       const box = el("div", "lay-settings");
-      box.append(...p.settingsRows);
+      hero.classList.add("lay-wide");
+      box.append(bg, music, emoji, hero);
       p.namePanel.appendChild(box);
-      const btn = el("button", "small", "");
-      const show = () => { box.hidden = !settingsOpen; btn.textContent = "⚙ Settings " + (settingsOpen ? "▴" : "▾"); };
-      btn.onclick = () => { settingsOpen = !settingsOpen; show(); };
-      show();
-      p.nameRow.insertBefore(btn, p.savedLabel);
+      // the boss arenas and other places: on top of the level they change
+      edit.classList.add("lay-edit");
+      p.gridPanel.insertBefore(edit, p.gridPanel.firstChild);
     }
 
     // which block is picked right now (a "▾" item opens a tray, so it isn't one block)
@@ -170,7 +174,7 @@
       // ---- Hotbar: the level first, your last blocks under it, the rest behind "More" ----
       p.root.insertBefore(p.gridPanel, p.palPanel);
       const hotbar = el("div", "lay-hotbar");
-      p.gridPanel.insertBefore(hotbar, p.gridPanel.children[1] || null);
+      p.gridPanel.insertBefore(hotbar, p.gridPanel.querySelector(".grid-wrap").nextSibling);
       const more = el("button", "small lay-more", "");
       let open = false;
       const showPal = () => {
