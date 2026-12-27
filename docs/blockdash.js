@@ -108,6 +108,8 @@
     "\u01ac": { name: "Up elevator (short)", solid: true },
     "\u01ad": { name: "Background change", hidden: true },
     "\u0211": { name: "Lag", hidden: true },
+    "\u0225": { name: "Cool fall", hidden: true },
+    "\u0226": { name: "New area", hidden: true }, // says the area's name on an unlock screen (blockdash-areas.js)
     "\u0221": { name: "Glitchy link" }, // click it and you're in the code (blockdash-play-code.js)
     "\u0222": { name: "Computer screen" }, // says a secret code, glitches and shuts down (drawScreen)
     "\u0223": { name: "Secret code screen" }, // ends the level: the code un-technofies the world (blockdash-play-untech.js)
@@ -317,6 +319,14 @@
   const CUTSCENE = "\u0220";
   const LINK = "\u0221", LINK_W = 8; // how many blocks wide it is
   const LAG = "\u0211"; // the game pretends to lag for a few seconds
+  // Cool fall (his idea): touch it and from then on you fall with your
+  // hands in the air. Only
+  // looks: how you move stays exactly the same.
+  const COOL_FALL = "\u0225";
+  // New area unlocked (his idea): blockdash-areas.js shows the name you typed on it
+  const NEW_AREA = "\u0226";
+  // the blocks you type words on, and what they say until you do
+  const WORDS = { K: "Hello!", [NEW_AREA]: "Secret place" };
   const GLITCH_END = "\u01ef";
   // The Sift: the Deep Dark portal takes you to the level's Sift dimension; its
   // Sift portal brings you back, just past the Deep Dark portal. Souls float
@@ -490,7 +500,7 @@
     beach: ["🏖 Beach", [SAND, SANDSTONE, CACTUS, MAGMA, WATER]],
     ice: ["🧊 Ice", [ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE]],
     // the newest blocks: when new ones are added, put them here and take the oldest out
-    new: ["🆕 New", [SCREEN, CODE_SCREEN, ...LIMINAL, ...LIMINAL_DECOR, LINK, CUTSCENE, LAG, CODE0, POTION, GROW_POTION, FLY_CAT]],
+    new: ["🆕 New", [NEW_AREA, COOL_FALL, SCREEN, CODE_SCREEN, ...LIMINAL, ...LIMINAL_DECOR, LINK, CUTSCENE, LAG, CODE0, POTION, GROW_POTION, FLY_CAT]],
   };
   // Texture packs (his idea): each theme is a pack you tick to get its blocks.
   // Everything else is the Default pack, always there. So are these, which
@@ -506,13 +516,13 @@
     end: ["watcherClosed", "frameOn", "enderBullet"],
     castle: [CHEST_OPEN, FLIPPED],
   };
-  const PLAYER_ART = ["player", "playerGalaxy", "playerMowMow", "armorSuit", "armorCat", "wingsWorn", "swordStone", "swordIron", "swordDiamond", "shield"];
+  const PLAYER_ART = ["player", "playerSide", "playerGalaxy", "playerMowMow", "armorSuit", "armorCat", "wingsWorn", "swordStone", "swordIron", "swordDiamond", "shield"];
   const MOB_ART = ["W", "watcherClosed", "Y", "V", "Q", "N", ...CRITTERS, FLY_CAT, SOUL, "catWalk2", "catScared", "flyCat2", "vacuumLow", "vacuumHandleDown",
     "blaze", "zombie", "boss", "dragon", "galaxyMonster"];
   // The background layer: blocks drawn darker behind the level, just for
   // looks. Nothing in it is solid or does anything. The foreground layer (his
   // idea) is the opposite: in front of the level and of you. These can't go in either.
-  const BACK_HIDE = "PKOMhCGE" + CRASH + CUTSCENE + LINK + CODE_SCREEN;
+  const BACK_HIDE = "PKOMhCGE" + NEW_AREA + CRASH + CUTSCENE + LINK + CODE_SCREEN;
   const BLOCK_STEP = 0.06; // seconds for a pushed, shoved or dropping block to move one square
   const GALAXY_KEY = "blockdash_galaxy"; // "1" once you've escaped: armor and the skin are yours
   const galaxyWon = () => {
@@ -550,7 +560,7 @@
   const MEGA_PICK = "~"; // likewise, the palette button that opens the mega blocks
 
   const PALETTE = ["g", "s", "p", "n", "k", "e", "m", "t", "T", "h", "A", "L", "U", "D", "F", "S", "Z",
-    "W", "Y", "V", "Q", "N", "I", "C", "d", "+", "$", "@", "r", "9", "o", "H", "R", "b", "%", "w", "f", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "E", "G", "J", "B", IRON, GLITCH_STONE, GLITCH_IRON, WATER, CRASH, CODE0, GLITCH_END, DEEP_PORTAL, SIFT_PORTAL, ...SIFT_BLOCKS, SOUL, TELEPORT, ELEVATOR, LIFT, ELEV_DOOR, UP_DOOR, UP_LIFT, UP_LIFT_SHORT, BG_CHANGE, MINIGAME, CAT_BED, SCRATCH_POST, WALL_JUMP, NINE_LIVES, FISH, YARN, CAT_LEAVES, BOX, CATNIP, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, ...SHINY_BLOCKS, CAT_DOOR, ...TREE_PARTS, VOID, HARM_VOID, FAN, CASTLE_WALL, BATTLEMENTS, ...CONCRETES, CHEST, PLAT_SIDE, PLAT_UPDOWN, FLIP, COBWEB, SAND, SANDSTONE, MAGMA, CACTUS, ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE, ...LIMINAL, REINFORCED, "\u01fb", SCULK, SCULK_SENSOR, APPLE_DETECTOR, GOLD_APPLE, PISTON, RED_ENERGY, ...CRITTERS, FLY_CAT, POTION, GROW_POTION, PUSH, SHOVE, ENTER, ...WIRES, BUTTON, LEVER, LAMP, ZOMBIE_TRAP, ...DECOR, ...DOORS, KEY, "P", ERASER];
+    "W", "Y", "V", "Q", "N", "I", "C", "d", "+", "$", "@", "r", "9", "o", "H", "R", "b", "%", "w", "f", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "E", "G", "J", "B", IRON, GLITCH_STONE, GLITCH_IRON, WATER, CRASH, CODE0, GLITCH_END, DEEP_PORTAL, SIFT_PORTAL, ...SIFT_BLOCKS, SOUL, TELEPORT, ELEVATOR, LIFT, ELEV_DOOR, UP_DOOR, UP_LIFT, UP_LIFT_SHORT, BG_CHANGE, COOL_FALL, NEW_AREA, MINIGAME, CAT_BED, SCRATCH_POST, WALL_JUMP, NINE_LIVES, FISH, YARN, CAT_LEAVES, BOX, CATNIP, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, ...SHINY_BLOCKS, CAT_DOOR, ...TREE_PARTS, VOID, HARM_VOID, FAN, CASTLE_WALL, BATTLEMENTS, ...CONCRETES, CHEST, PLAT_SIDE, PLAT_UPDOWN, FLIP, COBWEB, SAND, SANDSTONE, MAGMA, CACTUS, ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE, ...LIMINAL, REINFORCED, "\u01fb", SCULK, SCULK_SENSOR, APPLE_DETECTOR, GOLD_APPLE, PISTON, RED_ENERGY, ...CRITTERS, FLY_CAT, POTION, GROW_POTION, PUSH, SHOVE, ENTER, ...WIRES, BUTTON, LEVER, LAMP, ZOMBIE_TRAP, ...DECOR, ...DOORS, KEY, "P", ERASER];
 
   // The boss arena is drawn in the same editor as the level, with a slightly
   // different set of blocks: no portals or save points in the arena, and Boss
@@ -1304,15 +1314,15 @@
     { key: "plains", group: "boss", emoji: "🌾", name: "Plains arena", field: "plains", share: "pl", portals: [ZOMBIE_TRAP],
       build: (rows) => plainsGrid(rows), hide: () => PLAINS_HIDE, bgNote: "The plains always have the Overworld sky" },
     { key: "mini", group: "dimension", emoji: "🕹️", name: "Mini game arena", field: "mini", share: "mg", portals: [MINIGAME],
-      build: (rows) => miniArenaGrid(rows), hide: () => PLAINS_HIDE + "KO" + LAG, bgNote: "The mini game picks its own sky: night for lasers, space for meteors" },
+      build: (rows) => miniArenaGrid(rows), hide: () => PLAINS_HIDE + "KO" + LAG + NEW_AREA, bgNote: "The mini game picks its own sky: night for lasers, space for meteors" },
     { key: "box", group: "place", emoji: "📦", name: "Box arena", field: "box", share: "bx", portals: [BOX],
       build: (rows) => boxArenaGrid(rows), hide: () => PLAINS_HIDE + BOX, bgNote: "The Box arena is always inside a cardboard box" },
     { key: "vac", group: "place", emoji: "🌀", name: "Inside the vacuum", field: "vac", share: "vc", portals: [VACUUM],
-      build: (rows) => vacInsideGrid(rows), hide: () => PLAINS_HIDE + "KO" + LAG + BOX + VACUUM + "P", bgNote: "Inside the vacuum always looks like inside the vacuum" },
+      build: (rows) => vacInsideGrid(rows), hide: () => PLAINS_HIDE + "KO" + LAG + NEW_AREA + BOX + VACUUM + "P", bgNote: "Inside the vacuum always looks like inside the vacuum" },
     { key: "sift", group: "dimension", emoji: "🌸", name: "The Sift", field: "sift", share: "sf", portals: [DEEP_PORTAL],
       build: (rows) => siftArenaGrid(rows), hide: () => PLAINS_HIDE + BOX + DEEP_PORTAL, bgNote: "The Sift always has its turquoise sky", long: true, tall: true },
     { key: "tiny", group: "place", emoji: "🧪", name: "Tiny arena", field: "tiny", share: "ty", portals: [POTION],
-      build: (rows) => tinyArenaGrid(rows), hide: () => PLAINS_HIDE.replace(GROW_POTION, "") + "KO" + LAG + BOX + POTION, bgNote: "The Tiny arena's sky is the giant world itself" },
+      build: (rows) => tinyArenaGrid(rows), hide: () => PLAINS_HIDE.replace(GROW_POTION, "") + "KO" + LAG + NEW_AREA + BOX + POTION, bgNote: "The Tiny arena's sky is the giant world itself" },
   ];
   // A level can have more than one of each boss fight (his design): every
   // Boss portal, Fake crash and Zombie trap you put in gets its own arena.
@@ -1836,6 +1846,7 @@
       const [x, y] = k.split(",").map(Number);
       const ch = baseOf(rows[y] && rows[y][x]);
       if (ch === "K" && typeof v === "string" && v.trim()) out[k] = v.slice(0, 200);
+      else if (ch === NEW_AREA && typeof v === "string" && v.trim()) out[k] = v.trim().slice(0, window.BDAreas.MAX);
       else if (ch === "O" && +v > 0) out[k] = clamp(+v, STOP_MIN, 30);
       else if (ch === LAG && +v > 0) out[k] = clamp(+v, 0.5, 10);
       else if (ch === "C" && Number.isInteger(+v) && +v >= 1 && +v < SAVE_ALL) out[k] = +v; // which modes it's for
@@ -2221,7 +2232,7 @@
       const say = el("p", "group-lock");
       say.textContent = lockWords(levels, i);
       list.appendChild(say);
-    } else if (levels[i] && window.BDStory.has(levels[i].statId)) {
+    } else if (levels[i] && window.BDStory.has(levels[i].statId)) { // (it goes on into its level)
       const row = el("div", "group-lock"), again = el("button", "small", "▶ Watch the story");
       again.onclick = () => watchStory(levels[i].statId, () => playSeries(levels, i, 0, () => showMenu())); // and on into its level (his ask)
       row.appendChild(again);
@@ -2394,6 +2405,9 @@
   };
 
   const FEEDBACK_KINDS = [["idea", "💡 Idea"], ["broken", "🐛 Something's broken"], ["love", "❤️ I love this"]];
+  // only when the game isn't in English. The backend knows three kinds, so it's
+  // sent as "broken" with [translation ja] in front of the words.
+  const WORDS_KIND = ["words", "💬 Translation"];
   const kindIcon = (k) => ({ idea: "💡", broken: "🐛", love: "❤️" }[k] || "💬");
 
   const SEND_TROUBLE = {
@@ -2402,7 +2416,7 @@
     "full-today": "Lots of notes today! Saved here; try sending again tomorrow.",
     offline: "Couldn't send it right now. It's saved here.",
   };
-  const showFeedback = (justSent) => {
+  const showFeedback = (justSent, startKind = "idea") => {
     window.BDStats?.screen("feedback");
     clear("feedback");
     const head = el("div", "row");
@@ -2415,24 +2429,32 @@
 
     const panel = el("div", "panel");
     panel.appendChild(el("h2", null, "What's your idea or problem?"));
-    let kind = "idea";
+    let kind = startKind;
+    const asks = window.BDLang.lang === "en" ? FEEDBACK_KINDS : [...FEEDBACK_KINDS, WORDS_KIND];
     const kinds = el("div", "row tight");
     kinds.style.marginBottom = "8px";
-    const kindBtns = FEEDBACK_KINDS.map(([k, label]) => {
+    const kindBtns = asks.map(([k, label]) => {
       const b = el("button", "small" + (k === kind ? " green" : ""), label);
-      b.onclick = () => { kind = k; kindBtns.forEach((x, i) => x.classList.toggle("green", FEEDBACK_KINDS[i][0] === k)); };
+      b.onclick = () => { kind = k; kindBtns.forEach((x, i) => x.classList.toggle("green", asks[i][0] === k)); showAsk(); };
       kinds.appendChild(b);
       return b;
     });
     panel.appendChild(kinds);
     const ta = el("textarea");
     ta.rows = 4;
-    ta.maxLength = 1000;
-    ta.placeholder = "Type it here…";
+    ta.maxLength = 980; // (1000, with room for [translation ja])
+    // many players are kids: nothing that says who they are. (A country is fine
+    // for a translation: Spain and Mexico use different words.)
+    const keepOut = el("p", "hint");
+    const showAsk = () => {
+      const words = kind === "words";
+      ta.placeholder = words ? "What didn't sound right? How would you say it?" : "Type it here…";
+      keepOut.textContent = words ? "You can say which country's words you use. Please don't write your name, age, address or town." : "Please don't write your name, age or where you live.";
+    };
+    showAsk();
     ta.style.width = "100%";
     panel.appendChild(ta);
-    // many players are kids: nothing that says who they are
-    panel.appendChild(el("p", "hint", "Please don't write your name, age or where you live."));
+    panel.appendChild(keepOut);
     // the robot check and the hidden box bots fill in
     const check = el("div");
     panel.appendChild(check);
@@ -2447,7 +2469,7 @@
       if (!text) { toast("Type something first!"); return; }
       send.disabled = true;
       status.textContent = "Sending…";
-      const result = fb && window.BDFeedback.on() ? await fb.send({ kind, text }) : "local";
+      const result = fb && window.BDFeedback.on() ? await fb.send(kind === "words" ? { kind: "broken", text: `[translation ${window.BDLang.lang}] ${text}` } : { kind, text }) : "local";
       send.disabled = false;
       // a note with a web address goes nowhere: let them fix it first
       if (result === "no-links") { status.textContent = SEND_TROUBLE[result]; return; }
@@ -3105,7 +3127,11 @@
     row.appendChild(el("span", "mode-label", "Mode:"));
     for (const [key, m] of Object.entries(MODES)) {
       const b = el("button", "small" + (key === modeNow() ? " green" : ""), m.name);
-      b.onclick = () => { setMode(key); window.BDStats?.tap("mode", key); showMenu(); };
+      b.onclick = () => {
+        setMode(key);
+        window.BDStats?.tap("mode", key);
+        showMenu();
+      };
       row.appendChild(b);
     }
     return row;
@@ -3715,15 +3741,17 @@
     // Shown once notes can reach Adam (on the real site, with the robot
     // check set up). Add ?feedback to the address to see it anyway: then
     // notes only save in this browser.
-    if ((window.BDFeedback && window.BDFeedback.on()) || new URLSearchParams(location.search).has("feedback")) {
+    const canTell = (window.BDFeedback && window.BDFeedback.on()) || new URLSearchParams(location.search).has("feedback");
+    if (canTell) {
       const fb = el("button", "small", "📬 Feedback");
       fb.onclick = () => showFeedback();
       head.appendChild(fb);
     }
     const home = el("a", "btn small", "← Home");
     home.href = "index.html";
-    head.appendChild(home);
-    root.append(head, menuNav(tab));
+    head.append(home, window.BDLang.picker());
+    const langNote = window.BDLang.note(canTell ? () => showFeedback(false, "words") : null);
+    root.append(head, menuNav(tab), ...(langNote ? [langNote] : []));
   };
   const menuNav = (tab) => {
     const nav = el("nav", "menu-nav");
@@ -3879,6 +3907,11 @@
       const q = levelSearch.value.trim().toLowerCase();
       if (window.BDSync.typed(q)) return; // ☁ the phrase that opens syncing
       // secret: searching "cool cat" unlocks Creative mode
+      if (LOCAL && q === "admin") { // features that can be switched off: only on this computer
+        levelSearch.value = "";
+        window.BDFeatures.panel();
+        return;
+      }
       if (q.replace(/\s+/g, " ") === "cool cat" && !creative().unlocked) {
         setCreative({ unlocked: true, on: true });
         levelSearch.value = "";
@@ -5588,7 +5621,7 @@
     const ITEMS = ["d", "b", "w", POTION, GROW_POTION, "f", "r", "o", "9", "$", "+", "@", "%", KEY, FISH, YARN, CATNIP, WALL_JUMP, NINE_LIVES, CHEST, GOLD_APPLE];
     const MACHINES = [ELEVATOR, LIFT, ELEV_DOOR, UP_LIFT, UP_LIFT_SHORT, UP_DOOR, PUSH, SHOVE, ...WIRES, BUTTON, LEVER, LAMP,
       PLAT_SIDE, PLAT_UPDOWN, TELEPORT, ...DOORS, "I", "m", "0", CAT_BED, SCRATCH_POST, CAT_LEAVES, "\u01c6", "\u01ca", "\u01cb", APPLE_DETECTOR, PISTON, RED_ENERGY];
-    const SPECIAL = ["P", "E", "C", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "G", "R", "H", "J", BG_CHANGE, MINIGAME, BOX, CAT_DOOR, ZOMBIE_TRAP, ENTER, FAN, CRASH, GLITCH_END, ESSENCE, DEEP_PORTAL, SIFT_PORTAL, SCULK_SENSOR, CODE0];
+    const SPECIAL = ["P", "E", "C", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "G", "R", "H", "J", BG_CHANGE, COOL_FALL, NEW_AREA, MINIGAME, BOX, CAT_DOOR, ZOMBIE_TRAP, ENTER, FAN, CRASH, GLITCH_END, ESSENCE, DEEP_PORTAL, SIFT_PORTAL, SCULK_SENSOR, CODE0];
     // Texture packs: tick one to get its blocks (THEMES and PACKS are up top)
     const PACKS_KEY = "blockdash_packs"; // the ticked ones, for every level
     let packsOn = [];
@@ -5747,13 +5780,23 @@
     // while you're changing one it's right under the level
     const dialogRow = el("div", "row tight dialog-row");
     dialogRow.hidden = true;
-    const putDialogBox = (where) => where.append(el("span", "hint", "Says:"), dialogInput, dialogHint);
+    // (the New area block uses it too, for the area's name)
+    const wordsKind = () => (dialogAt ? dialogAt.kind : baseOf(sel));
+    const putDialogBox = (where) => {
+      const area = wordsKind() === NEW_AREA;
+      dialogInput.maxLength = area ? window.BDAreas.MAX : 200;
+      dialogInput.placeholder = area ? "What's this place called?" : "What should it say?";
+      where.append(el("span", "hint", area ? "Area name:" : "Says:"), dialogInput, dialogHint);
+    };
     const showDialogHint = () => {
-      dialogHint.textContent = dialogAt ? "The one with the yellow frame. It saves as you type." : "Tap the grid, then type. Tap a Dialog to change its words.";
+      dialogHint.textContent = dialogAt ? "The one with the yellow frame. It saves as you type." : (wordsKind() === NEW_AREA
+        ? "Tap the grid, then type. Players unlock it when they touch it. Tap one to change its name."
+        : "Tap the grid, then type. Tap a Dialog to change its words.");
     };
     const editDialog = (x, y) => {
-      dialogText = dialogInput.value = String(notes[noteKey(x, y)] || "Hello!");
-      dialogAt = { x, y, changed: false };
+      const kind = baseOf(grid[y][x]);
+      dialogText = dialogInput.value = String(notes[noteKey(x, y)] || WORDS[kind]);
+      dialogAt = { x, y, kind, changed: false };
       showDialogHint();
       optRow.replaceChildren();
       dialogRow.replaceChildren();
@@ -5761,7 +5804,7 @@
       dialogRow.hidden = false;
       render(); // (it gets a yellow frame)
       dialogInput.focus({ preventScroll: true });
-      if (dialogText === "Hello!") dialogInput.select();
+      if (dialogText === WORDS[kind]) dialogInput.select();
     };
     const doneDialog = () => {
       if (!dialogAt) return;
@@ -5770,20 +5813,20 @@
       showDialogHint();
       dialogRow.replaceChildren();
       dialogRow.hidden = true;
-      if (baseOf(sel) === "K") { optRow.replaceChildren(); putDialogBox(optRow); }
+      if (WORDS[baseOf(sel)]) { optRow.replaceChildren(); putDialogBox(optRow); }
     };
     dialogInput.oninput = () => {
       dialogText = dialogInput.value;
       if (!dialogAt) return;
-      const { x, y, changed } = dialogAt;
-      if (!grid[y] || baseOf(grid[y][x]) !== "K") { doneDialog(); return; }
+      const { x, y, kind, changed } = dialogAt;
+      if (!grid[y] || baseOf(grid[y][x]) !== kind) { doneDialog(); return; }
       if (!changed) { // one undo step for the whole change
         const at = dialogAt;
         dialogAt = null; // (so the undo step doesn't end the change)
         pushUndo();
         dialogAt = { ...at, changed: true };
       }
-      notes[noteKey(x, y)] = dialogText.trim() || "Hello!";
+      notes[noteKey(x, y)] = dialogText.trim() || WORDS[kind];
       autosave();
       render();
     };
@@ -5841,7 +5884,7 @@
           el("span", "hint", "Pick, then tap the grid. Tap one again to turn it."));
         return;
       }
-      optRow.style.display = kind === "O" || kind === LAG || kind === "K" || kind === UP_LIFT_SHORT || kind === BG_CHANGE ? "" : "none";
+      optRow.style.display = kind === "O" || kind === LAG || WORDS[kind] || kind === UP_LIFT_SHORT || kind === BG_CHANGE ? "" : "none";
       if (kind === MINIGAME) {
         optRow.style.display = "";
         optRow.append(el("span", "hint", "Game:"), miniGamePick, el("span", "hint", "against"), miniOppPick,
@@ -5866,7 +5909,7 @@
       } else if (kind === LAG) {
         optRow.append(el("span", "hint", "The game lags for"), lagInput,
           el("span", "hint", "seconds. Set this, then tap the grid. Tap a Lag block again to change it."));
-      } else if (kind === "K") {
+      } else if (WORDS[kind]) {
         putDialogBox(optRow);
         showDialogHint();
       }
@@ -6049,7 +6092,7 @@
       item.click();
       const lbl = item.querySelector(".lbl");
       toast("💧 Picked " + (lbl ? lbl.textContent : "it"));
-      if (baseOf(ch) === "K" && !justLooks()) editDialog(cx, cy);
+      if (WORDS[baseOf(ch)] && !justLooks()) editDialog(cx, cy);
     };
 
     // Erase: switch to the eraser, and tap again to go back to the block you had
@@ -6496,7 +6539,7 @@
     // the setting a new block of this kind gets: what's picked beside the blocks now
     const settingFor = (kind) => {
       if (justLooks()) return undefined;
-      return kind === "O" ? stopSecs : kind === LAG ? lagSecs : kind === "K" ? (dialogText.trim() || "Hello!") : kind === UP_LIFT_SHORT ? upBlocks : kind === BG_CHANGE ? changeBg : kind === MINIGAME ? miniGame + ":" + miniOpp : kind === SIGN ? window.BDSigns.make(signDir, signText) : kind === PISTON || kind === RED_ENERGY ? faceDir : kind === SCULK_SENSOR ? darkness : kind === "C" && editing === "level" ? saveFor : undefined;
+      return kind === "O" ? stopSecs : kind === LAG ? lagSecs : WORDS[kind] ? (dialogText.trim() || WORDS[kind]) : kind === UP_LIFT_SHORT ? upBlocks : kind === BG_CHANGE ? changeBg : kind === MINIGAME ? miniGame + ":" + miniOpp : kind === SIGN ? window.BDSigns.make(signDir, signText) : kind === PISTON || kind === RED_ENERGY ? faceDir : kind === SCULK_SENSOR ? darkness : kind === "C" && editing === "level" ? saveFor : undefined;
     };
     // the lowest boss fight number no other block of its kind is using (cells: the squares being placed on)
     const freeFight = (kind, cells) => {
@@ -6517,7 +6560,7 @@
       else if (TRAP_OVER[ch] && isHiddenTnt(cur)) ch = TRAP_OVER[ch];
       const kind = baseOf(ch);
       const want = settingFor(kind);
-      if (kind === "K" && baseOf(cur) === "K") return false; // (dragged over one: its words stay)
+      if (WORDS[kind] && baseOf(cur) === kind) return false; // (dragged over one: its words stay)
       // re-tapping a Stop block with a new setting updates it
       const toFight = FIGHT_BLOCKS.includes(kind) && editing === "level" ? fightPick : 0;
       if (cur === ch && (toFight ? fightAt(notes, cx, cy) === toFight : want === undefined || notes[noteKey(cx, cy)] === want)) return false;
@@ -6588,12 +6631,12 @@
       if (linking) { linkTap(c.x, c.y); return false; }
       if (picking) { pickFrom(c.x, c.y); return false; }
       if (crackOn && editing === "tiny") { openCrack(c.x, c.y); return false; }
-      if (baseOf(sel) === "K" && !justLooks() && grid[c.y] && baseOf(grid[c.y][c.x] || AIR) === "K") { editDialog(c.x, c.y); return false; }
+      if (WORDS[baseOf(sel)] && !justLooks() && grid[c.y] && baseOf(grid[c.y][c.x] || AIR) === baseOf(sel)) { editDialog(c.x, c.y); return false; }
       pushUndo();
-      // a new Dialog with no words typed yet: type them now
-      if (baseOf(sel) === "K" && !justLooks() && !dialogText.trim()) {
+      // a new Dialog (or New area) with no words typed yet: type them now
+      if (WORDS[baseOf(sel)] && !justLooks() && !dialogText.trim()) {
         if (setCell(c.x, c.y)) { saveNow(); render(); }
-        if (grid[c.y] && baseOf(grid[c.y][c.x] || AIR) === "K") { editDialog(c.x, c.y); return false; }
+        if (grid[c.y] && baseOf(grid[c.y][c.x] || AIR) === baseOf(sel)) { editDialog(c.x, c.y); return false; }
       }
       return true;
     };
@@ -6785,7 +6828,7 @@
       for (let y = 0; y < grid.length; y++) {
         for (let x = 0; x < w; x++) {
           const ch = baseOf(grid[y][x]);
-          if (ch !== "O" && ch !== LAG && ch !== "K" && ch !== UP_LIFT_SHORT && ch !== BG_CHANGE && ch !== MINIGAME) continue;
+          if (ch !== "O" && ch !== LAG && !WORDS[ch] && ch !== UP_LIFT_SHORT && ch !== BG_CHANGE && ch !== MINIGAME) continue;
           if (ch === MINIGAME && miniQuarter(grid, x, y).join() !== "0,0") continue;
           const n = notes[noteKey(x, y)];
           let label = ch === "O" ? (n || STOP_DEFAULT) + "s" : ch === LAG ? (n || LAG_DEFAULT) + "s" : ch === UP_LIFT_SHORT ? "↑" + (n || UP_DEFAULT)
@@ -6887,7 +6930,7 @@
   // blockdash.js's own names that the play files (blockdash-play-*.js) use
   const BD = {
     CODE0, fightAt, fightField, AIR, APPLE_DETECTOR, APPLE_DETECTOR_ON, ARENA_W, arenaBgOf, arenaGrid, armorPic, ARROW_SPEED, Art,
-    baseOf, bestKey, BG_CHANGE, bgOf, BLAZE_DRIFT, BLAZE_MAX, BLAZE_REACH, BLAZE_SHOOT,
+    baseOf, bestKey, BG_CHANGE, COOL_FALL, NEW_AREA, bgOf, BLAZE_DRIFT, BLAZE_MAX, BLAZE_REACH, BLAZE_SHOOT,
     BLINK_TIME, blinkOn, BLOCK_STEP, BOSS_BODY, BOSS_HP, BOSS_PX, BOSS_SHOT_SPEED,
     BOSS_STAGE, BOSS_TOP, BOSS_X, BOUNCE_V, BOX, BOX_OPEN, boxArenaGrid, builtinLevels,
     BULLET_LIFE, BULLET_SPEED, BULLET_TURN, BUTTON, BUTTON_ON, CARDBOARD, CASTLE_WALL,
@@ -6925,7 +6968,7 @@
     // only work when the level starts (mobs, movers, shooters, portals and
     // other blocks that carry settings)
     CREATIVE_BLOCKS: PALETTE.filter((ch) => ch !== "P" && ch !== ERASER && !isMob(ch) && !CRITTERS.includes(ch) &&
-      !"UDSZWYJCKOMGHRE".includes(ch) && ![PLAT_SIDE, PLAT_UPDOWN, ZOMBIE_TRAP, MINIGAME, BG_CHANGE, LAG, CUTSCENE, LINK, CODE_SCREEN, DEEP_PORTAL,
+      !"UDSZWYJCKOMGHRE".includes(ch) && ![PLAT_SIDE, PLAT_UPDOWN, ZOMBIE_TRAP, MINIGAME, BG_CHANGE, COOL_FALL, NEW_AREA, LAG, CUTSCENE, LINK, CODE_SCREEN, DEEP_PORTAL,
       SIFT_PORTAL, CRASH, GLITCH_END, ESSENCE, SOUL, FLY_CAT, POTION, GROW_POTION].includes(ch)),
   };
 
@@ -7102,6 +7145,8 @@
       header.appendChild(step);
     }
     if (mode !== "normal") header.appendChild(el("span", "play-step mode-tag", MODE.name));
+    // features with an admin switch (blockdash-features.js)
+    for (const id of ["miniJump", "crashGame", "fireworks"]) P[id] = window.BDFeatures.on(id);
     const pauseBtn = el("button", "small pause-btn", "⏸ Pause");
     pauseBtn.title = "Pause (P or Esc)";
     const fullBtn = el("button", "small", "⛶");
@@ -7414,6 +7459,9 @@
         startRun();
       }
       S.lifeStep = 0;
+      S.fire = null; // the fireworks after a level
+      S.area = null; // the New area unlocked screen
+      if (fromStart || !S.areasSeen) S.areasSeen = []; // the names shown so far
       trail.length = 0;
       if (fromStart) {
         S.wallJump = false; // the cat powers last until you start the level again
@@ -7431,6 +7479,12 @@
       }
       const at = S.checkpoint || S.spawn;
       S.bgNow = S.checkpoint ? S.checkpoint.bg || null : null; // set by Background change blocks
+      S.coolFall = !!(S.checkpoint && S.checkpoint.coolFall); // touched a Cool fall block
+      S.fallTop = null; // your highest point since you last stood on something
+      S.face = 1; // which way you last ran: 1 right, -1 left
+      S.running = false; // on the ground and moving: your legs go
+      S.ranFar = 0; // blocks you've run, for which step your legs are on
+      S.fallK = 0; // how fast you're falling, for the Cool fall: 0 to 1
       S.climb = null;
       S.wallT = 0;
       S.runDir = 1;
@@ -7587,6 +7641,7 @@
         "to place the block picked in the bar (scroll or click to pick, Next ▶ for more). E, Enter or 🔫 shoots a laser. You can't lose, " +
         "and wins give no coins or badges.";
     }
+
 
     // how the player moves each step (running, jumping, doors and what you touch) (blockdash-play-physics.js)
     const physics = window.BDPlayPhysics(S, P, BD);

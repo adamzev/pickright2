@@ -11,5 +11,11 @@ class NoCache(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
 
+class Server(http.server.ThreadingHTTPServer):
+    # how many requests can wait in line. The normal 5 is too few: the game asks
+    # for 40-odd files at once, and Windows refuses the rest, so the page breaks.
+    request_queue_size = 128
+
+
 port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-http.server.ThreadingHTTPServer(("", port), NoCache).serve_forever()
+Server(("", port), NoCache).serve_forever()

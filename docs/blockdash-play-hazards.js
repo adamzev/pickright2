@@ -6,7 +6,7 @@
 window.BDPlayHazards = (S, P, BD) => {
   "use strict";
   const {
-    AIR, APPLE_DETECTOR_ON, ARROW_SPEED, baseOf, BG_CHANGE, BLAZE_DRIFT, BLAZE_MAX,
+    AIR, APPLE_DETECTOR_ON, ARROW_SPEED, baseOf, BG_CHANGE, COOL_FALL, BLAZE_DRIFT, BLAZE_MAX,
     BLAZE_REACH, BLAZE_SHOOT, BLOCK_STEP, BOSS_SHOT_SPEED, BULLET_LIFE, BULLET_SPEED,
     BULLET_TURN, BUTTON_ON, CAT_MOBS, CAT_SPEED, CHASE_SPEED, clamp, ELEV_DOOR,
     ELEV_DOOR_OPEN, ELEVATOR_BOOST, ENDER_AHEAD, ENDER_BULLET_SPEED, ENDER_NOTICE, ENTER,
@@ -608,6 +608,8 @@ window.BDPlayHazards = (S, P, BD) => {
       if (ch === BG_CHANGE) {
         const want = P.notes[noteKey(b.x, y)];
         if (want && want !== S.bgNow) S.bgNow = want;
+      } else if (ch === COOL_FALL) {
+        S.coolFall = true;
       } else if (ch === "E") {
         P.win();
         return true;

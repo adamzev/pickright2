@@ -72,7 +72,7 @@ window.BDPlayBosses = (S, P, BD) => {
     for (const [cx, cy] of b.cells) if (baseOf(b.grid[cy][cx]) === b.kind) b.grid[cy][cx] = AIR; // used up: they won't send you in again
     b.grid[b.y][b.x] = AIR;
     S.checkpoint = { x: b.x + 1, y: b.y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys,
-      fish: S.fish, grid: b.grid, looks: b.looks, notes: b.notes, bg: b.bg, yarn: b.yarn };
+      fish: S.fish, grid: b.grid, looks: b.looks, notes: b.notes, bg: b.bg, coolFall: S.coolFall, yarn: b.yarn };
     S.bossesBeaten = (S.bossesBeaten || 0) + 1;
     S.attempts--; // coming back isn't a new attempt
     reset();
@@ -84,7 +84,7 @@ window.BDPlayBosses = (S, P, BD) => {
     setPlace(g, key);
     S.width = g[0].length; // the crash arena can be longer than one screen
     S.spawn = findSpawn(S.template);
-    S.checkpoint = { x: S.spawn.x, y: S.spawn.y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.template.map((r) => r.slice()), looks: S.startLooks, notes: S.startNotes };
+    S.checkpoint = { x: S.spawn.x, y: S.spawn.y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.template.map((r) => r.slice()), looks: S.startLooks, notes: S.startNotes, coolFall: S.coolFall };
     S.inBoss = true;
     S.attempts--; // stepping through the portal isn't a new attempt
     reset();
@@ -840,8 +840,9 @@ window.BDPlayBosses = (S, P, BD) => {
         S.player.x = BOSS_BODY - PLAYER_W;
       }
     }
-    // the spike arm hanging at its side
-    if (P.touches(b.x + 0.1, BOSS_TOP + 12 * BOSS_PX, b.x + 0.9, BOSS_TOP + 28 * BOSS_PX)) {
+    // the spike arm hanging at its side. It reaches right down to the floor, so
+    // hiding under it, where the TNT can't get you, beats you at once (his ask).
+    if (P.touches(b.x + 0.1, BOSS_TOP + 12 * BOSS_PX, b.x + 0.9, BOSS_TOP + 32 * BOSS_PX)) {
       P.die("poof", true);
       return true;
     }

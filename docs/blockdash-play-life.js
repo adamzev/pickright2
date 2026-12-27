@@ -12,7 +12,7 @@ window.BDPlayLife = (S, P, BD) => {
   } = BD;
   const {
     bag, chain, endRun, fromEditor, hasEyes, hasPearls, hasRods, jumpBtn, level, msgSlot,
-    onExit, petBase, reset, shieldEl, showItems, sword, tellOnce
+    onExit, petBase, reset, shieldEl, showItems, sword, tellOnce, VIEW_COLS
   } = P;
 
   const explode = (cx, cy, colors) => {
@@ -88,13 +88,23 @@ window.BDPlayLife = (S, P, BD) => {
     S.holding = false;
     window.BDMusic.level(null);
     window.BDCrashPage.start({
-      rows: S.template, looks: S.startLooks, bg: S.bgNow || BD.bgOf(level), hero: P.hero, BD,
+      rows: S.template, looks: S.startLooks, bg: S.bgNow || BD.bgOf(level), hero: P.hero, BD, game: P.crashGame,
       onRespawn: () => {
         window.BDMusic.level(musicOf(level));
         S.state = "run";
         P.enterCrash();
       },
     });
+  };
+
+  // back to the last ground you stood on, a little way back, so a pit,
+  // lava or a wall can't keep you stuck. A mob's hit just knocks you back.
+  const bounceBack = (byMob) => {
+    if (!byMob && S.safe) {
+      S.player.x = Math.max(0, S.safe.x - 1.5); S.player.y = S.safe.y; S.player.vy = 0;
+    } else { S.knock = -6; S.player.vy = -JUMP_V * 0.6; }
+    S.climb = null;
+    sparkle(S.player.x + PLAYER_W / 2, S.player.y + PLAYER_H / 2, ["#ff9800", "#ffd54a", "#ffffff"]);
   };
 
   const die = (kind = "boom", byMob = false) => {
@@ -111,13 +121,7 @@ window.BDPlayLife = (S, P, BD) => {
       const apple = !S.creative && !modeHit && S.apples > 0;
       if (S.creative) { /* infinite lives */ } else if (modeHit) { S.hitsLeft--; P.showHits(); } else if (apple) S.apples--; else S.nineLives--;
       S.nineT = NINE_SAFE;
-      // back to the last ground you stood on, a little way back, so a pit,
-      // lava or a wall can't keep you stuck. A mob's hit just knocks you back.
-      if (!byMob && S.safe) {
-        S.player.x = Math.max(0, S.safe.x - 1.5); S.player.y = S.safe.y; S.player.vy = 0;
-      } else { S.knock = -6; S.player.vy = -JUMP_V * 0.6; }
-      S.climb = null;
-      sparkle(S.player.x + PLAYER_W / 2, S.player.y + PLAYER_H / 2, ["#ff9800", "#ffd54a", "#ffffff"]);
+      bounceBack(byMob);
       if (S.creative) { tellOnce("creativeLife", "🎨 Creative: infinite lives!"); return; }
       if (modeHit) { toast(S.hitsLeft ? `💔 Ouch! ${S.hitsLeft + 1} hits left` : "💔 Ouch! Next hit and you're out"); return; }
       toast(apple ? "🍎 The golden apple saved you!"
@@ -145,9 +149,46 @@ window.BDPlayLife = (S, P, BD) => {
     jumpBtn.disabled = true;
   };
 
+  // Fireworks after a level (his dad's idea): rockets fly up from the bottom of
+  // the screen and burst. On low effects there are only a few, and they're slower.
+  const FIRE_COLORS = [["#ffd54a", "#fff3b0"], ["#ff5a4a", "#ffb0a0"], ["#4fe0d8", "#b6fffa"], ["#c58bff", "#ead4ff"], ["#5fd35f", "#c8ffc8"]];
+  const startFire = () => {
+    if (!P.fireworks) return;
+    msgSlot.classList.add("fireworks"); // not so dark behind the message, so you can see them
+    const calm = window.BDEffects.calm();
+    S.fire = { left: calm ? 4 : 12, gap: calm ? 1.1 : 0.4, t: 0.3, n: 0, up: [] };
+  };
+  const fireShow = (dt) => {
+    const f = S.fire, cols = VIEW_COLS / S.zoom, rows = H / S.zoom;
+    f.t -= dt;
+    if (f.t <= 0 && f.left > 0) {
+      f.left--;
+      f.t = f.gap;
+      // (steps of 0.62 so they spread out over the whole screen)
+      f.up.push({ x: S.camX + cols * (0.06 + 0.88 * ((f.n * 0.62 + 0.15) % 1)), y: S.camY + rows,
+        to: S.camY + rows * (0.12 + Math.random() * 0.25), c: FIRE_COLORS[f.n % FIRE_COLORS.length] });
+      f.n++;
+    }
+    for (const r of f.up) {
+      r.y -= rows * 1.3 * dt;
+      S.particles.push({ x: r.x, y: r.y, vx: (Math.random() - 0.5) * 0.8, vy: 1, g: 2, life: 0.35, c: "#ffd54a" });
+      if (r.y > r.to) continue;
+      r.done = true;
+      window.BDMusic.sfx("pop");
+      for (let i = 0; i < 48; i++) { // two rings, one inside the other
+        const a = (i / 24) * Math.PI * 2, sp = i < 24 ? 6 : 3.2;
+        S.particles.push({ x: r.x, y: r.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, g: 4,
+          life: 0.9 + Math.random() * 0.5, s: 0.2, c: r.c[i < 24 ? 0 : 1] });
+      }
+    }
+    f.up = f.up.filter((r) => !r.done);
+    if (!f.left && !f.up.length) S.fire = null;
+  };
+
   // Creative mode's win: just for fun, so no coins, badges, best score or ghost
   const creativeWin = () => {
     S.state = "win";
+    startFire();
     jumpBtn.disabled = true;
     explode(S.player.x + PLAYER_W / 2, S.player.y + PLAYER_H / 2, ["#4fe0d8", "#b6fffa", "#ffd54a", "#c58bff"]);
     const box = el("div", "overlay-msg");
@@ -219,6 +260,7 @@ window.BDPlayLife = (S, P, BD) => {
     jumpBtn.disabled = true;
     explode(S.player.x + PLAYER_W / 2, S.player.y + PLAYER_H / 2,
       ["#4fe0d8", "#b6fffa", "#ffd54a", "#c58bff"]);
+    startFire();
     const carried = chain ? chain.carried : 0;
     const runTotal = carried + S.score;
     const lock = chain && chain.nextLock ? chain.nextLock() : ""; // the next group of levels isn't open yet
@@ -344,6 +386,6 @@ window.BDPlayLife = (S, P, BD) => {
 
   return {
     linkOf, nextAhead, nextAheadOfRow,
-    blink, boom, die, ember, explode, fakeCrash, gotRod, puff, sparkle, win
+    blink, boom, die, ember, explode, fakeCrash, fireShow, gotRod, puff, sparkle, win
   };
 };

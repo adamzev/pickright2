@@ -24,6 +24,7 @@ function boot(w) {
     alert:noop,confirm:()=>true,requestAnimationFrame:()=>1,cancelAnimationFrame:noop,
     fetch:async()=>{throw Error('offline')},CompressionStream:undefined})
   w.HTMLElement.prototype.scrollIntoView=noop
+  w.HTMLElement.prototype.animate=()=>({cancel:noop,finish:noop})
   w.HTMLMediaElement.prototype.play=()=>Promise.resolve()
   w.HTMLMediaElement.prototype.pause=noop
   w.HTMLCanvasElement.prototype.toDataURL=()=> 'data:,'
@@ -188,6 +189,36 @@ check('Linking teleports can be undone',({edit,click,tap,saved})=>{
   edit(level([[5,9,'ƌ'],[8,9,'ƌ']]))
   click('🔗 Link');tap(5,9);tap(8,9);assert.equal(saved().notes?.['5,9'],'8,9')
   click('↶ Undo');assert.equal(saved().notes?.['5,9'],undefined)
+})
+// ---- New area and Cool fall in the arenas ----
+const COOL='\u0225',NEW='\u0226'
+check('A New area in an arena has its own name, and a Dialog\'s words stay a Dialog\'s',({doc,edit,tap,saved})=>{
+  edit(level([[5,7,NEW],[8,10,'G']],{notes:{'5,7':'Level place'},arena:rows([],22)}))
+  doc.querySelector('.place-group').querySelector('button').click()
+  const pick=name=>[...doc.querySelectorAll('.pal-item')].find(b=>b.textContent.trim()===name).click()
+  const type=words=>{const i=[...doc.querySelectorAll('input')].find(i=>/place called|should it say/.test(i.placeholder));i.value=words;i.oninput()}
+  pick('New area');tap(5,7);type('Boss den')
+  assert.equal(saved().notes['arena:5,7'],'Boss den')
+  assert.equal(saved().notes['5,7'],'Level place')
+})
+check('New area shows the arena\'s name, and a Cool fall lasts into the arena and past a respawn',({play})=>{
+  const arena=rows([],22).map((r,y)=>y===10?'..P'+NEW+r.slice(4):r)
+  const {s,p}=play(level([[8,10,'G']],{notes:{'3,10':'Level place','arena:3,10':'Boss den'},arena}))
+  s.coolFall=true;p.enterBoss(8,10)
+  assert.equal(s.coolFall,true)
+  s.state='run';s.player.x=3;s.player.y=10.1
+  for(let i=0;i<5&&s.state==='run';i++)p.update(1/60)
+  assert.equal(s.state,'area');assert.equal(s.area.name,'Boss den')
+  p.reset();assert.equal(s.coolFall,true)
+  p.reset(true);assert.equal(s.coolFall,false)
+})
+check('New area is only offered where its name can be kept',({doc,edit,click})=>{
+  edit(level([]))
+  const shown=()=>[...doc.querySelectorAll('.pal-item')].find(b=>b.textContent.trim()==='New area').style.display!=='none'
+  const place=name=>[...doc.querySelectorAll('.place-group button')].find(b=>b.textContent.includes(name)).click()
+  assert(shown())
+  place('Tiny arena');assert(!shown(),'Offered in the Tiny arena')
+  place('Tiny arena');click('🖼 Background: off');assert(!shown(),'Offered in the background')
 })
 // ---- drawing ----
 check('A fast drag leaves no gaps, and saves once',({w,g,doc,edit,saved,click})=>{
