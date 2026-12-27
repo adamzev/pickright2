@@ -174,6 +174,12 @@ presses, and checks every frame draws exactly what it did last time
 When a change *should* alter play (new block, new level, tweaked jump), it will
 fail too: check the game in the browser, then `npm run test:update`.
 
+### Browser tests
+
+`npm run test:browser` (a few seconds) plays the game in your installed Chrome,
+out of sight, and checks what the other tests can't see: that taps land on the
+right square on a phone, that menus scroll, and that fast drags don't leave gaps.
+
 ## Versions
 
 - **Web** (`docs/`) — mobile-friendly static site, deployed to GitHub Pages

@@ -1,10 +1,11 @@
 {
   "name": "block-dash",
   "private": true,
-  "description": "Block Dash's replay test and robot player (the game itself needs no install)",
+  "description": "Block Dash's tests and robot player (the game itself needs no install)",
   "scripts": {
     "test": "node tests/stat-ids.js && node tests/checks.js && node tests/replay.js",
     "test:checks": "node tests/checks.js",
+    "test:browser": "playwright test --config tests/playwright.config.cjs",
     "test:sync": "node tests/sync.mjs",
     "test:update": "node tests/replay.js --update",
     "robot": "node robot/cli.js",
@@ -13,6 +14,7 @@
     "minecraft": "node minecraft/build.js"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "jsdom": "^29.1.1"
   }
 }
