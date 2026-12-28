@@ -1,0 +1,55 @@
+const { test, expect } = require('@playwright/test')
+const fs = require('fs'), path = require('path')
+const docs = path.join(__dirname, '..', '..', 'docs')
+for (const phone of [false, true]) test('Rub My Shoes can be bought and won ' + (phone ? 'phone' : 'pc'), async ({ browser }) => {
+  const page = await browser.newPage({ viewport: phone ? { width: 390, height: 740 } : { width: 1280, height: 720 } })
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e)))
+  await page.route('**/*', (route) => { const f = path.resolve(docs, '.' + new URL(route.request().url()).pathname); return fs.existsSync(f) && fs.statSync(f).isFile() ? route.fulfill({ path: f }) : route.abort() })
+  await page.addInitScript(() => { window.BD_NO_TITLE = true; localStorage.setItem('blockdash_weird', '1') })
+  await page.goto('http://localhost/blockdash.html')
+  await page.waitForFunction(() => window.BDGame)
+  await page.evaluate(() => { window.BDWeirdWords.set(false); window.BDWeirdWords.set = () => {} })
+  const coins = await page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /coin|save|bag/.test(k))))
+  await page.evaluate(() => { window.BDWeirdFall.set(false); window.BDWeirdFall.set = () => {}; BDGame.showMenu(); BDWeirdAds.show() })
+  await page.locator('.ad-buy:not(.weird-fell)').click()
+  const card = page.locator('.rub-card')
+  await expect(card).toHaveCount(9)
+  await expect(page.locator('.ad-skip:not(.weird-fell)')).toHaveText('Close ✕')
+  const shoes = await page.locator('.rub-card .shoe').allTextContents()
+  const rub = async (i) => {
+    const b = await card.nth(i).boundingBox(), y = b.y + b.height / 2
+    await page.mouse.move(b.x + 12, y); await page.mouse.down()
+    for (let k = 0; k < 8; k++) await page.mouse.move(b.x + (k % 2 ? 12 : b.width - 12), y, { steps: 4 })
+    await page.mouse.up()
+  }
+  // moving the mouse without pressing does nothing
+  const b0 = await card.nth(0).boundingBox(); await page.mouse.move(b0.x + 5, b0.y + 5); await page.mouse.move(b0.x + 70, b0.y + 50, { steps: 20 })
+  await expect(card.nth(0).locator('i.gone')).toHaveCount(0)
+  const of = (s) => shoes.flatMap((x, i) => (x === s ? [i] : [])), kinds = [...new Set(shoes)].filter((s) => s !== '🃏')
+  // not a pair: goes muddy again
+  await rub(of(kinds[0])[0]); await expect(card.nth(of(kinds[0])[0])).toHaveClass(/up/)
+  await rub(of(kinds[1])[0]); await page.waitForTimeout(1300)
+  await expect(page.locator('.rub-card.up')).toHaveCount(0)
+  // a pair, then the joker messes it up, once
+  for (const i of of(kinds[0])) await rub(i)
+  await expect(page.locator('.rub-card.done')).toHaveCount(2)
+  await rub(of(kinds[1])[0])
+  await page.screenshot({ path: process.env.SHOT + '/s-' + (phone ? 'phone' : 'pc') + '.png' })
+  await rub(of('🃏')[0])
+  await expect(page.locator('.rub-card.done')).toHaveCount(0)
+  // the rest by keyboard for one pair, rubbing for the others
+  for (const s of kinds) for (const i of of(s)) { if (s === kinds[0]) { await card.nth(i).focus(); await page.keyboard.press('Enter') } else await rub(i) }
+  await expect(page.locator('.weird-ad .hint')).toContainText('YOU WIN')
+  await page.screenshot({ path: process.env.SHOT + '/s-win-' + (phone ? 'phone' : 'pc') + '.png' })
+  await page.locator('button:not(.weird-fell)', { hasText: 'Play again' }).click()
+  await expect(page.locator('.rub-card.done')).toHaveCount(0)
+  await page.locator('.ad-skip:not(.weird-fell)').click()
+  await expect(page.locator('.weird-ad')).toHaveCount(0)
+  expect(await page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /coin|save|bag/.test(k))))).toBe(coins)
+  // the next ad is Cat TNT, still as it was; then Rub My Shoes says it's yours
+  await page.evaluate(() => BDWeirdAds.show()); await expect(page.locator('.reward-big')).toHaveText('CAT TNT'); await expect(page.locator('.ad-buy:not(.weird-fell)')).toHaveText('BUY NOW!')
+  await expect(page.locator('.ad-skip:not(.weird-fell)')).toHaveText('Skip ad ✕')
+  await page.locator('.ad-buy:not(.weird-fell)').click(); await expect(page.locator('.weird-ad .hint')).toContainText('BOOM')
+  await page.evaluate(() => { BDWeirdAds.close(); BDWeirdAds.show() }); await expect(page.locator('.ad-buy:not(.weird-fell)')).toContainText('PLAY')
+  expect(errors).toEqual([])
+})

@@ -234,6 +234,7 @@ window.BDPlayLife = (S, P, BD) => {
   const win = () => {
     if (S.state !== "run") return;
     if (S.creative || S.prank) { creativeWin(); return; }
+    if (P.weird) window.BDWeirdTasks.done("finish");
     const beatGhost = endRun(true);
     window.BDStats?.won(level, S.run && S.run.deaths);
     P.counter?.win();

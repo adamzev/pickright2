@@ -6,8 +6,8 @@
 window.BDPlayDraw = (S, P, BD) => {
   "use strict";
   const {
-    AIR, CACTUS, HARM_VOID, ICE_CRYSTAL, isLava, MAGMA, arenaBgOf, Art, baseOf, bgOf, BLINK_TIME, blinkOn, BOSS_PX, BOSS_TOP, CAT_LOOK,
-    CAT_MOB, CAT_MOBS, clamp, crashBgOf, DOOR_SWING, drawBackLayer, drawFrontLayer, drawCone, drawExplosion,
+    AIR, BG_CHANGE, BG_DOWN, ELEVATOR, UP_DOOR, UP_LIFT, UP_LIFT_SHORT, CACTUS, HARM_VOID, ICE_CRYSTAL, isLava, MAGMA, arenaBgOf, Art, baseOf, bgOf, BLINK_TIME, blinkOn, BOSS_PX, BOSS_TOP, CAT_LOOK,
+    CAT_MOB, CAT_MOBS, BOTS, GIANT_BOT, MEGA_CAT, clamp, crashBgOf, DOOR_SWING, drawBackLayer, drawFrontLayer, drawCone, drawExplosion,
     drawMiniQuarter, drawPlayer, drawTile, drawTree, el, ELEV_DOOR, ELEV_DOOR_OPEN, FAN,
     FLIP, FLOWED, FLYING_PETS, GALAXY_H, GALAXY_LOOK, GALAXY_W, GHOST_EVERY, GLITCH_COLORS,
     GLITCH_SIZE, GLITCH_STONE, glitchLookOn, H, HEALTH_MAX, isDoor, isHidden, isLogged,
@@ -30,7 +30,9 @@ window.BDPlayDraw = (S, P, BD) => {
   // goes, with hearts once it's made friends and a "meow!" when bumped.
   const drawCat = (c) => {
     const x = (c.x - S.camX) * TS, y = c.y * TS, w = c.w * TS, h = c.h * TS;
-    const look = c.mood === "sleep" ? SLEEPY_CAT : c.mood === "scared" ? "catScared" : Math.floor(c.step * 5) % 2 ? "catWalk2" : CAT_MOB;
+    const bot = BOTS[c.kind];
+    if (bot && c.hurtT > 0 && blink(Math.floor(c.hurtT * 20) % 2)) return; // flashes when stomped
+    const look = bot ? (Math.floor(c.step * 5) % 2 ? bot : c.ch) : c.mood === "sleep" ? SLEEPY_CAT : c.mood === "scared" ? "catScared" : Math.floor(c.step * 5) % 2 ? "catWalk2" : CAT_MOB;
     ctx.save();
     if (c.face < 0 && c.mood !== "sleep") { ctx.translate(x + w, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }
     Art.drawSprite(ctx, look, x, y, w, h);
@@ -45,8 +47,8 @@ window.BDPlayDraw = (S, P, BD) => {
     };
     if (c.mood === "sleep") say("z".repeat(1 + Math.floor(S.time * 1.5) % 3), "#c8d8ff", 14, -Math.sin(S.time * 2) * 3);
     else if (c.mood === "scared") say("!", "#ff5a5a", 22);
-    else if (c.meowT > 0.8) say("meow!", "#ffffff", 13);
-    else if (c.t > 0) say("❤", "#ff6a8a", 16, -(2.5 - c.t) * 6);
+    else if (c.meowT > 0.8) say(bot ? "beep boop!" : "meow!", bot ? "#8ff4ff" : "#ffffff", 13);
+    else if (c.t > 0 && CAT_MOBS.includes(c.kind)) say("❤", "#ff6a8a", 16, -(2.5 - c.t) * 6);
   };
 
   // Mow Mow (from the Cat Box) says "!" when something that can get you is
@@ -139,6 +141,46 @@ window.BDPlayDraw = (S, P, BD) => {
     rideY = y;
     return rise;
   };
+  // Background change blocks split the level: from the block to the right is its
+  // background, and left of it is the one from before, so walking back past it
+  // brings that one back. Only the ones as high up as the screen count, so each
+  // floor of a tall level has its own.
+  // One in an elevator's column is different: it switches everything as you ride by.
+  const LIFTS = [ELEVATOR, UP_LIFT, UP_LIFT_SHORT, UP_DOOR];
+  const bgSplits = () => {
+    const from = Math.max(0, Math.round(S.camY)), to = Math.min(S.grid.length, from + H);
+    const far = (y) => Math.abs(y - S.player.y);
+    const found = {}; // column -> its row (the nearest to you, if there's more than one)
+    for (let y = from; y < to; y++) {
+      for (let x = S.grid[y].indexOf(BG_CHANGE); x >= 0; x = S.grid[y].indexOf(BG_CHANGE, x + 1)) {
+        if (!S.notes[noteKey(x, y)] || S.template.some((r) => LIFTS.includes(baseOf(r[x] || AIR)))) continue;
+        if (!(x in found) || far(y) < far(found[x])) found[x] = y;
+      }
+    }
+    return Object.keys(found).map(Number).sort((a, b) => a - b).map((x) => ({ x, bg: S.notes[noteKey(x, found[x])] }));
+  };
+  // Background change (down) blocks cut the level into floors: from one down to the
+  // next is its background, all the way across. On each floor, the ordinary
+  // Background change blocks still split it sideways. Returns every part, in blocks.
+  const bgFloors = () => {
+    const rows = S.grid.map((row, y) => {
+      const on = (kind) => row.flatMap((ch, x) => (ch === kind && S.notes[noteKey(x, y)] ? [{ x, y, bg: S.notes[noteKey(x, y)] }] : []));
+      return { down: on(BG_DOWN), side: on(BG_CHANGE) };
+    });
+    const floors = [{ top: -Infinity, bg: null, side: [] }];
+    let above = ""; // (a stack of the same ones is one floor, not lots)
+    rows.forEach(({ down, side }, y) => {
+      const kinds = down.map((d) => d.bg).join();
+      if (kinds && kinds !== above) floors.push({ top: y, bg: down[0].bg, side: down.slice(1) });
+      above = kinds;
+      floors[floors.length - 1].side.push(...side);
+    });
+    return floors.flatMap((f, i) => {
+      const bottom = i + 1 < floors.length ? floors[i + 1].top : Infinity;
+      const cuts = [{ x: -Infinity, bg: f.bg }, ...f.side.sort((a, b) => a.x - b.x || a.y - b.y)];
+      return cuts.map((c, j) => ({ left: c.x, right: j + 1 < cuts.length ? cuts[j + 1].x : Infinity, top: f.top, bottom, bg: c.bg }));
+    });
+  };
   // The blocks that turn into souls in The Weird Update: all you can stand on, and all
   // that blows up, burns or pokes. Diamonds, portals and mobs still look like themselves.
   const POKES = ["t", "T", "h", "A", "L", "U", "D", "F", "S", "8", BD.HARM_VOID, FLIP, BD.COBWEB, BD.MAGMA, BD.CACTUS, BD.ICE_CRYSTAL, BD.BRITTLE_ICE, FLOWED];
@@ -146,12 +188,51 @@ window.BDPlayDraw = (S, P, BD) => {
   const drawBackground = () => {
     if (P.weird && window.BDWeirdLook.paint(ctx, canvas.width, canvas.height)) return; // The Weird Update: space instead
     const camX = P.levelCamX(); // (tiny: where that is in the level, so the sky stays the same)
-    Art.drawBackground(ctx, S.box ? "box" : S.sift ? "sift" : S.mini ? ({ meteor: "space", pvp: "overworld" }[S.mini.game] || "night")
+    const rise = elevatorRise();
+    const paint = (kind) => Art.drawBackground(ctx, kind, canvas.width, canvas.height, camX * TS, TS, S.time, S.effect, rise);
+    const plain = level.zones ? level.zones[Math.floor((camX + VIEW_COLS / 2) / level.zoneW) % level.zones.length] : bgOf(level);
+    const elsewhere = S.box || S.sift || S.mini || S.inBoss || S.tiny || (S.zombie && S.zombie.phase !== "flash");
+    if (!elsewhere && S.grid.some((row) => row.includes(BG_DOWN))) {
+      const px = (v, cam, most) => clamp(Math.round((v - cam) * TS), 0, most);
+      const midX = S.player.x + PLAYER_W / 2, midY = S.player.y + PLAYER_H / 2;
+      for (const p of bgFloors()) {
+        if (p.left <= midX && midX < p.right && p.top <= midY && midY < p.bottom) S.bgNow = p.bg; // the one you're in
+        const x = px(p.left, camX, canvas.width), y = px(p.top, S.camY, canvas.height);
+        const w = px(p.right, camX, canvas.width) - x, h = px(p.bottom, S.camY, canvas.height) - y;
+        if (w <= 0 || h <= 0) continue;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+        paint(p.bg || plain);
+        ctx.restore();
+      }
+      return;
+    }
+    const splits = elsewhere ? [] : bgSplits();
+    if (splits.length) {
+      if (!S.bgSplit) { S.bgSplit = true; S.bgLeft = S.bgNow; } // just came to this part of the level
+      const parts = [{ x: -Infinity, bg: S.bgLeft }, ...splits];
+      S.bgNow = parts.filter((p) => p.x <= S.player.x + PLAYER_W / 2).pop().bg; // the one you're in
+      parts.forEach((p, i) => {
+        const left = Math.max(0, Math.round((p.x - camX) * TS));
+        const right = i + 1 < parts.length ? Math.min(canvas.width, Math.round((parts[i + 1].x - camX) * TS)) : canvas.width;
+        if (right <= left) return;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(left, 0, right - left, canvas.height);
+        ctx.clip();
+        paint(p.bg || plain);
+        ctx.restore();
+      });
+      return;
+    }
+    if (!elsewhere) S.bgSplit = false;
+    paint(S.box ? "box" : S.sift ? "sift" : S.mini ? ({ meteor: "space", pvp: "overworld" }[S.mini.game] || "night")
       : S.zombie && S.zombie.phase !== "flash" ? "overworld" // the plains
       : S.inBoss ? S.bgNow || (S.crash ? crashBgOf(level) : arenaBgOf(level))
       : S.bgNow ? S.bgNow // a Background change block switched it
-      : level.zones ? level.zones[Math.floor((camX + VIEW_COLS / 2) / level.zoneW) % level.zones.length]
-      : bgOf(level), canvas.width, canvas.height, camX * TS, TS, S.time, S.effect, elevatorRise());
+      : plain);
   };
 
   // The ghost: you, tinted glowing blue on a scratch canvas, see-through.
@@ -748,7 +829,10 @@ window.BDPlayDraw = (S, P, BD) => {
     ctx.fillStyle = "#8ff09a"; ctx.fillRect(bx + 20, by + 70, (bw - 40) * along, 14);
   };
 
-  const render = () => P.inCloseUp(drawAll); // (closer in a cutscene)
+  const render = () => {
+    P.inCloseUp(drawAll); // (closer in a cutscene)
+    if (P.weird) P.weirdView(); // The Weird Update's special blocks turn the picture
+  };
   const drawAll = () => {
     if (S.inside) { drawInside(); return; }
     drawBackground();
@@ -909,7 +993,9 @@ window.BDPlayDraw = (S, P, BD) => {
 
     P.drawSift(); // corrupted mobs' glow (under them) and the souls
     for (const c of S.critters) {
-      if (CAT_MOBS.includes(c.kind)) { drawCat(c); continue; }
+      if (CAT_MOBS.includes(c.kind) || BOTS[c.kind]) { drawCat(c); continue; }
+      if (c.kind === GIANT_BOT) { P.drawGiant(c); continue; }
+      if (c.kind === MEGA_CAT) { P.drawMegaCat(c); continue; }
       if (c.kind === VACUUM) { drawVacuum(c); continue; }
       if (c.kind === VILLAGER && c.hurtT > 0 && blink(Math.floor(c.hurtT * 20) % 2)) continue; // flashes when stomped
       Art.drawSprite(ctx, c.ch, (c.x - S.camX) * TS, c.y * TS, c.w * TS, c.h * TS);
@@ -922,10 +1008,18 @@ window.BDPlayDraw = (S, P, BD) => {
         ctx.restore();
       }
     }
+    P.drawStampers(); // the parts that move, and the Conveyor belts' treads
+    P.drawWeirdBlocks(); // The Weird Update's special blocks (blockdash-weirdblocks.js)
     P.drawFlyCats(); // flying cats, thrown fish and the diamonds they give
     P.drawPotions(); // Mysterious potions, the drink, and the Tiny arena's Grow potion
     for (const a of S.arrows) {
       const ax = (a.x - S.camX) * TS, ay = a.y * TS;
+      if (a.laser) { // a bot's
+        const [lw, lh] = a.dy ? [TS * 0.16, TS * 0.7] : [TS * 0.7, TS * 0.16];
+        ctx.fillStyle = "#ff3b3b"; ctx.fillRect(ax - lw / 2, ay - lh / 2, lw, lh);
+        ctx.fillStyle = "#ffd0d0"; ctx.fillRect(ax - lw / 4, ay - lh / 4, lw / 2, lh / 2);
+        continue;
+      }
       ctx.fillStyle = "#8a6a3a";
       ctx.fillRect(ax - TS * 0.3, ay - 2, TS * 0.6, 4);
       ctx.fillStyle = "#c9c9d6";
@@ -1040,6 +1134,7 @@ window.BDPlayDraw = (S, P, BD) => {
           }
         }
         if (glitchFx) drawGlitchFx(S.rot, pw, ph);
+        P.drawGiantSword();
         // sword in hand for the boss fight
         if (S.inBoss && sword) {
           const hx = (S.player.x + PLAYER_W * 0.55 - S.camX) * TS, hy = (S.player.y - 0.05) * TS;
@@ -1121,7 +1216,8 @@ window.BDPlayDraw = (S, P, BD) => {
     if (S.boss) drawBossHud();
     if (S.zombie) drawZombieHud();
     P.drawCode0Over(); // Code 0's warning, and armageddon
-    const vb = S.critters.find((c) => c.boss && !c.gone);
+    const vb = S.critters.find((c) => c.kind === VACUUM && c.boss && !c.gone);
+    P.drawGiantHud();
     if (vb && S.state === "run") {
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
@@ -1166,7 +1262,7 @@ window.BDPlayDraw = (S, P, BD) => {
       ctx.font = "bold 46px ui-monospace, monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText({ burn: "BURNED!", delete: "DELETED!", poof: "POOF!", megaboom: "MEGA BOOM!", fan: "THE FAN GOT YOU!" }[S.deathKind] || "BOOM!",
+      ctx.fillText({ burn: "BURNED!", delete: "DELETED!", poof: "POOF!", megaboom: "MEGA BOOM!", fan: "THE FAN GOT YOU!", squash: "SQUASHED!" }[S.deathKind] || "BOOM!",
         canvas.width / 2, canvas.height / 2);
     }
   };

@@ -1,0 +1,75 @@
+const { test, expect } = require('@playwright/test')
+const fs = require('fs'), path = require('path')
+const docs = path.join(__dirname, '..', '..', 'docs')
+const open = async (page, weird) => {
+  await page.route('**/*', (route) => { const f = path.resolve(docs, '.' + new URL(route.request().url()).pathname); return fs.existsSync(f) && fs.statSync(f).isFile() ? route.fulfill({ path: f }) : route.abort() })
+  await page.addInitScript((w) => { window.BD_NO_TITLE = true; localStorage.setItem('blockdash_weird_tasks', '{"easy":1,"shop":1}'); if (w) { localStorage.setItem('blockdash_weird', '1'); sessionStorage.setItem('blockdash_weird_theo', '1') } }, weird)
+  await page.goto('http://localhost/blockdash.html')
+  await page.waitForFunction(() => window.BDGame)
+  await page.evaluate(() => { window.BDWeirdWords.set(false); window.BDWeirdWords.set = () => {} })
+  await page.evaluate(() => { window.BDWeirdAds.menu(false); window.BDWeirdAds.menu = () => {}; BDGame.showMenu() })
+}
+const settled = (page) => page.waitForTimeout(1600)
+const fell = (page) => page.locator('.weird-fell')
+test('menu: falls to the bottom, and works when clicked there', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e)))
+  await open(page, true)
+  const word = page.locator('.level-card').first().getByText('overworld')
+  await word.click(); await expect(word).toHaveCSS('visibility', 'hidden')
+  const hard = page.locator('button:not(.weird-fell)', { hasText: /^Hard$/ }), was = await hard.getAttribute('class')
+  await hard.click(); await settled(page)
+  expect(await hard.getAttribute('class')).toBe(was + ' weird-gone') // it hasn't done anything yet
+  for (const n of [0, 1]) { const b = await fell(page).nth(n).boundingBox(); expect(b.y + b.height).toBeGreaterThan(700); expect(b.y + b.height).toBeLessThan(721); expect(b.x).toBeGreaterThan(-10); expect(b.x + b.width).toBeLessThan(1290) }
+  await page.locator('.level-card').nth(1).locator('canvas, img').first().click()
+  await page.getByRole('button', { name: /Shop/ }).click(); await settled(page)
+  await page.screenshot({ path: process.env.SHOT + '/f-menu.png' })
+  await expect(fell(page)).toHaveCount(4)
+  // a word goes back to its place
+  await page.locator('.weird-fell', { hasText: 'overworld' }).evaluate((b) => b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })))
+  await expect(word).toHaveCSS('visibility', 'visible'); await expect(fell(page)).toHaveCount(3)
+  // a button does its job
+  await page.locator('.weird-fell', { hasText: 'Hard' }).evaluate((b) => b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })))
+  await expect(page.locator('button:not(.weird-fell)', { hasText: /^Hard$/ })).toHaveClass(/green|sel|on/)
+  await expect(fell(page)).toHaveCount(0); await expect(page.locator('.weird-gone')).toHaveCount(0) // (picking a mode draws the page again)
+  await page.locator('input').first().click(); await page.keyboard.type('hi'); await expect(page.locator('input').first()).toHaveValue('hi') // the search box stays
+  await page.evaluate(() => BDGame.showMenu()); await expect(fell(page)).toHaveCount(0) // a new page: swept up
+  // a whole card falls, and its Start button works from down there
+  const b = await page.locator('.level-card').first().boundingBox()
+  await page.mouse.click(b.x + 5, b.y + b.height - 5); await settled(page)
+  await page.screenshot({ path: process.env.SHOT + '/f-card.png' })
+  await page.locator('.weird-fell button').click()
+  await expect(page.locator('#play-canvas')).toHaveCount(1); await expect(fell(page)).toHaveCount(0)
+  await page.evaluate(() => { window.BDWeirdAds.show = () => {}; window.BDWeirdAds.close(); BDGame.showMenu() }) // (losing in there shows an ad)
+  // a key works straight away
+  const me = page.getByRole('button', { name: 'Me', exact: true }); await me.focus(); await page.keyboard.press('Enter'); await expect(fell(page)).toHaveCount(0)
+  await page.evaluate(() => BDGame.showMenu())
+  await page.getByRole('button', { name: /Turn off The Weird/ }).click(); await settled(page)
+  await expect(page.locator('html')).toHaveClass(/weird/)
+  await fell(page).click(); await expect(page.locator('html')).not.toHaveClass(/weird/)
+  await page.getByText('No pets yet').first().click(); await expect(page.locator('.weird-gone')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+test('in a level: Pause falls, then pauses, but the level and its buttons stay', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e)))
+  await open(page, true)
+  await page.evaluate(() => { const rows = Array.from({ length: 12 }, (_, y) => (y === 11 ? 's' : '.').repeat(200)); rows[10] = '..P' + '.'.repeat(197); BDGame.showPlay({ name: 'x', rows }, BDGame.showMenu, false) })
+  await page.locator('#play-canvas').click(); await page.locator('#jump-btn').evaluate((b) => b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })))
+  await expect(page.locator('.weird-gone')).toHaveCount(0)
+  await page.locator('.pause-btn').click(); await settled(page)
+  await expect(page.locator('.pause-btn:not(.weird-fell)')).toHaveText('⏸ Pause')
+  await fell(page).click(); await expect(page.locator('.pause-btn')).toHaveText('▶ Resume')
+  expect(errors).toEqual([])
+})
+test('the ad: Skip and BUY NOW work from the bottom', async ({ page }) => {
+  await open(page, true)
+  await page.evaluate(() => { BDWeirdAds.show() })
+  await page.locator('.ad-buy').click(); await settled(page)
+  await expect(page.locator('.rub-card')).toHaveCount(0)
+  await fell(page).click(); await expect(page.locator('.rub-card')).toHaveCount(9)
+  await page.locator('.ad-skip').click(); await settled(page); await fell(page).click()
+  await expect(page.locator('.weird-ad')).toHaveCount(0); await expect(fell(page)).toHaveCount(0)
+})
+test('nothing falls off without The Weird Update, or in the Level Maker', async ({ page }) => {
+  await open(page, false)
+  await page.getByText('overworld').first().click(); await expect(page.locator('.weird-gone, .weird-fell')).toHaveCount(0)
+})

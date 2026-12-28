@@ -852,7 +852,7 @@ window.BDPlayPhysics = (S, P, BD) => {
           setBoost(false);
           setFree(false); // like wings, free moving ends at a save point
           S.grid[y][x] = "checkpointOn";
-          S.checkpoint = { x, y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.grid.map((r) => r.slice()), looks: { ...S.looks }, notes: { ...S.notes }, bg: S.bgNow, coolFall: S.coolFall, yarn: S.yarnGot };
+          S.checkpoint = { x, y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.grid.map((r) => r.slice()), looks: { ...S.looks }, notes: { ...S.notes }, bg: S.bgNow, bgLeft: S.bgLeft, bgSplit: S.bgSplit, coolFall: S.coolFall, yarn: S.yarnGot };
           // glitchy iron still falling goes back where it is, to fall again after a respawn
           for (const f of S.fallers) {
             const fy = Math.floor(f.y);
@@ -866,6 +866,7 @@ window.BDPlayPhysics = (S, P, BD) => {
         } else if (COIN_VALUE[ch]) {
           S.grid[y][x] = AIR;
           S.score += COIN_VALUE[ch] * megaTimes(x, y);
+          if (P.weird && ch === "d" && !S.creative) window.BDWeirdTasks.gem(level.name + S.attempts);
           scoreEl.textContent = "💎 " + S.score;
           if (baseOf(ch) === FISH) { S.fish += megaTimes(x, y); P.showFish(); } // and you keep it, for a Flying cat
           if (ch === "d" && !S.creative && !S.prank) { window.BDBadges.add("diamonds", megaTimes(x, y)); dailyNote("diamond", megaTimes(x, y)); }

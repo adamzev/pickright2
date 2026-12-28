@@ -8,7 +8,7 @@ window.BDPlayHazards = (S, P, BD) => {
   const {
     AIR, APPLE_DETECTOR_ON, ARROW_SPEED, baseOf, BG_CHANGE, COOL_FALL, BLAZE_DRIFT, BLAZE_MAX,
     BLAZE_REACH, BLAZE_SHOOT, BLOCK_STEP, BOSS_SHOT_SPEED, BULLET_LIFE, BULLET_SPEED,
-    BULLET_TURN, BUTTON_ON, CAT_MOBS, CAT_SPEED, CHASE_SPEED, clamp, ELEV_DOOR,
+    BULLET_TURN, BUTTON_ON, CAT_MOBS, BOTS, GIANT_BOT, MEGA_CAT, TALL_BOTS, BAD_BOT, NORMAL_BOT, ADV_BOT, DRONE_BOT, CAT_SPEED, CHASE_SPEED, clamp, ELEV_DOOR,
     ELEV_DOOR_OPEN, ELEVATOR_BOOST, ENDER_AHEAD, ENDER_BULLET_SPEED, ENDER_NOTICE, ENTER,
     ENTER_DONE, FALL_ACCEL, FALL_MAX, FALL_PUSH, FIREBALL_SPEED, FLIP, FLIP_OPEN,
     FLIP_WOBBLE, FLIPPED, FLOWED, GLITCH_EVERY, GLITCH_HOP, GLITCH_IRON, GRAVITY, H,
@@ -25,6 +25,8 @@ window.BDPlayHazards = (S, P, BD) => {
     die, explode, gotRod, sparkle, VIEW_COLS
   } = P;
 
+  const BAD_BOT_SPEED = 2.4, NORMAL_BOT_SPEED = 2, ADV_BOT_SPEED = 4, DRONE_SPEED = 5; // blocks a second
+  const ADV_BOT_SHOOT = 2, DRONE_SHOOT = 1.4, DRONE_CYCLE = 5, DRONE_REST = 2; // seconds
   const mobSolid = (x0, y0, x1, y1) => {
     for (let y = Math.floor(y0); y <= Math.floor(y1 - 0.001); y++) {
       for (let x = Math.floor(x0); x <= Math.floor(x1 - 0.001); x++) {
@@ -280,10 +282,14 @@ window.BDPlayHazards = (S, P, BD) => {
     P.tinyStep(dt); // the Mysterious potion and the Tiny arena (blockdash-play-tiny.js)
     if (S.state === "dead") return true; // ran past the Grow potion
     if (shrinking()) return false;
+    P.weirdStep(dt); // The Weird Update's special blocks (blockdash-weirdblocks.js)
+    if (P.stamperStep(dt)) return true; // Stampers and Conveyor belts (blockdash-play-stamper.js)
     P.flyCatStep(dt); // flying cats, thrown fish and the diamonds they give (blockdash-play-flycat.js)
     const born = [];
     for (const c of S.critters) {
       if (c.gone) continue;
+      if (c.kind === MEGA_CAT) { if (P.megaCatStep(c, dt, { hurt, touches })) return true; continue; }
+      if (c.kind === GIANT_BOT) { if (P.giantStep(c, dt, { hurt, touches, born })) return true; continue; }
       // awake once any part is on screen; the giant vacuum also comes after
       // you from off the screen, when you're anywhere near
       if (!c.awake && (onScreen(c.x) || onScreen(c.x + c.w) ||
@@ -350,6 +356,49 @@ window.BDPlayHazards = (S, P, BD) => {
         // walks after you, like the zombie
         if (c.hurtT > 0) c.hurtT -= dt;
         vx = dir * VILLAGER_SPEED;
+      } else if (c.kind === BAD_BOT) {
+        c.step += dt * 2;
+        c.face = dir;
+        vx = dir * BAD_BOT_SPEED;
+      } else if (c.kind === NORMAL_BOT) {
+        // walks after you: two stomps beat it
+        if (c.hurtT > 0) c.hurtT -= dt;
+        c.step += dt;
+        c.face = dir;
+        vx = dir * NORMAL_BOT_SPEED;
+      } else if (c.kind === ADV_BOT) {
+        // chases you, jumping over holes and up walls, and shoots lasers: three stomps beat it
+        if (c.hurtT > 0) c.hurtT -= dt;
+        c.step += dt;
+        c.face = dir;
+        vx = dir * ADV_BOT_SPEED;
+        const ahead = dir > 0 ? c.x + c.w + 0.1 : c.x - 0.1, there = c.x + dir * 0.3;
+        const hole = !mobSolid(ahead, c.y + c.h + 0.05, ahead + 0.01, c.y + c.h + 1.5);
+        if (c.onGround && (hole || mobSolid(there, c.y, there + c.w, c.y + c.h))) c.vy = -JUMP_V;
+        c.shootT -= dt;
+        if (c.shootT <= 0 && near < 14) {
+          c.shootT = ADV_BOT_SHOOT;
+          S.arrows.push({ x: c.x + c.w / 2, y: c.y + c.h - 0.45, dir, life: 3, laser: true }); // low enough to jump
+          window.BDMusic.sfx("bot");
+        }
+      } else if (c.kind === DRONE_BOT) {
+        // flies over your head shooting down, then comes down low to rest: that's when to stomp it
+        c.step += dt * 2;
+        c.t = (c.t + dt) % DRONE_CYCLE;
+        const resting = c.t > DRONE_CYCLE - DRONE_REST;
+        const go = (want, at, most) => clamp(want - at, -most * dt, most * dt);
+        const nx = c.x + (resting ? 0 : go(p.x + PLAYER_W / 2 - c.w / 2, c.x, DRONE_SPEED));
+        if (nx !== c.x) c.face = nx > c.x ? 1 : -1;
+        if (!mobSolid(nx, c.y, nx + c.w, c.y + c.h)) c.x = nx;
+        const ny = c.y + go(resting ? p.y + PLAYER_H - c.h - 0.05 : p.y - 3.4 + Math.sin(c.step) * 0.15, c.y, DRONE_SPEED);
+        // (resting, it stays down there while you jump on it)
+        if (!(resting && ny < c.y) && !mobSolid(c.x, ny, c.x + c.w, ny + c.h)) c.y = ny;
+        c.shootT -= dt;
+        if (!resting && c.shootT <= 0 && near < 6 && c.y < p.y) {
+          c.shootT = DRONE_SHOOT;
+          S.arrows.push({ x: c.x + c.w / 2, y: c.y + c.h, dir: 0, dy: 1, life: 3, laser: true });
+          window.BDMusic.sfx("bot");
+        }
       } else if (CAT_MOBS.includes(c.kind)) {
         // Cats never hurt you. A sleepy cat jumps up scared when you come
         // close, then sees you're nice and walks about like the others.
@@ -416,10 +465,10 @@ window.BDPlayHazards = (S, P, BD) => {
       if (vx) {
         const nx = c.x + vx * dt;
         if (!mobSolid(nx, c.y, nx + c.w, c.y + c.h)) c.x = nx;
-        else if (CAT_MOBS.includes(c.kind)) c.face = -c.face;
+        else if (c.kind === ADV_BOT) { /* it jumps up on its own */ } else if (CAT_MOBS.includes(c.kind)) c.face = -c.face;
         else if (c.onGround && c.kind !== SLIME_MOB) c.vy = -JUMP_V * 0.7;
       }
-      c.vy = Math.min(c.vy + GRAVITY * dt, 20);
+      c.vy = c.kind === DRONE_BOT ? 0 : Math.min(c.vy + GRAVITY * dt, 20); // (a drone never falls)
       const ny = c.y + c.vy * dt;
       c.onGround = false;
       if (c.vy > 0 && mobSolid(c.x, ny, c.x + c.w, ny + c.h)) {
@@ -435,10 +484,10 @@ window.BDPlayHazards = (S, P, BD) => {
       if (c.kind === VACUUM) { die("poof", true); return true; } // sucked up!
       if (CAT_MOBS.includes(c.kind)) {
         // a friendly bump: meow!
-        if (c.meowT <= 0 && c.mood !== "sleep") { c.meowT = 1.6; window.BDMusic.sfx("cat"); }
+        if (c.meowT <= 0 && c.mood !== "sleep") { c.meowT = 1.6; window.BDMusic.sfx(BOTS[c.kind] ? "bot" : "cat"); }
         continue;
       }
-      if (c.kind === VILLAGER && p.vy > 0 && p.y + PLAYER_H < c.y + 0.5) {
+      if ((c.kind === VILLAGER || TALL_BOTS.includes(c.kind)) && p.vy > 0 && p.y + PLAYER_H < c.y + 0.5) {
         // a stomp takes one of its lives; it flashes for a moment, then you can stomp again
         p.vy = -JUMP_V * 0.85;
         if (c.hurtT > 0) continue;
@@ -469,9 +518,11 @@ window.BDPlayHazards = (S, P, BD) => {
     // Skeleton arrows fly straight until they hit something
     for (const a of S.arrows) {
       a.x += a.dir * ARROW_SPEED * dt;
+      if (a.dy) a.y += a.dy * ARROW_SPEED * dt; // a drone's laser goes down
       a.life -= dt;
       if (P.solidAt(Math.floor(a.x), Math.floor(a.y))) a.life = 0;
-      if (a.life > 0 && touches(a.x - 0.3, a.y - 0.08, a.x + 0.3, a.y + 0.08)) {
+      const [ox, oy] = a.dy ? [0.08, 0.3] : [0.3, 0.08];
+      if (a.life > 0 && touches(a.x - ox, a.y - oy, a.x + ox, a.y + oy)) {
         a.life = 0;
         if (hurt(1, a.x - a.dir)) return true;
       }
@@ -607,7 +658,7 @@ window.BDPlayHazards = (S, P, BD) => {
       const y = Math.round(b.y), ch = S.grid[y] && S.grid[y][b.x];
       if (ch === BG_CHANGE) {
         const want = P.notes[noteKey(b.x, y)];
-        if (want && want !== S.bgNow) S.bgNow = want;
+        if (want) S.bgNow = S.bgLeft = want;
       } else if (ch === COOL_FALL) {
         S.coolFall = true;
       } else if (ch === "E") {

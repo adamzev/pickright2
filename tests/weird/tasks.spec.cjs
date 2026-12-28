@@ -1,0 +1,61 @@
+const { test, expect } = require('@playwright/test')
+const fs = require('fs'), path = require('path')
+const docs = path.join(__dirname, '..', '..', 'docs')
+const fell = (page) => page.locator('.weird-fell')
+const go = async (page, name, creative, rows10) => page.evaluate(([name, creative, r]) => {
+  localStorage.blockdash_creative_v1 = JSON.stringify({ on: creative, unlocked: true })
+  if (!window.hooked) { window.hooked = true; const o = window.BDPlayPhysics; window.BDPlayPhysics = (s, p, b) => { if (p.level.name.startsWith('Task')) window.testGame = { s, p }; return o(s, p, b) } }
+  const rows = Array.from({ length: 12 }, (_, y) => (y === 11 ? 's' : '.').repeat(r.length)); rows[10] = r
+  if (window.testGame) testGame.p.stop() // (or the last level goes on underneath)
+  BDGame.showPlay({ name, rows }, BDGame.showMenu, false)
+}, [name, creative, rows10])
+const tasks = (page) => page.evaluate(() => Object.keys(JSON.parse(localStorage.blockdash_weird_tasks || '{}')).sort())
+test('tasks: all five the real way, then out', async ({ page }) => {
+  test.setTimeout(90000)
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e)))
+  await page.route('**/*', (route) => { const f = path.resolve(docs, '.' + new URL(route.request().url()).pathname); return fs.existsSync(f) && fs.statSync(f).isFile() ? route.fulfill({ path: f }) : route.abort() })
+  await page.addInitScript(() => { window.BD_NO_TITLE = true; localStorage.setItem('blockdash_weird', '1') }) // (the grown-up's way)
+  await page.goto('http://localhost/blockdash.html'); await page.waitForFunction(() => window.BDGame)
+  await page.evaluate(() => { BDWeirdAds.menu(false); BDWeirdAds.menu = () => {}; BDGame.showMenu() })
+  await expect(page.locator('.prank-task')).toHaveCount(5); await expect(page.locator('.weird-tasks')).toContainText('Where is the door: 0 from 5')
+  await expect(page.getByText('Turn off The Weird Update')).toHaveCount(0)
+  await page.screenshot({ path: process.env.SHOT + '/q-menu.png' })
+  // pause: only when it's clicked at the bottom; the key doesn't count
+  await go(page, 'Task 1', false, '..P' + '.'.repeat(197))
+  await page.keyboard.press('p'); await expect(page.locator('.play-pause')).toBeVisible(); await page.keyboard.press('p'); expect(await tasks(page)).toEqual([])
+  await page.locator('.pause-btn').click(); expect(await tasks(page)).toEqual([])
+  await page.waitForTimeout(1600); await fell(page).click(); expect(await tasks(page)).toEqual(['pause'])
+  // finishing in Creative doesn't count; for real it does
+  await go(page, 'Task 2', true, '..P....E..'.padEnd(40, '.')); await page.waitForFunction(() => testGame.p.level.name === 'Task 2')
+  await page.evaluate(async () => { const { s } = testGame; for (let i = 0; i < 200 && s.state === 'run'; i++) { s.player.x = 7; await new Promise((r) => setTimeout(r, 20)) } })
+  expect(await page.evaluate(() => testGame.s.state)).toBe('win'); expect(await tasks(page)).toEqual(['pause'])
+  await go(page, 'Task 3', false, '..P....E..'.padEnd(40, '.')); await expect.poll(() => tasks(page)).toEqual(['finish', 'pause'])
+  // diamonds: 3, then losing, then 1 isn't enough; 4 in one try is
+  await go(page, 'Task 4', false, '..P..d.d.d.L....d...'.padEnd(60, '.')); await page.waitForFunction(() => testGame.p.level.name === 'Task 4' && testGame.s.score >= 30)
+  await page.waitForFunction(() => testGame.s.attempts > 1 || document.querySelector('.weird-ad'), null, { timeout: 8000 }); expect(await tasks(page)).toEqual(['finish', 'pause'])
+  await page.evaluate(() => BDWeirdAds.close())
+  await go(page, 'Task 5', false, '..P..d.d.d.d..'.padEnd(60, '.')); await page.waitForFunction(() => testGame.p.level.name === 'Task 5')
+  await page.screenshot({ path: process.env.SHOT + '/q-gems.png' })
+  await expect.poll(() => tasks(page)).toEqual(['finish', 'gems', 'pause'])
+  await page.evaluate(() => BDGame.showMenu()); await expect(page.locator('.weird-tasks')).toContainText('3 from 5')
+  // the modes: five different silly names, mixed up again each time; only the easy one counts
+  const seen = new Set()
+  for (let i = 0; i < 6; i++) { await page.evaluate(() => BDGame.showMenu()); await page.waitForTimeout(40); const names = await page.locator('.mode-row button').allTextContents(); expect(new Set(names).size).toBe(5); expect(names.join()).not.toMatch(/Easy|Hard|Noob/); seen.add(names.join()) }
+  expect(seen.size).toBeGreaterThan(2)
+  await page.screenshot({ path: process.env.SHOT + '/q-modes.png' })
+  await page.locator('[data-mode=hard]').evaluate((b) => b.click()); expect(await tasks(page)).not.toContain('easy')
+  await page.locator('[data-mode=easy]').click(); await page.waitForTimeout(1600); expect(await tasks(page)).not.toContain('easy'); await fell(page).click(); expect(await tasks(page)).toContain('easy')
+  await expect(page.locator('.mode-row button').nth(1)).toHaveText('Pillow') // back in order once it's found
+  // the shop: an ad first, its Skip button falls off, then the shop opens
+  const shop = page.locator('button:not(.weird-fell)', { hasText: 'Money hole' }).first()
+  await shop.click(); await page.waitForTimeout(1600); await fell(page).click()
+  await expect(page.locator('.weird-ad')).toBeVisible(); await expect(page.getByText('Rock knife for tall people')).toHaveCount(0); expect(await tasks(page)).not.toContain('shop')
+  await expect(page.locator('.ad-skip')).toBeEnabled({ timeout: 500 }); await page.locator('.ad-skip').click(); await page.waitForTimeout(1600); await fell(page).click()
+  await expect(page.getByText('Rock knife for tall people')).toBeVisible(); expect((await tasks(page)).length).toBe(5)
+  await page.locator('button:not(.weird-fell)', { hasText: /^\W*Be a toy$/ }).first().evaluate((b) => b.click())
+  await expect(page.locator('.weird-end')).toBeVisible(); await page.waitForTimeout(300)
+  await page.screenshot({ path: process.env.SHOT + '/q-end.png' })
+  await page.locator('.weird-end .green').click(); await page.waitForTimeout(1600); await fell(page).click()
+  await expect(page.locator('h1').first()).toHaveText('Block Dash'); await expect(page.locator('.weird-tasks, .weird-end')).toHaveCount(0); expect(await tasks(page)).toEqual([])
+  expect(errors).toEqual([])
+})

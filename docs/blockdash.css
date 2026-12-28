@@ -873,3 +873,19 @@ html.weird :is(.mode-label, .play-hud .att) { color: #e6e6f0; }
 .ad-price { font-size: 1.4rem; font-weight: bold; margin: 8px 0 14px; }
 .weird-ad .ad-buy { width: 100%; font-size: 1.2rem; }
 .ad-cats { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 195; pointer-events: none; }
+
+/* Rub My Shoes, the card game (blockdash-weirdads.js) */
+.rub-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 300px; margin: 8px auto 14px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.weird.weird.weird.weird .rub-card { position: relative; aspect-ratio: 1; min-width: 0; padding: 0; overflow: hidden; animation: none; background: #fffdf2; border: 4px solid #6a4a10; border-radius: 0; box-shadow: none; cursor: grab; touch-action: none; }
+.weird.weird.weird.weird .rub-card.up { border-color: #d81b4a; }
+.weird.weird.weird.weird .rub-card.done { border-color: #2f9e44; background: #d9ffd2; }
+.weird.weird.weird.weird .rub-card.joker { border-color: #7b3fe4; background: #eadcff; }
+.rub-card .shoe { position: absolute; inset: 0; display: grid; place-items: center; font-size: 2.6rem; line-height: 1; pointer-events: none; }
+.rub-card .mud { position: absolute; inset: 0; display: grid; grid-template: repeat(4, 1fr) / repeat(4, 1fr); pointer-events: none; }
+.rub-card .mud i { background: #6b4423; }
+.rub-card .mud i:nth-child(3n) { background: #5a3719; }
+.rub-card .mud i:nth-child(5n) { background: #7d5230; }
+.rub-card .mud i.gone { visibility: hidden; }
+
+/* The Weird Update: what you click falls off (blockdash-weirdfall.js) */
+.weird-gone, .weird-gone * { visibility: hidden !important; }
