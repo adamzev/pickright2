@@ -126,7 +126,7 @@ window.BDPlayLife = (S, P, BD) => {
       // Creative mode has endless lives: nothing gets used up.
       const modeHit = !S.creative && S.hitsLeft > 0;
       const apple = !S.creative && !modeHit && S.apples > 0;
-      if (S.creative) { /* infinite lives */ } else if (modeHit) { S.hitsLeft--; P.showHits(); } else if (apple) S.apples--; else S.nineLives--;
+      if (S.creative) { /* infinite lives */ } else if (modeHit) S.hitsLeft--; else if (apple) S.apples--; else S.nineLives--;
       S.nineT = NINE_SAFE;
       bounceBack(byMob);
       if (S.creative) { tellOnce("creativeLife", "🎨 Creative: infinite lives!"); return; }

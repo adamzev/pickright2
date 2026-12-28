@@ -481,6 +481,7 @@ html:fullscreen #play-canvas { width: 100%; height: 100%; object-fit: contain; b
 .detector .reward-big { font-size: 1.2rem; }
 .detector button { display: block; width: 100%; margin: 12px 0 0; touch-action: manipulation; }
 .detector .detector-out { width: auto; margin: 16px auto 0; }
+.detector-pads { display: flex; gap: 10px; }
 .detector-count { font-size: 3rem; font-weight: bold; }
 .detector-bar { height: 22px; border: 3px solid var(--gold); }
 .detector-bar div { height: 100%; background: var(--gold); transform-origin: left; animation: detector-scan 2.6s linear both; }
@@ -828,3 +829,47 @@ html:lang(ja) :is(button, .btn, .name, h2) { word-break: keep-all; overflow-wrap
 .lang-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
 /* Spanish words are longer: a bit smaller, so the tabs stay on one row */
 @media (min-width: 900px) { html:lang(es) .menu-tabs button { font-size: 0.57rem; padding: 14px 5px; } }
+
+/* The Weird Update's looks (blockdash-weirdlook.js): space behind the page, and
+   buttons under water. The top layer is the dark of the deep, then bubbles, then
+   the same light twice, going different ways: only where both are bright stays bright. */
+.weird-space { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+html.weird { background: #03040a; }
+html.weird body { background: none; }
+html.weird .panel { background: rgba(16, 16, 28, 0.66); }
+html.weird .level-card { background: rgba(30, 30, 46, 0.72); }
+/* (.weird three times: stronger than every other button's own colours) */
+.weird.weird.weird :is(button, .btn, select:not(.lang-pick)) {
+  --light: var(--sea);
+  background-color: #053a5c;
+  background-image: linear-gradient(#ffffff, #5f8fb4), var(--bubbles), var(--light), var(--light);
+  background-size: 100% 100%, 120px 120px, 190px 190px, 140px 140px;
+  background-blend-mode: multiply, normal, darken, normal;
+  border: 2px solid;
+  border-color: rgba(220, 250, 255, 0.85) rgba(120, 205, 230, 0.5) rgba(10, 60, 90, 0.9) rgba(190, 240, 255, 0.7);
+  border-radius: 12px;
+  box-shadow: inset 0 3px 7px rgba(255, 255, 255, 0.45), inset 0 -7px 12px rgba(0, 25, 55, 0.6), 0 4px 14px rgba(0, 150, 220, 0.35);
+  color: #ffffff;
+  text-shadow: 0 1px 2px #00182b, 0 0 6px #00182b, 0 0 3px #00182b;
+  animation: weird-water 9s linear infinite;
+}
+.weird.weird.weird :is(button, .btn):is(.green, .sel, .on) { --light: var(--lagoon); background-color: #06744f; }
+html.weird button:hover { filter: brightness(1.25); }
+@keyframes weird-water {
+  from { background-position: 0 0, 0 0, 0 0, 0 0; }
+  to { background-position: 0 0, 0 -360px, 190px 380px, -280px 140px; }
+}
+.weird.weird.weird.calm :is(button, .btn, select) { animation: none; }
+html.weird :is(h1, .mode-label, .play-hud, .play-step) { text-shadow: 0 0 3px #000, 0 0 5px #000, 0 0 9px #000; }
+html.weird :is(.mode-label, .play-hud .att) { color: #e6e6f0; }
+
+/* The Weird Update's ads (blockdash-weirdads.js) */
+.weird-ad { z-index: 190; }
+.weird-ad .reward-box { width: 100%; max-height: 100%; overflow: auto; background: #fff3b8; color: #2a1a00; border-color: #ff3d6e; outline: none; }
+.weird-ad .reward-big { color: #d81b4a; font-size: 1.7rem; overflow-wrap: anywhere; }
+.weird-ad .hint { color: #6a4a10; min-height: 1.2em; margin: 8px 0; }
+.ad-tag { float: left; background: #ff3d6e; color: #ffffff; font-weight: bold; font-size: 0.75rem; padding: 2px 8px; }
+.ad-pic { font-size: 5rem; line-height: 1.2; }
+.ad-price { font-size: 1.4rem; font-weight: bold; margin: 8px 0 14px; }
+.weird-ad .ad-buy { width: 100%; font-size: 1.2rem; }
+.ad-cats { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 195; pointer-events: none; }

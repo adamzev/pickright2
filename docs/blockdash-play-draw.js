@@ -139,7 +139,12 @@ window.BDPlayDraw = (S, P, BD) => {
     rideY = y;
     return rise;
   };
+  // The blocks that turn into souls in The Weird Update: all you can stand on, and all
+  // that blows up, burns or pokes. Diamonds, portals and mobs still look like themselves.
+  const POKES = ["t", "T", "h", "A", "L", "U", "D", "F", "S", "8", BD.HARM_VOID, FLIP, BD.COBWEB, BD.MAGMA, BD.CACTUS, BD.ICE_CRYSTAL, BD.BRITTLE_ICE, FLOWED];
+  const soulLook = (ch) => isSolid(ch) || POKES.includes(baseOf(ch));
   const drawBackground = () => {
+    if (P.weird && window.BDWeirdLook.paint(ctx, canvas.width, canvas.height)) return; // The Weird Update: space instead
     const camX = P.levelCamX(); // (tiny: where that is in the level, so the sky stays the same)
     Art.drawBackground(ctx, S.box ? "box" : S.sift ? "sift" : S.mini ? ({ meteor: "space", pvp: "overworld" }[S.mini.game] || "night")
       : S.zombie && S.zombie.phase !== "flash" ? "overworld" // the plains
@@ -833,7 +838,10 @@ window.BDPlayDraw = (S, P, BD) => {
             if (!blinkOn(S.runT)) { ctx.globalAlpha = 0.15; faded = true; }
             else if (left < 0.25 && (calm() || Math.floor(left * 16) % 2 === 0)) { ctx.globalAlpha = 0.5; faded = true; }
           }
-          if (ch === BD.PISTON || ch === BD.PISTON_HEAD) {
+          if (P.weird && soulLook(ch)) {
+            // The Weird Update's first prank (his idea): every block looks like a soul, safe or not
+            Art.drawSprite(ctx, BD.SOUL, (x - S.camX) * TS, y * TS + (calm() ? 0 : Math.sin(S.time * 2.4 + x * 1.3 + y * 2.1) * TS * 0.05), TS, TS);
+          } else if (ch === BD.PISTON || ch === BD.PISTON_HEAD) {
             // turned to face the way it pushes
             const dir = ch === BD.PISTON ? window.BDPistons.dirOf(P.notes || {}, x, y) : window.BDPistons.headDir(S.grid, P.notes || {}, x, y, BD.PISTON);
             window.BDPistons.drawTurned(ctx, dir, (x - S.camX) * TS, y * TS, TS, (px, py) => drawTile(ctx, key, px, py, TS, S.time, false));

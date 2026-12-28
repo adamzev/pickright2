@@ -812,6 +812,8 @@
       if (screen === "play" || screen === "test play") requestAnimationFrame(fitGame);
     }
     screenNow = screen;
+    window.BDWeirdLook.set(weirdOn() && !WEIRD_NOT.includes(screen));
+    window.BDWeirdAds.menu(weirdOn() && screen !== "play" && !WEIRD_NOT.includes(screen), weirdTheo);
   };
 
   const toast = (msg) => {
@@ -3150,6 +3152,18 @@
     b.onclick = () => { setPrank(false); toast("😎 Daddy Fun Edition is off"); after(); };
     return b;
   };
+  // The Weird Update (his idea): another prank mode with its own detector questions.
+  // Search "the weird update". So far it changes the title and the looks (blockdash-weirdlook.js): its pranks come next.
+  const WEIRD_KEY = "blockdash_weird", WEIRD_THEO_KEY = "blockdash_weird_theo", WEIRD_PHRASE = "the weird update";
+  const WEIRD_NOT = ["level maker", "test play", "art studio", "music maker"]; // where he's making things, so he can see what he's doing
+  const weirdOn = () => { try { return localStorage.getItem(WEIRD_KEY) === "1"; } catch (e) { return false; } };
+  const weirdTheo = () => { try { return weirdOn() && sessionStorage.getItem(WEIRD_THEO_KEY) === "1"; } catch (e) { return false; } }; // (until this tab is closed)
+  const setWeird = (on, theo) => {
+    try {
+      if (on) localStorage.setItem(WEIRD_KEY, "1"); else localStorage.removeItem(WEIRD_KEY);
+      if (on && theo) sessionStorage.setItem(WEIRD_THEO_KEY, "1"); else sessionStorage.removeItem(WEIRD_THEO_KEY);
+    } catch (e) { /* just not saved */ }
+  };
   // Five tasks to beat it (his idea): each sounds easy, but one of the tricks is
   // in the way. The sneaky ways so far: "easy" is waking the
   // cat with the button that falls off (see looseButton), "wall" is luck, "speed" is a level full of wither roses (see creativeWin), "fail" is
@@ -4022,10 +4036,15 @@
   const menuTop = (tab) => {
     menuTab = tab;
     const head = el("div", "row menu-head");
-    const title = el("h1", "game-title", "Block Dash");
+    const title = el("h1", "game-title", weirdOn() ? "Block Dash: The Weird Update!!!" : "Block Dash");
     title.onclick = () => window.BDBadges.titleClick();
     head.append(title, el("div", "spacer"));
     if (theoIn()) head.appendChild(prankOffButton(() => showMenu()));
+    if (weirdTheo()) {
+      const off = el("button", "small", "🤪 Turn off The Weird Update");
+      off.onclick = () => { setWeird(false); toast("😎 The Weird Update is off"); showMenu(); };
+      head.appendChild(off);
+    }
     const tutorial = el("button", "small");
     tutorial.append(iconLabel("tutorial", "Tutorial"));
     tutorial.onclick = () => showTutorial();
@@ -4231,6 +4250,11 @@
           setTheo(who === "theo");
           showMenu();
         });
+        return;
+      }
+      if (q.replace(/\s+/g, " ") === WEIRD_PHRASE) {
+        levelSearch.value = "";
+        window.BDDetector.run((who) => { setWeird(true, who === "theo"); showMenu(); }, window.BDDetector.WEIRD);
         return;
       }
       if (q.replace(/\s+/g, " ") === "cool cat" && !creative().unlocked) {
@@ -7450,7 +7474,6 @@
     const megaEl = el("span", "score", "Ⓜ 0");
     const hasMega = has("@");
     const keysEl = el("span", "score", "🔑 0");
-    const hitsEl = el("span", "score", "");
     const hasKeys = has(KEY, "\u0185");
     const shieldEl = el("span", "score", "🛡 " + bag.shields);
     const armorEl = el("span", "score", "");
@@ -7458,7 +7481,7 @@
     const bossMax = sword ? SWORDS[sword].hits : BOSS_HP;
     hud.append(scoreEl, ...(hasMega ? [megaEl] : []), ...(hasRods ? [rodsEl] : []), ...(hasPearls ? [pearlsEl] : []),
       ...(hasEyes ? [eyesEl] : []), ...(hasKeys ? [keysEl] : []), ...(bag.shields ? [shieldEl] : []),
-      ...(galaxyWon() ? [armorEl] : []), ...(MODE.hits > 1 ? [hitsEl] : []), pctEl, attEl);
+      ...(galaxyWon() ? [armorEl] : []), pctEl, attEl);
 
     if (chain && chain.count > 1) {
       const step = el("div", "play-step");
@@ -7472,6 +7495,7 @@
     P.miniJump = P.armFixed && window.BDFeatures.on("miniJump");
     P.crashGame = P.armFixed && window.BDFeatures.on("crashGame");
     P.fireworks = P.armFixed && window.BDFeatures.on("fireworks");
+    P.weird = weirdOn() && !offPage && !fromEditor; // The Weird Update's space behind the level
     if (prankOn() && !offPage && !level.endless && !level.daily && !level.onWin && !creative().on) {
       S.prank = true;
       P.prankTask = prankTask;
@@ -7597,7 +7621,6 @@
     S.runMul = MODE.run;
     S.shotMul = MODE.shots || 1;
     P.setupCell = (x, y) => setupCell(x, y); // (tiny mobs: blockdash-play-tiny.js)
-    P.showHits = () => { hitsEl.textContent = "❤ " + (S.hitsLeft + 1); };
 
     const showItems = () => {
       rodsEl.textContent = "🪄 " + S.rods;
@@ -7867,7 +7890,6 @@
       S.hp = HEALTH_MAX;
       S.hurtT = 0;
       S.hitsLeft = MODE.hits - 1; // the mode's extra hits, back each time you come back
-      hitsEl.textContent = "❤ " + MODE.hits;
       S.arrows = [];
       S.plats = [];
       S.fallers = [];
@@ -8033,9 +8055,13 @@
       if (l.run >= run) { l.run = 0; l.beat++; l.hold = hold; }
     };
 
+    let adSeen = false;
     const loop = (now) => {
       if (!running) return;
-      if (paused) { last = now; raf = requestAnimationFrame(loop); return; }
+      // The Weird Update: an ad each time you lose, once the boom is over (blockdash-weirdads.js)
+      if (P.weird && S.state !== "dead") adSeen = false;
+      else if (P.weird && !adSeen && S.deadT > 0.7) { adSeen = true; window.BDWeirdAds.show(); }
+      if (paused || window.BDWeirdAds.showing()) { last = now; raf = requestAnimationFrame(loop); return; }
       let dt = (now - last) / 1000;
       last = now;
       if (dt > 0.1) dt = 0.1;
