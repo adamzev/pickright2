@@ -652,3 +652,34 @@ test('The Mega cat block is a mega block like the others: in the Mega tab, solid
   expect(px).toContain('#7b2fbe')
   expect(px).not.toContain('#ff9800')
 })
+
+test('Far Away blocks: nine signs in the Level Maker, all different and solid, and their names keep the secret', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1300, height: 1300 })
+  await page.goto(home)
+  await page.goto(home + '?edit')
+  await page.evaluate((rows) => { BDGame.saveLevels([{ name: 'Tap check', rows }]); BDGame.showMenu() }, flat())
+  await page.locator('.my-level button', { hasText: '✏ Edit' }).first().click()
+  await page.getByPlaceholder(/Search blocks/).fill('far away')
+  const names = page.getByText(/^Far Away \w+$/).filter({ visible: true })
+  await expect(names).toHaveCount(9)
+  for (const n of await names.allTextContents()) expect(n).not.toMatch(/ [A-I]$/i)
+  await names.first().click()
+  await page.locator('#editor-canvas').evaluate((c) => {
+    const r = c.getBoundingClientRect()
+    c.setPointerCapture = () => {}
+    for (const type of ['pointerdown', 'pointerup']) c.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, pointerId: 1, pointerType: 'mouse', clientX: r.left + 3.5 * r.width / 40, clientY: r.top + 8.5 * r.height / 12
+    }))
+  })
+  await expect.poll(() => page.evaluate(() => BDGame.loadLevels()[0].rows[8][3])).toBe('\u0237')
+  await page.screenshot({ path: info.outputPath('faraway.png') })
+  await playCreative(page)
+  const got = await page.evaluate(() => {
+    const { s, p } = window.testGame, keys = Array.from({ length: 9 }, (_, i) => String.fromCharCode(0x237 + i))
+    keys.forEach((k, i) => { s.grid[8][5 + i] = k })
+    return { solid: keys.every((_, i) => p.solidAt(5 + i, 8)), looks: new Set(keys.map((k) => JSON.stringify(BDArt.getPixels(k).px))).size }
+  })
+  expect(got).toEqual({ solid: true, looks: 9 })
+  await page.waitForTimeout(200)
+  await page.locator('#play-canvas').screenshot({ path: info.outputPath('faraway-play.png') })
+})
