@@ -5065,8 +5065,9 @@ window.BDArt = (() => {
     "\u0232": droneBot,
     droneBot2,
     "\u0235": giantBot,
-    "\u0236": catFace, // the Mega cat block: made from the Cat face block (see syncDerived)
+    "\u0236": catFace, // the Mega cat boss: made from the Cat face block (see syncDerived)
     megaCatNap: catFace,
+    petMegaCat: catFace, // the boss, once you've tamed it
     giantBot2,
     giantBotDown,
     giantBotUp,
@@ -5358,8 +5359,8 @@ window.BDArt = (() => {
     { key: "giantBot2", label: "Giant robot (shooting)" },
     { key: "giantBotDown", label: "Giant robot (punching)" },
     { key: "giantBotUp", label: "Giant robot (fists up)" },
-    { key: "\u0236", label: "Mega cat block" },
-    { key: "megaCatNap", label: "Mega cat block (asleep)" },
+    { key: "\u0236", label: "Mega cat boss" },
+    { key: "megaCatNap", label: "Mega cat boss (asleep)" },
     { key: "\u020b", label: "Flying cat" },
     { key: "flyCat2", label: "Flying cat (wings down)" },
     { key: "\u020c", label: "Mysterious potion" },
@@ -5506,6 +5507,7 @@ window.BDArt = (() => {
     { key: "explosion2", label: "Boom 2" },
     { key: "petCat", label: "Cat pet" },
     { key: "petKitten", label: "Kitten pet" },
+    { key: "petMegaCat", label: "Mega cat pet" },
     { key: "petHorse", label: "Horse pet" },
     { key: "petDog", label: "Dog pet" },
     { key: "petFrog", label: "Frog pet" },
@@ -5529,6 +5531,7 @@ window.BDArt = (() => {
     Y: "\u010c", U: "\u010d", D: "\u010e", d: "\u010f", "+": "\u0110", $: "\u0111",
     "@": "\u0112", r: "\u0113", 9: "\u0114", o: "\u0115", T: "\u0116", b: "\u0117",
     w: "\u0118", L: "\u0119", F: "\u011a", f: "\u011b",
+    "\u01b7": "\u011c",
   };
   const MEGA_BASE = {};
   for (const [b, m] of Object.entries(MEGA)) MEGA_BASE[m] = b;
@@ -5549,7 +5552,22 @@ window.BDArt = (() => {
       rect(c, w - 2, h - 2, 1, 1, "#fff4ff");
     });
   };
-  // The Mega cat block: exactly his Cat face block, just giant (no mega border: it hid
+  // The Mega cat block: his Cat face block in the purples he painted his other megas with
+  // (mega lava, mega grass, mega diamond). Whites and blacks stay, and the purple nose goes pink.
+  const megaCatBlock = () => {
+    const base = SPRITES["\u01b7"], w = base.width || base.naturalWidth, h = base.height || base.naturalHeight;
+    return mk(w, h, (c) => {
+      c.drawImage(base, 0, 0, w, h);
+      const px = c.getImageData(0, 0, w, h).data;
+      for (let i = 0; i < w * h; i++) {
+        const [r, g, b, a] = px.slice(i * 4, i * 4 + 4), hi = Math.max(r, g, b), lo = Math.min(r, g, b), light = (hi + lo) / 510;
+        if (a < 128 || hi - lo < 24) continue;
+        c.fillStyle = b > g && b >= r ? "#f08bff" : light > 0.75 ? "#dcb6ff" : light > 0.44 ? "#7b2fbe" : "#5b1f96";
+        c.fillRect(i % w, Math.floor(i / w), 1, 1);
+      }
+    });
+  };
+  // The Mega cat boss: exactly his Cat face block, just giant (no mega border: it hid
   // the ears and the bottom of his drawing), and the same with its eyes shut
   const megaCat = (nap) => {
     const base = SPRITES["\u01b7"], w = base.width || base.naturalWidth, h = base.height || base.naturalHeight;
@@ -5568,10 +5586,11 @@ window.BDArt = (() => {
   };
   SPRITES["\u0236"] = megaCat(false);
   SPRITES.megaCatNap = megaCat(true);
+  SPRITES.petMegaCat = megaCat(false);
   for (const [b, m] of Object.entries(MEGA)) {
-    SPRITES[m] = megaLook(SPRITES[b]);
+    SPRITES[m] = b === "\u01b7" ? megaCatBlock() : megaLook(SPRITES[b]);
     const info = SPRITE_INFO.find((x) => x.key === b);
-    const label = { "%": "fake lightning", w: "wither rose" }[b] || (info ? info.label : b).toLowerCase();
+    const label = { "%": "fake lightning", w: "wither rose", "\u01b7": "cat block" }[b] || (info ? info.label : b).toLowerCase();
     SPRITE_INFO.push({ key: m, label: "Mega " + label });
   }
 
@@ -5842,8 +5861,9 @@ window.BDArt = (() => {
     const own = Object.assign({}, window.BDArtPack || {}, readStore());
     if (!("h" in own)) SPRITES.h = ghostOf(SPRITES.t);
     if (!("playerSide" in own)) SPRITES.playerSide = SPRITES.player; // something to start painting from
-    for (const [b, m] of Object.entries(MEGA)) if (!(m in own)) SPRITES[m] = megaLook(SPRITES[b]);
+    for (const [b, m] of Object.entries(MEGA)) if (!(m in own)) SPRITES[m] = b === "\u01b7" ? megaCatBlock() : megaLook(SPRITES[b]);
     if (!("\u0236" in own)) SPRITES["\u0236"] = megaCat(false);
+    if (!("petMegaCat" in own)) SPRITES.petMegaCat = megaCat(false);
     if (!("megaCatNap" in own)) SPRITES.megaCatNap = megaCat(true);
   };
 

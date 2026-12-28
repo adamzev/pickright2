@@ -569,7 +569,7 @@ test('The Giant robot: wakes, stays put, shoots, punches, shuts the way on, and 
     standing: 100, far: 100, hit: 96, tooSoon: 96, tapped: 92, button: [true, false], green: true, hidden: true, beaten: true, state: 'run', open: true, hurts: true })
 })
 
-test('The Mega cat block: wakes, throws yarn, rains fish, naps, only the nap hurts it, and then it is a friend you bounce on', async ({ page }) => {
+test('The Mega cat boss: wakes, throws yarn, rains fish, naps, only the nap hurts it, and at 0 health you tame it', async ({ page }) => {
   test.setTimeout(90000)
   await page.goto(home)
   await playCreative(page)
@@ -613,15 +613,17 @@ test('The Mega cat block: wakes, throws yarn, rains fish, naps, only the nap hur
     await until(() => c.boss.stage === 'nap')
     by(); swing(); await wait(60)
     out.nap = c.boss.hp
-    await until(() => { if (c.friend) return true; if (!c.boss.open) { c.boss.stage = 'fish'; c.boss.t = 0 } by(); swing(); return c.friend }, 30000)
-    out.friend = c.friend && !c.gone && !c.boss
+    await until(() => { if (c.tame) return true; if (!c.boss.open) { c.boss.stage = 'fish'; c.boss.t = 0 } by(); swing(); return !!c.tame }, 30000)
+    out.tamed = !!c.tame && !c.gone && !c.boss
+    out.pet = JSON.parse(localStorage.blockdash_pets_v1).owned
     s.player.x = 40
     await wait(60)
     out.open = s.player.x > 35
-    Object.assign(s.player, { x: c.x + 1.2, y: c.y - 2, vy: 0 })
-    let top = 99
-    await until(() => { s.player.x = c.x + 1.2; top = Math.min(top, s.player.y); return s.player.vy < -12 }, 3000)
-    out.bounces = s.player.vy < -12
+    out.follows = await until(() => { s.player.x = 40; return Math.abs(c.x - 40) < 2.5 && c.w < 1.2 }, 5000)
+    const well = s.hp
+    s.hurtT = 0
+    await wait(500)
+    out.gentle = s.hp === well
     s = play(); c = s.critters[0]
     await until(() => s.state === 'run')
     s.player.x = 14
@@ -632,5 +634,21 @@ test('The Mega cat block: wakes, throws yarn, rains fish, naps, only the nap hur
     return out
   })
   expect(got).toEqual({ asleep: true, seen: ['yarn', 'fish', 'nap'], attacks: [true, true, true], stays: true, shut: true,
-    awake: 100, nap: 96, friend: true, open: true, bounces: true, hurts: true })
+    awake: 100, nap: 96, tamed: true, pet: ['petMegaCat'], open: true, follows: true, gentle: true, hurts: true })
+})
+
+test('The Mega cat block is a mega block like the others: in the Mega tab, solid, and purple', async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 1000 })
+  await page.goto(home)
+  await page.evaluate(() => { const m = BDArt.MEGA['\u01b7']; localStorage.setItem('blockdash_packs', '["cats"]'); if (m !== '\u011c') throw new Error('wrong letter') })
+  await page.goto(home + '?edit')
+  await page.evaluate((rows) => { BDGame.saveLevels([{ name: 'Tap check', rows }]); BDGame.showMenu() }, flat())
+  await page.locator('.my-level button', { hasText: '✏ Edit' }).first().click()
+  await page.getByPlaceholder(/Search blocks/).fill('mega cat')
+  await expect(page.getByText(/^(🔒 )?Mega cat block$/).filter({ visible: true }).first()).toBeVisible()
+  await expect(page.getByText('Mega cat boss', { exact: true }).filter({ visible: true }).first()).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('megacats.png') })
+  const px = await page.evaluate(() => BDArt.getPixels('\u011c').px)
+  expect(px).toContain('#7b2fbe')
+  expect(px).not.toContain('#ff9800')
 })
