@@ -836,6 +836,15 @@
     // (no beeps: things in the movie sound like things, his ask)
     drop: (t) => { hiss(t, 0.05, 0.5, "bandpass", 1100); hiss(t + 0.05, 0.09, 0.35, "lowpass", 600); }, // loot landing in the chest
     crackle: (t) => { for (let i = 0; i < 9; i++) hiss(t + i * 0.055 + (i % 3) * 0.012, 0.03 + (i % 4) * 0.012, 0.3, "bandpass", 900 + (i * 733) % 2600); }, // the glitchy wall
+    // electricity: a sharp snap, then a rough buzz that sputters out
+    zap: (t) => {
+      hiss(t, 0.035, 1.8, "highpass", 2200); hiss(t, 0.09, 1.3, "bandpass", 1500);
+      [0.03, 0.08, 0.12, 0.17, 0.21, 0.27, 0.35, 0.46].forEach((at, i) => {
+        const fade = 1 - i / 9;
+        tone(t + at, 43 - i % 3, 0.035, { wave: "sawtooth", gain: 0.5 * fade, lowpass: 3200 });
+        hiss(t + at, 0.03, 1.1 * fade, "bandpass", 3600 - i * 280);
+      });
+    },
     // deep, with a crack and a long rumble over it: small speakers can't play the deep part
     boom: (t) => {
       tone(t, 43, 0, { wave: "sine", gain: 1, decay: 1.3, slide: 26 });

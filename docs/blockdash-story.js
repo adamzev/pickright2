@@ -37,10 +37,10 @@ window.BDStory = (() => {
   const T = { sorted: 4.2, look: 5.2, walk: 7, touch: 7.8, big: 10.6, out: 11.6, boom: 12.6, hit: 13.3, land: 16.4, end: 19 };
   const INTRO = 3.4; // before all that: you walk in with your loot
   const CHEST = 6 * TS, SORTING = 8 * TS, WALL = HOUSE.x1 * TS;
-  const WORDS = [[-3, -0.4, "You're home at last!", "home"], [0.2, 4, "You sort your loot.", "sort"], [4.4, 6.5, "You find a wall. It's glitching!", "wall"], [6.6, 8.65, "You step closer. ZAP!", "zap"],
+  const WORDS = [[-3, -0.4, "You're home at last!", "home"], [0.2, 4, "You sort your loot.", "sort"], [4.4, 6.5, "You find a wall. It's glitching!", "wall"], [6.6, T.touch, "You step closer.", "closer"], [T.touch, 8.65, "ZAP!"],
     [8.7, 10.8, "The glitch is spreading everywhere!", "spread"], [T.boom, T.boom + 1.2, "BOOM!"], [T.land + 0.3, 18.8, "You land on a mushroom island!", "island"]]
-    .map(([a, b, say, clip]) => [a + INTRO, b + INTRO, say, clip]); // clip: its recording (none for BOOM!: the boom says it)
-  const SOUNDS = [[-2.25, "door"], [-0.1, "drop"], [T.boom + 0.8, "thud"], [T.sorted, "crackle"], [T.touch, "crackle"], [9.2, "crackle"], [10.2, "crackle"], [T.boom, "boom"], [T.land, "thud"],
+    .map(([a, b, say, clip]) => [a + INTRO, b + INTRO, say, clip]); // clip: its recording (none for ZAP! and BOOM!: their sounds say it)
+  const SOUNDS = [[-2.25, "door"], [-0.1, "drop"], [T.boom + 0.8, "thud"], [T.sorted, "crackle"], [T.touch, "zap"], [9.2, "crackle"], [10.2, "crackle"], [T.boom, "boom"], [T.land, "thud"],
     ...LOOT.map((_, i) => [0.95 + i * 0.5, "drop"])].map(([at, kind]) => [at + INTRO, kind]);
 
   // the mushroom island, sliding in under you: hills at both ends, sea around it
