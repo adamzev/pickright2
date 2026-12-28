@@ -132,6 +132,24 @@ button.danger {
   border-right-color: #5b241f;
 }
 
+/* Chalk buttons, from his chalk drawing: a dark rectangle with glowing orange, pink and
+   yellow chalk edges. For new buttons (his choice): el("button", "chalk", "...").
+   The frame is a picture stretched to fit, with 26px of glow outside the button. */
+button.chalk, .btn.chalk {
+  position: relative; isolation: isolate;
+  margin: 12px;
+  background: none; border-color: transparent;
+  color: #f6dcc4; font-weight: 700;
+}
+:is(button, .btn).chalk::before {
+  content: ""; position: absolute; inset: -29px; z-index: -1; pointer-events: none;
+  border: 40px solid transparent;
+  border-image: url(blockdash-chalk.png) 80 fill stretch;
+}
+:is(button, .btn).chalk:is(:hover, :focus-visible):not(:disabled) { background: none; color: #fff3d6; outline: none; }
+:is(button, .btn).chalk:is(:hover, :focus-visible):not(:disabled)::before { border-image-source: url(blockdash-chalk-lit.png); }
+:is(button, .btn).chalk:active:not(:disabled) { border-color: transparent; transform: translateY(2px); }
+
 button.small { padding: 7px 10px; font-size: 0.75rem; }
 button.wide { width: 100%; text-align: center; }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
