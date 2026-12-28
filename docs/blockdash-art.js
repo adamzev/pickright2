@@ -5549,21 +5549,23 @@ window.BDArt = (() => {
       rect(c, w - 2, h - 2, 1, 1, "#fff4ff");
     });
   };
-  // The Mega cat block: his Cat face block with a mega border, and the same with its eyes shut
-  const megaCat = (nap) => megaLook(mk(16, 16, (c) => {
-    const base = SPRITES["\u01b7"];
-    c.imageSmoothingEnabled = false;
-    c.drawImage(base, 0, 0, 16, 16);
-    if (!nap) return;
-    // (only if the eyes are where they were when this was made)
-    const at = (x, y) => c.getImageData(x, y, 1, 1).data;
-    for (const [x, side] of [[3, 2], [10, 13]]) {
-      const eye = at(x + 1, 7), fur = at(side, 7);
-      if (eye[0] + eye[1] + eye[2] > 200 || eye[3] < 200) continue;
-      c.fillStyle = `rgb(${fur[0]}, ${fur[1]}, ${fur[2]})`; c.fillRect(x, 6, 3, 2);
-      c.fillStyle = "#000000"; c.fillRect(x, 8, 3, 1);
-    }
-  }));
+  // The Mega cat block: exactly his Cat face block, just giant (no mega border: it hid
+  // the ears and the bottom of his drawing), and the same with its eyes shut
+  const megaCat = (nap) => {
+    const base = SPRITES["\u01b7"], w = base.width || base.naturalWidth, h = base.height || base.naturalHeight;
+    return mk(w, h, (c) => {
+      c.drawImage(base, 0, 0, w, h);
+      if (!nap || w !== 16 || h !== 16) return;
+      // (only if the eyes are where they were when this was made)
+      const at = (x, y) => c.getImageData(x, y, 1, 1).data;
+      for (const [x, side] of [[3, 2], [10, 13]]) {
+        const eye = at(x + 1, 7), fur = at(side, 7);
+        if (eye[0] + eye[1] + eye[2] > 200 || eye[3] < 200) continue;
+        c.fillStyle = `rgb(${fur[0]}, ${fur[1]}, ${fur[2]})`; c.fillRect(x, 6, 3, 2);
+        c.fillStyle = "#000000"; c.fillRect(x, 8, 3, 1);
+      }
+    });
+  };
   SPRITES["\u0236"] = megaCat(false);
   SPRITES.megaCatNap = megaCat(true);
   for (const [b, m] of Object.entries(MEGA)) {
