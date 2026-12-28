@@ -112,6 +112,15 @@
     "\u0229": { name: "Factory block (in)", solid: true },
     "\u022e": { name: "Mini bot" }, // friendly: rolls about like the cats walk
     "\u022f": { name: "Mini hostile bot" }, // chases you: stomp it
+    "\u0237": { name: "Far Away eye", solid: true },
+    "\u0238": { name: "Far Away square", solid: true },
+    "\u0239": { name: "Far Away triangle", solid: true },
+    "\u023a": { name: "Far Away fin", solid: true },
+    "\u023b": { name: "Far Away egg", solid: true },
+    "\u023c": { name: "Far Away maze", solid: true },
+    "\u023d": { name: "Far Away sprout", solid: true },
+    "\u023e": { name: "Far Away circles", solid: true },
+    "\u023f": { name: "Far Away window", solid: true },
     "\u0236": { name: "Mega cat boss" }, // (the Mega cat block is an ordinary mega: see BDArt.MEGA) (blockdash-play-megacat.js)
     "\u0235": { name: "Giant robot" }, // a boss (blockdash-play-giantbot.js)
     "\u0230": { name: "Normal bot" }, // walks after you: two stomps
@@ -500,6 +509,7 @@
     CAT_DOOR, VACUUM, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, MEGA_CAT, "\u01ba", ...TREE_PARTS, CAT_FLAP];
   // Themes (his idea): everything for one kind of place together. A block can
   // be in more than one theme, and still has its "what it does" tab too.
+  const FAR_AWAY = ["\u0237", "\u0238", "\u0239", "\u023a", "\u023b", "\u023c", "\u023d", "\u023e", "\u023f"]; // the Far Away language (his secret alphabet), just for building: see blockdash-art.js
   const FACTORY_BLOCKS = ["\u022a", "\u022b", "\u022c", "\u022d", "\u0228", "\u0229"]; // just for building: a factory's outside, and two machines
   const TECH_TOO = ["\u0197", "\u019d", "\u019e", "\u019f", "\u0198", "\u0199", "\u019a", "\u01ff"]; // wires, button, lever, lamp, piston
   // What un-technofying (the Secret code screen) turns things into: his list.
@@ -527,7 +537,7 @@
     beach: ["🏖 Beach", [SAND, SANDSTONE, CACTUS, MAGMA, WATER]],
     ice: ["🧊 Ice", [ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE]],
     // the newest blocks: when new ones are added, put them here and take the oldest out
-    new: ["🆕 New", [MEGA_CAT, GIANT_BOT, STAMPER, BELT, ...Object.keys(BOTS), ...FACTORY_BLOCKS, BG_DOWN, NEW_AREA, COOL_FALL, SCREEN, CODE_SCREEN, ...LIMINAL, ...LIMINAL_DECOR, LINK, CUTSCENE, LAG, CODE0, POTION, GROW_POTION, FLY_CAT]],
+    new: ["🆕 New", [...FAR_AWAY, MEGA_CAT, GIANT_BOT, STAMPER, BELT, ...Object.keys(BOTS), ...FACTORY_BLOCKS, BG_DOWN, NEW_AREA, COOL_FALL, SCREEN, CODE_SCREEN, ...LIMINAL, ...LIMINAL_DECOR, LINK, CUTSCENE, LAG, CODE0, POTION, GROW_POTION, FLY_CAT]],
   };
   // Texture packs (his idea): each theme is a pack you tick to get its blocks.
   // Everything else is the Default pack, always there. So are these, which
@@ -588,7 +598,7 @@
   const MEGA_PICK = "~"; // likewise, the palette button that opens the mega blocks
 
   const PALETTE = ["g", "s", "p", "n", "k", "e", "m", "t", "T", "h", "A", "L", "U", "D", "F", "S", "Z",
-    "W", "Y", "V", "Q", "N", "I", "C", "d", "+", "$", "@", "r", "9", "o", "H", "R", "b", "%", "w", "f", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "E", "G", "J", "B", IRON, GLITCH_STONE, GLITCH_IRON, WATER, CRASH, CODE0, GLITCH_END, DEEP_PORTAL, SIFT_PORTAL, ...SIFT_BLOCKS, SOUL, TELEPORT, ELEVATOR, LIFT, ELEV_DOOR, UP_DOOR, UP_LIFT, UP_LIFT_SHORT, BG_CHANGE, BG_DOWN, COOL_FALL, NEW_AREA, MINIGAME, CAT_BED, SCRATCH_POST, WALL_JUMP, NINE_LIVES, FISH, YARN, CAT_LEAVES, BOX, CATNIP, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, ...SHINY_BLOCKS, STAMPER, BELT, ...FACTORY_BLOCKS, CAT_DOOR, ...TREE_PARTS, VOID, HARM_VOID, FAN, CASTLE_WALL, BATTLEMENTS, ...CONCRETES, CHEST, PLAT_SIDE, PLAT_UPDOWN, FLIP, COBWEB, SAND, SANDSTONE, MAGMA, CACTUS, ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE, ...LIMINAL, REINFORCED, "\u01fb", SCULK, SCULK_SENSOR, APPLE_DETECTOR, GOLD_APPLE, PISTON, RED_ENERGY, ...CRITTERS, FLY_CAT, POTION, GROW_POTION, PUSH, SHOVE, ENTER, ...WIRES, BUTTON, LEVER, LAMP, ZOMBIE_TRAP, ...DECOR, ...DOORS, KEY, "P", ERASER];
+    "W", "Y", "V", "Q", "N", "I", "C", "d", "+", "$", "@", "r", "9", "o", "H", "R", "b", "%", "w", "f", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "E", "G", "J", "B", IRON, GLITCH_STONE, GLITCH_IRON, WATER, CRASH, CODE0, GLITCH_END, DEEP_PORTAL, SIFT_PORTAL, ...SIFT_BLOCKS, SOUL, TELEPORT, ELEVATOR, LIFT, ELEV_DOOR, UP_DOOR, UP_LIFT, UP_LIFT_SHORT, BG_CHANGE, BG_DOWN, COOL_FALL, NEW_AREA, MINIGAME, CAT_BED, SCRATCH_POST, WALL_JUMP, NINE_LIVES, FISH, YARN, CAT_LEAVES, BOX, CATNIP, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, ...SHINY_BLOCKS, STAMPER, BELT, ...FACTORY_BLOCKS, ...FAR_AWAY, CAT_DOOR, ...TREE_PARTS, VOID, HARM_VOID, FAN, CASTLE_WALL, BATTLEMENTS, ...CONCRETES, CHEST, PLAT_SIDE, PLAT_UPDOWN, FLIP, COBWEB, SAND, SANDSTONE, MAGMA, CACTUS, ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE, ...LIMINAL, REINFORCED, "\u01fb", SCULK, SCULK_SENSOR, APPLE_DETECTOR, GOLD_APPLE, PISTON, RED_ENERGY, ...CRITTERS, FLY_CAT, POTION, GROW_POTION, PUSH, SHOVE, ENTER, ...WIRES, BUTTON, LEVER, LAMP, ZOMBIE_TRAP, ...DECOR, ...DOORS, KEY, "P", ERASER];
 
   // The boss arena is drawn in the same editor as the level, with a slightly
   // different set of blocks: no portals or save points in the arena, and Boss

@@ -5360,6 +5360,15 @@ window.BDArt = (() => {
     { key: "giantBotDown", label: "Giant robot (punching)" },
     { key: "giantBotUp", label: "Giant robot (fists up)" },
     { key: "\u0236", label: "Mega cat boss" },
+    { key: "\u0237", label: "Far Away eye" },
+    { key: "\u0238", label: "Far Away square" },
+    { key: "\u0239", label: "Far Away triangle" },
+    { key: "\u023a", label: "Far Away fin" },
+    { key: "\u023b", label: "Far Away egg" },
+    { key: "\u023c", label: "Far Away maze" },
+    { key: "\u023d", label: "Far Away sprout" },
+    { key: "\u023e", label: "Far Away circles" },
+    { key: "\u023f", label: "Far Away window" },
     { key: "megaCatNap", label: "Mega cat boss (asleep)" },
     { key: "\u020b", label: "Flying cat" },
     { key: "flyCat2", label: "Flying cat (wings down)" },
@@ -5567,6 +5576,44 @@ window.BDArt = (() => {
       }
     });
   };
+  // The Far Away language (his secret alphabet, traced from his drawing), carved into old
+  // stone. What each sign means isn't written anywhere in the game: players have to find out
+  // (his rule), so the blocks are named after what they look like.
+  // Each is a list of strokes: [x, y, x, y, ...], or [middle x, middle y, half width, half height] with o: true.
+  const o = (x, y, w, h) => ({ o: true, at: [x, y, w, h] });
+  const FAR_AWAY = {
+    "\u0237": [[148, 325, 80, 260, 45, 190, 60, 120, 120, 65, 195, 43, 265, 62, 305, 115, 315, 185, 300, 245, 235, 290, 150, 292], o(172, 148, 60, 60), o(178, 138, 26, 24)],
+    "\u0238": [[568, 338, 556, 190, 568, 104, 640, 90, 715, 94, 752, 135, 758, 220, 745, 335, 660, 326, 568, 338]],
+    "\u0239": [[840, 350, 930, 155, 1036, 330, 870, 330, 840, 350], [880, 312, 938, 205, 1000, 305, 880, 312], [908, 298, 940, 228, 970, 285, 908, 298]],
+    "\u023a": [[1208, 108, 1200, 190, 1178, 235, 1188, 310, 1240, 345, 1340, 350, 1280, 210, 1208, 108]],
+    "\u023b": [[1490, 340, 1420, 290, 1396, 225, 1420, 160, 1485, 135, 1540, 150, 1560, 200, 1545, 275, 1515, 325, 1490, 340]],
+    "\u023c": [[340, 912, 305, 722, 370, 712, 440, 730, 485, 780, 480, 870, 420, 897, 340, 912], [378, 865, 352, 762, 435, 752, 460, 800, 452, 850, 378, 865], [395, 825, 390, 780, 432, 785, 430, 822, 395, 825]],
+    "\u023d": [o(573, 785, 38, 48), o(720, 771, 26, 34), [580, 834, 638, 884, 702, 800], [638, 884, 655, 988]],
+    "\u023e": [o(952, 815, 58, 66), o(902, 955, 54, 70), o(1098, 918, 68, 90), [890, 990, 975, 790, 1120, 950, 890, 990]],
+    "\u023f": [[1300, 640, 1322, 850, 1420, 872, 1520, 910, 1492, 705, 1400, 660, 1300, 662], [1395, 660, 1412, 800, 1440, 880], [1308, 746, 1400, 745, 1490, 765]],
+  };
+  const farAway = (key) => mk(32, 32, (c) => {
+    c.imageSmoothingEnabled = false;
+    c.drawImage(SPRITES.s, 0, 0, 32, 32);
+    c.fillStyle = "rgba(24, 20, 34, 0.42)"; c.fillRect(0, 0, 32, 32); // old and dark
+    c.fillStyle = "rgba(255, 255, 255, 0.14)"; c.fillRect(0, 0, 32, 1); c.fillRect(0, 0, 1, 32);
+    c.fillStyle = "rgba(0, 0, 0, 0.4)"; c.fillRect(0, 31, 32, 1); c.fillRect(31, 0, 1, 32);
+    const lines = FAR_AWAY[key].map((k) => {
+      if (!k.o) return k;
+      const [x, y, w, h] = k.at;
+      return Array.from({ length: 25 }, (_, i) => [x + w * Math.cos(i * Math.PI / 12), y + h * Math.sin(i * Math.PI / 12)]).flat();
+    });
+    const xs = lines.flatMap((l) => l.filter((_, i) => !(i % 2))), ys = lines.flatMap((l) => l.filter((_, i) => i % 2));
+    const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, k = 23 / Math.max(w, h);
+    const dots = new Set();
+    for (const l of lines) for (let i = 0; i + 3 < l.length; i += 2) for (let t = 0; t <= 1; t += 0.02) {
+      const x = Math.round(16 - w * k / 2 + (l[i] + (l[i + 2] - l[i]) * t - x0) * k - 0.5), y = Math.round(16 - h * k / 2 + (l[i + 1] + (l[i + 3] - l[i + 1]) * t - y0) * k - 0.5);
+      dots.add(x + "," + y);
+    }
+    const all = [...dots].map((s) => s.split(",").map(Number));
+    c.fillStyle = "#0c0a12"; for (const [x, y] of all) c.fillRect(x + 1, y + 1, 1, 1); // the carved edge
+    c.fillStyle = "#e8d9b0"; for (const [x, y] of all) c.fillRect(x, y, 1, 1);
+  });
   // The Mega cat boss: exactly his Cat face block, just giant (no mega border: it hid
   // the ears and the bottom of his drawing), and the same with its eyes shut
   const megaCat = (nap) => {
@@ -5587,6 +5634,7 @@ window.BDArt = (() => {
   SPRITES["\u0236"] = megaCat(false);
   SPRITES.megaCatNap = megaCat(true);
   SPRITES.petMegaCat = megaCat(false);
+  for (const key of Object.keys(FAR_AWAY)) SPRITES[key] = farAway(key);
   for (const [b, m] of Object.entries(MEGA)) {
     SPRITES[m] = b === "\u01b7" ? megaCatBlock() : megaLook(SPRITES[b]);
     const info = SPRITE_INFO.find((x) => x.key === b);
@@ -5863,6 +5911,7 @@ window.BDArt = (() => {
     if (!("playerSide" in own)) SPRITES.playerSide = SPRITES.player; // something to start painting from
     for (const [b, m] of Object.entries(MEGA)) if (!(m in own)) SPRITES[m] = b === "\u01b7" ? megaCatBlock() : megaLook(SPRITES[b]);
     if (!("\u0236" in own)) SPRITES["\u0236"] = megaCat(false);
+    for (const key of Object.keys(FAR_AWAY)) if (!(key in own)) SPRITES[key] = farAway(key);
     if (!("petMegaCat" in own)) SPRITES.petMegaCat = megaCat(false);
     if (!("megaCatNap" in own)) SPRITES.megaCatNap = megaCat(true);
   };
