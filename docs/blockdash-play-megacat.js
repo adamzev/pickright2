@@ -1,5 +1,5 @@
-// Block Dash play screen: the Mega cat block, a block and a boss (his idea, for the
-// top of his tower of levels).
+// Block Dash play screen: the Mega cat boss (his idea, for the top of his tower
+// of levels). The Mega cat block is a separate thing: an ordinary mega block (see BDArt.MEGA).
 //
 // It looks like a giant Cat face block, 3 wide and 3 tall. Come close and it wakes up,
 // and a laser wall shuts the way on. Like any block it never moves, so it can't trap
@@ -7,20 +7,22 @@
 //   1 yarn:  yarn balls come at you: one rolls (jump it), the next one bounces
 //   2 fish:  it rains fish. A mark on the ground shows where each one will land
 //   3 nap:   it falls asleep. Now hit it with your sword (S, like the Giant robot)
-// Beaten, it's your friend: it stays there as a block, and its head bounces you super high.
+// At 0 health it doesn't die: you tame it (his idea). It shrinks and follows you to the end
+// of the level, and it's yours to keep as a pet.
 //
 // The sword, the "PRESS S!" sign and the health bar are the Giant robot's
 // (blockdash-play-giantbot.js). Part of showPlay in blockdash.js, called once per level played.
 window.BDPlayMegaCat = (S, P, BD) => {
   "use strict";
-  const { Art, FISH, JUMP_V, PLAYER_H, PLAYER_W, toast, YARN } = BD;
+  const { Art, FISH, JUMP_V, PLAYER_H, PLAYER_W, toast, unlockPet, YARN } = BD;
   const { ctx, explode, sparkle, TS } = P;
   const calm = window.BDEffects.calm;
 
   const HEALTH = 100, NEARLY = 35, WAKE = 8, ARENA_R = 8; // how close you come before it wakes; how far past it the laser wall is
   const TIME = { yarn: 5, fish: 4.8, nap: 4 }, NEXT = { yarn: "fish", fish: "nap", nap: "yarn" }; // seconds
   const YARN_EVERY = 1.3, YARN_SPEED = 5.5, FISH_EVERY = 0.75, MARK = 0.9, FISH_FROM = 8; // MARK: seconds of warning; FISH_FROM: blocks up
-  const BOUNCE = 0.8, SUPER = 1.6; // off its head: while you fight, and once it's your friend
+  const BOUNCE = 0.8; // off its head
+  const PET_SIZE = 1.1; // how big it is once it's tame, in blocks
 
   const start = (c, stage) => {
     const b = c.boss;
@@ -32,19 +34,19 @@ window.BDPlayMegaCat = (S, P, BD) => {
   };
   const wake = (c) => {
     c.awake = true;
-    c.boss = { hp: HEALTH, shown: HEALTH, hurtT: 0, shots: 0, yarn: [], fish: [], waves: [], wall: c.x + c.w + ARENA_R, free: S.free, beaten: beat };
+    c.boss = { hp: HEALTH, shown: HEALTH, hurtT: 0, shots: 0, yarn: [], fish: [], waves: [], wall: c.x + c.w + ARENA_R, free: S.free, beaten: tame };
     start(c, "yarn");
     P.setFree(true);
     toast("🐱 BOSS: THE MEGA CAT!");
     window.BDMusic.sfx("cat");
   };
-  const beat = (c) => {
+  const tame = (c) => {
     P.setFree(c.boss.free);
     c.boss = null;
-    c.friend = true;
-    for (let i = 0; i < 4; i++) explode(c.x + (i + 0.5) * c.w / 4, c.y + (i % 2 ? 0.2 : 1.6), ["#ff9800", "#ffe9c9", "#f08bff", "#ffffff"]);
+    c.tame = 0.01; // seconds since
+    for (let i = 0; i < 4; i++) explode(c.x + (i + 0.5) * c.w / 4, c.y + (i % 2 ? 0.2 : 1.6), ["#ff9800", "#ffe9c9", "#ff6fa8", "#ffffff"]);
     window.BDMusic.sfx("cat");
-    toast("🏆 You beat the Mega cat! Now it's your friend: bounce on its head");
+    toast(unlockPet("petMegaCat") ? "💕 You tamed the Mega cat! It's your pet now" : "💕 You tamed the Mega cat!");
   };
   // the first ground at or under this spot, or null
   const groundAt = (x, y) => {
@@ -55,14 +57,21 @@ window.BDPlayMegaCat = (S, P, BD) => {
   // Returns true if you died. hurt and touches: from blockdash-play-hazards.js
   const megaCatStep = (c, dt, { hurt, touches }) => {
     const p = S.player, mid = c.x + c.w / 2, me = p.x + PLAYER_W / 2, floor = c.y + c.h, feet = p.y + PLAYER_H;
-    // its head bounces you; its sides are a wall while you fight
+    if (c.tame) { // it shrinks, then runs along behind you (it can't get stuck: it goes through things, like a pet)
+      c.tame += dt;
+      const size = Math.max(PET_SIZE, 3 - Math.max(0, c.tame - 0.6) * 2.5), k = 1 - Math.exp(-dt * (c.tame < 1 ? 0 : 5));
+      c.x += (c.w - size) / 2; c.y += c.h - size; c.w = c.h = size;
+      if (Math.abs(p.vx || 0) > 0.1 || !c.side) c.side = me > mid ? -1 : 1;
+      c.x += (me + c.side * 1.1 - size / 2 - c.x) * k;
+      c.y += (feet - size - c.y) * k;
+      return false;
+    }
+    // its head bounces you; its sides are a wall
     if (touches(c.x + 0.1, c.y, c.x + c.w - 0.1, floor)) {
       if (p.vy > 0 && feet < c.y + 0.8) {
-        p.vy = -JUMP_V * (c.friend ? SUPER : BOUNCE);
-        if (c.friend) { window.BDMusic.sfx("cat"); sparkle(me, c.y, ["#ff9800", "#f08bff", "#ffffff"]); }
-      } else if (!c.friend && feet > c.y + 0.8) p.x = me < mid ? c.x + 0.1 - PLAYER_W : c.x + c.w - 0.1;
+        p.vy = -JUMP_V * BOUNCE;
+      } else if (feet > c.y + 0.8) p.x = me < mid ? c.x + 0.1 - PLAYER_W : c.x + c.w - 0.1;
     }
-    if (c.friend) return false;
     if (!c.boss) {
       if (Math.abs(me - mid) < WAKE && feet > c.y - 4 && feet < floor + 0.6) wake(c); // (not from the floor below, in a tower)
       return false;
@@ -114,7 +123,7 @@ window.BDPlayMegaCat = (S, P, BD) => {
   };
 
   const drawMegaCat = (c) => {
-    const b = c.boss, x = (c.x - S.camX) * TS, y = c.y * TS, w = c.w * TS, h = c.h * TS, asleep = !c.friend && (!b || b.stage === "nap");
+    const b = c.boss, x = (c.x - S.camX) * TS, y = c.y * TS, w = c.w * TS, h = c.h * TS, asleep = !c.tame && (!b || b.stage === "nap");
     if (b) {
       const wx = (b.wall - S.camX) * TS, top = (c.y + c.h - 12) * TS;
       ctx.fillStyle = "rgba(240, 139, 255, 0.3)"; ctx.fillRect(wx, top, TS * 0.3, 12 * TS);
@@ -135,6 +144,16 @@ window.BDPlayMegaCat = (S, P, BD) => {
     }
     const puff = calm() ? 0 : asleep ? Math.sin(S.time * 2) * TS * 0.05 : b && b.next < 0.25 ? TS * 0.12 : 0; // breathing, or about to throw
     Art.drawSprite(ctx, asleep ? "megaCatNap" : c.ch, x - puff / 2, y - puff, w + puff, h + puff);
+    if (c.tame && c.tame < 3) { // hearts float up
+      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#ff6fa8";
+      for (let i = 0; i < 5; i++) {
+        const up = calm() ? 0.5 : (c.tame * 0.8 + i * 0.2) % 1;
+        ctx.globalAlpha = 1 - up * 0.8;
+        ctx.font = `bold ${Math.round(TS * (0.5 + (i % 2) * 0.25))}px ui-monospace, monospace`;
+        ctx.fillText("♥", x + w * (0.1 + i * 0.2), y - TS * (0.1 + up * 1.4));
+      }
+      ctx.globalAlpha = 1;
+    }
     if (asleep && !(b && b.open)) {
       ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       for (let i = 0; i < 3; i++) { ctx.font = `bold ${Math.round(TS * (0.4 + i * 0.14))}px ui-monospace, monospace`; ctx.fillText("Z", x + w * 0.8 + i * TS * 0.4, y - TS * (0.2 + i * 0.4) + (calm() ? 0 : Math.sin(S.time * 2 + i) * 3)); }

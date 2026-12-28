@@ -112,7 +112,7 @@
     "\u0229": { name: "Factory block (in)", solid: true },
     "\u022e": { name: "Mini bot" }, // friendly: rolls about like the cats walk
     "\u022f": { name: "Mini hostile bot" }, // chases you: stomp it
-    "\u0236": { name: "Mega cat block" }, // a block and a boss (blockdash-play-megacat.js)
+    "\u0236": { name: "Mega cat boss" }, // (the Mega cat block is an ordinary mega: see BDArt.MEGA) (blockdash-play-megacat.js)
     "\u0235": { name: "Giant robot" }, // a boss (blockdash-play-giantbot.js)
     "\u0230": { name: "Normal bot" }, // walks after you: two stomps
     "\u0231": { name: "Advanced bot" }, // chases you over holes and walls, shooting lasers: three stomps
@@ -566,7 +566,7 @@
   const MEGA = window.BDArt.MEGA;
   const MEGA_BASE = window.BDArt.MEGA_BASE;
   for (const [b, m] of Object.entries(MEGA)) {
-    const nm = { b: "Lightning", w: "Wither rose", "%": "Fake lightning" }[b] || TILES[b].name;
+    const nm = { b: "Lightning", w: "Wither rose", "%": "Fake lightning", "\u01b7": "Cat block" }[b] || TILES[b].name;
     TILES[m] = { name: "Mega " + nm[0].toLowerCase() + nm.slice(1), mega: true, solid: TILES[b].solid };
   }
   const megaOf = (base) => MEGA[base];
@@ -2330,13 +2330,14 @@
   // moves from the start.
   PET_SOUND.petRock = "rock";
   PET_SOUND.petKitten = "cat"; // for getting every yarn ball in a level
+  PET_SOUND.petMegaCat = "cat"; // for taming the Mega cat boss: not in the shop
   PET_SOUND.petHorse = "horse"; // for winning a level with the Castle background
   PET_SOUND.petGalaxy = "galaxy"; // for escaping the Galactic Monstrosity, like the Glitch pet
   const FLYING_PETS = ["petParrot", "petDragon", "petGlitch", "petGalaxy"];
   const STILL_PETS = ["petRock"];
   const CAT_LOOK = "\ue934"; // the shipped black-cat player look
   const petBaseOf = (k) => (PET_SOUND[k] ? k : PET_SOUND[Art.baseOf(k)] ? Art.baseOf(k) : null);
-  const allPets = () => PETS.map(([key, label]) => ({ key, label })).concat([{ key: "petGlitch", label: "Glitch" }, { key: "petGalaxy", label: "Galaxy" }, { key: "petRock", label: "Sir Rock" }, { key: "petKitten", label: "Kitten" }, { key: "petHorse", label: "Horse" }])
+  const allPets = () => PETS.map(([key, label]) => ({ key, label })).concat([{ key: "petGlitch", label: "Glitch" }, { key: "petGalaxy", label: "Galaxy" }, { key: "petRock", label: "Sir Rock" }, { key: "petKitten", label: "Kitten" }, { key: "petMegaCat", label: "Mega cat" }, { key: "petHorse", label: "Horse" }])
     .concat(Art.customBlocks().filter((b) => PET_SOUND[b.base]).map((b) => ({ key: b.key, label: b.label })));
   const rockFound = () => {
     try { return localStorage.getItem("pickright_sir_rock") === "1"; } catch (e) { return false; }
@@ -3664,7 +3665,7 @@
     petShop.appendChild(el("h2", null, "🐾 Pet shop"));
     petShop.appendChild(el("p", "hint",
       "A pet follows you through every level and makes its sound when you grab a diamond. Pick it on the title screen."));
-    for (const pt of allPets().filter((p) => !["petGlitch", "petGalaxy", "petRock"].includes(p.key))) {
+    for (const pt of allPets().filter((p) => !["petGlitch", "petGalaxy", "petRock", "petMegaCat"].includes(p.key))) {
       const owned = pets.owned.includes(pt.key);
       const row = item(pt.key, pt.label, owned ? "Yours!" : "Follows you around", PET_COST, "coins",
         owned ? "Owned ✓" : "", () => {
