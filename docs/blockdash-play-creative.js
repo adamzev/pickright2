@@ -134,7 +134,7 @@ window.BDPlayCreative = (S, P, BD) => {
       }
     }
     for (const c of S.critters) {
-      if (!c.gone && !c.boss && x > c.x && x < c.x + c.w && y > c.y && y < c.y + c.h) {
+      if (!c.gone && !c.boss && c.kind !== BD.GIANT_BOT && c.kind !== BD.MEGA_CAT && x > c.x && x < c.x + c.w && y > c.y && y < c.y + c.h) {
         c.gone = true;
         P.sparkle(c.x + c.w / 2, c.y + c.h / 2, ["#ff3b3b", "#ffffff", "#ffd54a"]);
         return true;

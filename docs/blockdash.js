@@ -107,6 +107,23 @@
     "\u01ab": { name: "Up elevator", solid: true },
     "\u01ac": { name: "Up elevator (short)", solid: true },
     "\u01ad": { name: "Background change", hidden: true },
+    "\u0227": { name: "Background change (down)", hidden: true },
+    "\u0228": { name: "Factory block (out)", solid: true },
+    "\u0229": { name: "Factory block (in)", solid: true },
+    "\u022e": { name: "Mini bot" }, // friendly: rolls about like the cats walk
+    "\u022f": { name: "Mini hostile bot" }, // chases you: stomp it
+    "\u0236": { name: "Mega cat block" }, // a block and a boss (blockdash-play-megacat.js)
+    "\u0235": { name: "Giant robot" }, // a boss (blockdash-play-giantbot.js)
+    "\u0230": { name: "Normal bot" }, // walks after you: two stomps
+    "\u0231": { name: "Advanced bot" }, // chases you over holes and walls, shooting lasers: three stomps
+    "\u0232": { name: "Drone bot" }, // flies over you shooting down, then rests low: stomp it then
+    // the outside of a factory
+    "\u022a": { name: "Factory wall", solid: true },
+    "\u022b": { name: "Factory window", solid: true },
+    "\u022c": { name: "Factory roof", solid: true },
+    "\u022d": { name: "Factory chimney", solid: true },
+    "\u0233": { name: "Stamper", solid: true }, // slams down again and again (blockdash-play-stamper.js)
+    "\u0234": { name: "Conveyor belt", solid: true }, // carries you right
     "\u0211": { name: "Lag", hidden: true },
     "\u0225": { name: "Cool fall", hidden: true },
     "\u0226": { name: "New area", hidden: true }, // says the area's name on an unlock screen (blockdash-areas.js)
@@ -273,6 +290,9 @@
   // Background change block: invisible in play; run through it and the
   // background becomes the one set on it in the Level Maker.
   const BG_CHANGE = "\u01ad";
+  // The same, but downwards (his idea): everything from it down has its background
+  const BG_DOWN = "\u0227";
+  const isBgChange = (ch) => ch === BG_CHANGE || ch === BG_DOWN;
   // Mini game block: touch it and you're taken to the level's mini game arena
   // against a second player (same keyboard: you W A D, them the arrows) or the
   // computer. Lasers or meteors come down; last one standing wins.
@@ -398,7 +418,13 @@
   const POTION = "\u020c", GROW_POTION = "\u020d", TINY_PX = "\u020e", TINY_BG = "\u020f";
   const WALL_JUMP = "\u01b3", NINE_LIVES = "\u01b4", FISH = "\u01b5", YARN = "\u01b6";
   const CAT_BLOCKS = ["\u01b7", "\u01b8", "\u01b9"]; // cat face, carpet, sofa: just for building
-  const CAT_MOBS = [SLEEPY_CAT, CAT_MOB];
+  const MINI_BOT = "\u022e", BAD_BOT = "\u022f", NORMAL_BOT = "\u0230", ADV_BOT = "\u0231", DRONE_BOT = "\u0232";
+  const BOTS = { [MINI_BOT]: "miniBot2", [BAD_BOT]: "badBot2", [NORMAL_BOT]: "normalBot2", [ADV_BOT]: "advancedBot2", [DRONE_BOT]: "droneBot2" }; // each one's other step
+  const STAMPER = "\u0233", BELT = "\u0234";
+  const GIANT_BOT = "\u0235", GIANT_W = 4, GIANT_H = 5;
+  const MEGA_CAT = "\u0236", MEGA_CAT_SIZE = 3;
+  const TALL_BOTS = [NORMAL_BOT, ADV_BOT];
+  const CAT_MOBS = [SLEEPY_CAT, CAT_MOB, MINI_BOT]; // the friendly ones: they stroll about and never hurt you
   const CAT_LEAVES = "\u01bb";
   // Cat tree parts: the post and the two slants are climbed; the platform,
   // the cat house and the base are solid
@@ -446,19 +472,19 @@
   const CAT_BED_BOUNCE = 1.42; // times a jump's speed: twice as high
   const CLIMB_V = 5, CAT_SPEED = 1.2;
   const NINE_SAFE = 1.2; // seconds you can't be hurt again after a life saves you
-  const CRITTERS = [SLIME_MOB, SKELETON, TNT_SOLDIER, ...CAT_MOBS, VACUUM, VILLAGER];
+  const CRITTERS = [SLIME_MOB, SKELETON, TNT_SOLDIER, ...CAT_MOBS, VACUUM, VILLAGER, BAD_BOT, NORMAL_BOT, ADV_BOT, DRONE_BOT, GIANT_BOT, MEGA_CAT];
   // mobs that can be placed tiny in the Tiny arena (not the giant vacuum: it takes you somewhere else)
-  const MINI_MOBS = ["W", "Y", "V", "Q", "N", ...CRITTERS.filter((c) => c !== VACUUM), FLY_CAT];
+  const MINI_MOBS = ["W", "Y", "V", "Q", "N", ...CRITTERS.filter((c) => c !== VACUUM && c !== GIANT_BOT && c !== MEGA_CAT), FLY_CAT];
   const SLIME_SIZES = [null, [0.55, 0.45], [0.9, 0.75], [1.4, 1.1]]; // tiny, medium, big: [w, h]
   const SKELETON_SPEED = 1.5, SKELETON_SHOOT = 2, ARROW_SPEED = 8;
   const SOLDIER_SPEED = 1.8, SOLDIER_FUSE = 1.2, SOLDIER_BLAST = 2.2;
   const HEALTH_MAX = 4, HURT_SAFE = 1.2; // your health against them, and the safe moment after a hit
   const makeCritter = (ch, x, y) => {
     const kind = baseOf(ch);
-    const [w, h] = kind === SLIME_MOB ? SLIME_SIZES[3] : kind === SKELETON ? [0.8, 1.8] : CAT_MOBS.includes(kind) ? [1, 0.75] : kind === VACUUM ? [VAC_SIZE, VAC_SIZE] : kind === VILLAGER ? [0.8, 1.8] : [0.8, 1.6];
+    const [w, h] = kind === SLIME_MOB ? SLIME_SIZES[3] : kind === SKELETON ? [0.8, 1.8] : kind === GIANT_BOT ? [GIANT_W, GIANT_H] : kind === MEGA_CAT ? [MEGA_CAT_SIZE, MEGA_CAT_SIZE] : kind === MINI_BOT || kind === BAD_BOT ? [0.8, 0.8] : TALL_BOTS.includes(kind) ? [0.9, 1.8] : CAT_MOBS.includes(kind) || kind === DRONE_BOT ? [1, 0.75] : kind === VACUUM ? [VAC_SIZE, VAC_SIZE] : kind === VILLAGER ? [0.8, 1.8] : [0.8, 1.6];
     return { kind, ch, x: x + (1 - w) / 2, y: y + 1 - h, w, h, vy: 0, vx: 0, onGround: false, awake: false,
       size: 3, t: 0.6, fuse: 0, shootT: 1, gone: false,
-      mood: kind === SLEEPY_CAT ? "sleep" : "walk", face: -1, meowT: 0, step: 0, spd: 1.5, hp: VILLAGER_HP, hurtT: 0 };
+      mood: kind === SLEEPY_CAT ? "sleep" : "walk", face: -1, meowT: 0, step: 0, spd: 1.5, hp: kind === NORMAL_BOT ? 2 : VILLAGER_HP, hurtT: 0 };
   };
   const FLOWERS = ["\u01a4", "\u01a5", "\u01a6", "\u01a7"]; // red, yellow, blue, tulip
   const ESSENCE = "\u021c", HALLWAY = "\u0218";
@@ -471,15 +497,16 @@
   const DECOR = ["\u0193", "\u0194", "\u0195", "\u0196", ...FLOWERS, "\u01ba", "\u01e2", "\u01e3", "\u01eb", "\u01ec", "\u01ed", "\u01f5", ...LIMINAL_DECOR, SCREEN, SIGN];
   const CAT_FLAP = "\ue5ca"; // a built-in extra block that acts like a teleport
   const CATS = [CAT_BED, SCRATCH_POST, CAT_LEAVES, SLEEPY_CAT, CAT_MOB, FLY_CAT, WALL_JUMP, NINE_LIVES, FISH, YARN, CATNIP, BOX,
-    CAT_DOOR, VACUUM, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, "\u01ba", ...TREE_PARTS, CAT_FLAP];
+    CAT_DOOR, VACUUM, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, MEGA_CAT, "\u01ba", ...TREE_PARTS, CAT_FLAP];
   // Themes (his idea): everything for one kind of place together. A block can
   // be in more than one theme, and still has its "what it does" tab too.
+  const FACTORY_BLOCKS = ["\u022a", "\u022b", "\u022c", "\u022d", "\u0228", "\u0229"]; // just for building: a factory's outside, and two machines
   const TECH_TOO = ["\u0197", "\u019d", "\u019e", "\u019f", "\u0198", "\u0199", "\u019a", "\u01ff"]; // wires, button, lever, lamp, piston
   // What un-technofying (the Secret code screen) turns things into: his list.
   // "" is gone; wires crumble to dust and Computer screens leave 1s and 0s,
   // the survivors, which blockdash-play-untech.js draws.
   const UNTECH = {
-    "\u018a": "s", "\u0187": "s", "\u0188": "s", // iron and the glitchy ones: stone
+    "\u018a": "s", "\u0187": "s", "\u0188": "s", "\u0228": "s", "\u0229": "s", "\u022a": "s", "\u022b": "s", "\u022c": "s", "\u022d": "s", "\u0233": "s", "\u0234": "s", // iron, the glitchy ones and factory blocks: stone
     "\u019a": window.BDArt.MEGA.p, // lamp: mega deepslate
     "\u0198": "\u01a4", "\u019b": "\u01a4", "\u0199": "\u01a5", "\u019c": "\u01a5", // button: red flower; lever: yellow flower
     "\u01ff": "\u018a", "\u0200": "", // piston: iron
@@ -492,7 +519,7 @@
     deepdark: ["🌑 Deep Dark", [SCULK, SCULK_SENSOR, REINFORCED, "\u01fb", APPLE_DETECTOR, GOLD_APPLE, DEEP_PORTAL, SIFT_PORTAL, ...SIFT_BLOCKS, GLOW_PLANT, SOUL]],
     liminal: ["🚪 Liminal", [...LIMINAL, ...LIMINAL_DECOR]],
     // (the wires and machines are here and in Default too: see ALWAYS)
-    tech: ["🤖 Technology", [SCREEN, CODE_SCREEN, ...TECH_TOO]],
+    tech: ["🤖 Technology", [GIANT_BOT, STAMPER, BELT, ...Object.keys(BOTS), ...FACTORY_BLOCKS, SCREEN, CODE_SCREEN, ...TECH_TOO]],
     nether: ["🔥 Nether", ["n", "k", "L", "U", "D", "F", "S", "Z", "r", "w", MAGMA, "\u0181", ...OBSIDIAN]],
     end: ["🌌 The End", ["e", "I", "W", "Y", "T", "o", "9", "R", "V", "Q", "N", "E", "\u0182", GLITCH_END, ...OBSIDIAN]],
     mushroom: ["🍄 Mushroom", [...MYCELIUM, "\u0183"]],
@@ -500,7 +527,7 @@
     beach: ["🏖 Beach", [SAND, SANDSTONE, CACTUS, MAGMA, WATER]],
     ice: ["🧊 Ice", [ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE]],
     // the newest blocks: when new ones are added, put them here and take the oldest out
-    new: ["🆕 New", [NEW_AREA, COOL_FALL, SCREEN, CODE_SCREEN, ...LIMINAL, ...LIMINAL_DECOR, LINK, CUTSCENE, LAG, CODE0, POTION, GROW_POTION, FLY_CAT]],
+    new: ["🆕 New", [MEGA_CAT, GIANT_BOT, STAMPER, BELT, ...Object.keys(BOTS), ...FACTORY_BLOCKS, BG_DOWN, NEW_AREA, COOL_FALL, SCREEN, CODE_SCREEN, ...LIMINAL, ...LIMINAL_DECOR, LINK, CUTSCENE, LAG, CODE0, POTION, GROW_POTION, FLY_CAT]],
   };
   // Texture packs (his idea): each theme is a pack you tick to get its blocks.
   // Everything else is the Default pack, always there. So are these, which
@@ -510,14 +537,15 @@
   // The Art Studio's tabs: the same packs, and groups for pictures that aren't
   // blocks. Each pack also gets the pictures its blocks turn into.
   const PACK_ART = {
-    cats: ["catWalk2", "catScared", "flyCat2", BOX_OPEN, "vacuumLow", "vacuumHandleDown", "armorCat"],
+    cats: ["catWalk2", "catScared", "flyCat2", BOX_OPEN, "vacuumLow", "vacuumHandleDown", "armorCat", "megaCatNap"],
     deepdark: [APPLE_DETECTOR_ON],
     nether: ["bullet", "blaze", "fireball"],
+    tech: [...Object.values(BOTS), "giantBot2", "giantBotDown", "giantBotUp"],
     end: ["watcherClosed", "frameOn", "enderBullet"],
     castle: [CHEST_OPEN, FLIPPED],
   };
   const PLAYER_ART = ["player", "playerSide", "playerGalaxy", "playerMowMow", "armorSuit", "armorCat", "wingsWorn", "swordStone", "swordIron", "swordDiamond", "shield"];
-  const MOB_ART = ["W", "watcherClosed", "Y", "V", "Q", "N", ...CRITTERS, FLY_CAT, SOUL, "catWalk2", "catScared", "flyCat2", "vacuumLow", "vacuumHandleDown",
+  const MOB_ART = ["W", "watcherClosed", "Y", "V", "Q", "N", ...CRITTERS, FLY_CAT, SOUL, "catWalk2", "catScared", ...Object.values(BOTS), "giantBot2", "giantBotDown", "giantBotUp", "megaCatNap", "flyCat2", "vacuumLow", "vacuumHandleDown",
     "blaze", "zombie", "boss", "dragon", "galaxyMonster"];
   // The background layer: blocks drawn darker behind the level, just for
   // looks. Nothing in it is solid or does anything. The foreground layer (his
@@ -560,7 +588,7 @@
   const MEGA_PICK = "~"; // likewise, the palette button that opens the mega blocks
 
   const PALETTE = ["g", "s", "p", "n", "k", "e", "m", "t", "T", "h", "A", "L", "U", "D", "F", "S", "Z",
-    "W", "Y", "V", "Q", "N", "I", "C", "d", "+", "$", "@", "r", "9", "o", "H", "R", "b", "%", "w", "f", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "E", "G", "J", "B", IRON, GLITCH_STONE, GLITCH_IRON, WATER, CRASH, CODE0, GLITCH_END, DEEP_PORTAL, SIFT_PORTAL, ...SIFT_BLOCKS, SOUL, TELEPORT, ELEVATOR, LIFT, ELEV_DOOR, UP_DOOR, UP_LIFT, UP_LIFT_SHORT, BG_CHANGE, COOL_FALL, NEW_AREA, MINIGAME, CAT_BED, SCRATCH_POST, WALL_JUMP, NINE_LIVES, FISH, YARN, CAT_LEAVES, BOX, CATNIP, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, ...SHINY_BLOCKS, CAT_DOOR, ...TREE_PARTS, VOID, HARM_VOID, FAN, CASTLE_WALL, BATTLEMENTS, ...CONCRETES, CHEST, PLAT_SIDE, PLAT_UPDOWN, FLIP, COBWEB, SAND, SANDSTONE, MAGMA, CACTUS, ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE, ...LIMINAL, REINFORCED, "\u01fb", SCULK, SCULK_SENSOR, APPLE_DETECTOR, GOLD_APPLE, PISTON, RED_ENERGY, ...CRITTERS, FLY_CAT, POTION, GROW_POTION, PUSH, SHOVE, ENTER, ...WIRES, BUTTON, LEVER, LAMP, ZOMBIE_TRAP, ...DECOR, ...DOORS, KEY, "P", ERASER];
+    "W", "Y", "V", "Q", "N", "I", "C", "d", "+", "$", "@", "r", "9", "o", "H", "R", "b", "%", "w", "f", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "E", "G", "J", "B", IRON, GLITCH_STONE, GLITCH_IRON, WATER, CRASH, CODE0, GLITCH_END, DEEP_PORTAL, SIFT_PORTAL, ...SIFT_BLOCKS, SOUL, TELEPORT, ELEVATOR, LIFT, ELEV_DOOR, UP_DOOR, UP_LIFT, UP_LIFT_SHORT, BG_CHANGE, BG_DOWN, COOL_FALL, NEW_AREA, MINIGAME, CAT_BED, SCRATCH_POST, WALL_JUMP, NINE_LIVES, FISH, YARN, CAT_LEAVES, BOX, CATNIP, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, ...SHINY_BLOCKS, STAMPER, BELT, ...FACTORY_BLOCKS, CAT_DOOR, ...TREE_PARTS, VOID, HARM_VOID, FAN, CASTLE_WALL, BATTLEMENTS, ...CONCRETES, CHEST, PLAT_SIDE, PLAT_UPDOWN, FLIP, COBWEB, SAND, SANDSTONE, MAGMA, CACTUS, ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE, ...LIMINAL, REINFORCED, "\u01fb", SCULK, SCULK_SENSOR, APPLE_DETECTOR, GOLD_APPLE, PISTON, RED_ENERGY, ...CRITTERS, FLY_CAT, POTION, GROW_POTION, PUSH, SHOVE, ENTER, ...WIRES, BUTTON, LEVER, LAMP, ZOMBIE_TRAP, ...DECOR, ...DOORS, KEY, "P", ERASER];
 
   // The boss arena is drawn in the same editor as the level, with a slightly
   // different set of blocks: no portals or save points in the arena, and Boss
@@ -1851,7 +1879,7 @@
       else if (ch === LAG && +v > 0) out[k] = clamp(+v, 0.5, 10);
       else if (ch === "C" && Number.isInteger(+v) && +v >= 1 && +v < SAVE_ALL) out[k] = +v; // which modes it's for
       else if (ch === UP_LIFT_SHORT && +v >= 1) out[k] = clamp(Math.round(+v), 1, MAX_H);
-      else if (ch === BG_CHANGE && window.BDArt.BACKGROUNDS.some((b) => b.key === v)) out[k] = v;
+      else if (isBgChange(ch) && window.BDArt.BACKGROUNDS.some((b) => b.key === v)) out[k] = v;
       else if (ch === MINIGAME && /^(laser|meteor|pvp):(cpu|2p)$/.test(v)) out[k] = v;
       else if (ch === SIGN && window.BDSigns.valid(v)) out[k] = window.BDSigns.make(v[0], v.slice(2));
       else if ((ch === PISTON || ch === RED_ENERGY) && window.BDPistons.valid(v)) out[k] = v;
@@ -5619,9 +5647,9 @@
     const DANGER = ["t", "T", "h", "A", "L", "U", "D", "F", "S", "Z", "8", HARM_VOID, FLIP, COBWEB, MAGMA, CACTUS, ICE_CRYSTAL, BRITTLE_ICE];
     const MOBS = ["W", "Y", "V", "Q", "N", ...CRITTERS, FLY_CAT, SOUL];
     const ITEMS = ["d", "b", "w", POTION, GROW_POTION, "f", "r", "o", "9", "$", "+", "@", "%", KEY, FISH, YARN, CATNIP, WALL_JUMP, NINE_LIVES, CHEST, GOLD_APPLE];
-    const MACHINES = [ELEVATOR, LIFT, ELEV_DOOR, UP_LIFT, UP_LIFT_SHORT, UP_DOOR, PUSH, SHOVE, ...WIRES, BUTTON, LEVER, LAMP,
+    const MACHINES = [STAMPER, BELT, ELEVATOR, LIFT, ELEV_DOOR, UP_LIFT, UP_LIFT_SHORT, UP_DOOR, PUSH, SHOVE, ...WIRES, BUTTON, LEVER, LAMP,
       PLAT_SIDE, PLAT_UPDOWN, TELEPORT, ...DOORS, "I", "m", "0", CAT_BED, SCRATCH_POST, CAT_LEAVES, "\u01c6", "\u01ca", "\u01cb", APPLE_DETECTOR, PISTON, RED_ENERGY];
-    const SPECIAL = ["P", "E", "C", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "G", "R", "H", "J", BG_CHANGE, COOL_FALL, NEW_AREA, MINIGAME, BOX, CAT_DOOR, ZOMBIE_TRAP, ENTER, FAN, CRASH, GLITCH_END, ESSENCE, DEEP_PORTAL, SIFT_PORTAL, SCULK_SENSOR, CODE0];
+    const SPECIAL = ["P", "E", "C", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "G", "R", "H", "J", BG_CHANGE, BG_DOWN, COOL_FALL, NEW_AREA, MINIGAME, BOX, CAT_DOOR, ZOMBIE_TRAP, ENTER, FAN, CRASH, GLITCH_END, ESSENCE, DEEP_PORTAL, SIFT_PORTAL, SCULK_SENSOR, CODE0];
     // Texture packs: tick one to get its blocks (THEMES and PACKS are up top)
     const PACKS_KEY = "blockdash_packs"; // the ticked ones, for every level
     let packsOn = [];
@@ -5884,7 +5912,7 @@
           el("span", "hint", "Pick, then tap the grid. Tap one again to turn it."));
         return;
       }
-      optRow.style.display = kind === "O" || kind === LAG || WORDS[kind] || kind === UP_LIFT_SHORT || kind === BG_CHANGE ? "" : "none";
+      optRow.style.display = kind === "O" || kind === LAG || WORDS[kind] || kind === UP_LIFT_SHORT || isBgChange(kind) ? "" : "none";
       if (kind === MINIGAME) {
         optRow.style.display = "";
         optRow.append(el("span", "hint", "Game:"), miniGamePick, el("span", "hint", "against"), miniOppPick,
@@ -5895,8 +5923,8 @@
         optRow.append(el("span", "hint", "Says:"), signInput, signDirPick,
           el("span", "hint", "Type, pick, then tap the grid. Tap one again to change it."));
       }
-      if (kind === BG_CHANGE) {
-        optRow.append(el("span", "hint", "Changes the background to"), bgPick,
+      if (isBgChange(kind)) {
+        optRow.append(el("span", "hint", kind === BG_DOWN ? "From here down, the background is" : "Changes the background to"), bgPick,
           el("span", "hint", "Pick, then tap the grid. Tap one again to change it."));
       }
       if (kind === UP_LIFT_SHORT) {
@@ -6539,7 +6567,7 @@
     // the setting a new block of this kind gets: what's picked beside the blocks now
     const settingFor = (kind) => {
       if (justLooks()) return undefined;
-      return kind === "O" ? stopSecs : kind === LAG ? lagSecs : WORDS[kind] ? (dialogText.trim() || WORDS[kind]) : kind === UP_LIFT_SHORT ? upBlocks : kind === BG_CHANGE ? changeBg : kind === MINIGAME ? miniGame + ":" + miniOpp : kind === SIGN ? window.BDSigns.make(signDir, signText) : kind === PISTON || kind === RED_ENERGY ? faceDir : kind === SCULK_SENSOR ? darkness : kind === "C" && editing === "level" ? saveFor : undefined;
+      return kind === "O" ? stopSecs : kind === LAG ? lagSecs : WORDS[kind] ? (dialogText.trim() || WORDS[kind]) : kind === UP_LIFT_SHORT ? upBlocks : isBgChange(kind) ? changeBg : kind === MINIGAME ? miniGame + ":" + miniOpp : kind === SIGN ? window.BDSigns.make(signDir, signText) : kind === PISTON || kind === RED_ENERGY ? faceDir : kind === SCULK_SENSOR ? darkness : kind === "C" && editing === "level" ? saveFor : undefined;
     };
     // the lowest boss fight number no other block of its kind is using (cells: the squares being placed on)
     const freeFight = (kind, cells) => {
@@ -6700,9 +6728,17 @@
             } else if (ch === PISTON) {
               window.BDPistons.drawTurned(ctx, window.BDPistons.dirOf(notes, x, y), x * TS, y * TS, TS,
                 (px, py) => drawTile(ctx, ch, px, py, TS, animT, false));
+            } else if (baseOf(ch) === MEGA_CAT) {
+              Art.drawSprite(ctx, ch, (x - 1) * TS, (y + 1 - MEGA_CAT_SIZE) * TS, TS * MEGA_CAT_SIZE, TS * MEGA_CAT_SIZE);
+            } else if (baseOf(ch) === GIANT_BOT) {
+              Art.drawSprite(ctx, ch, x * TS + TS * 0.5 - TS * GIANT_W / 2, (y + 1 - GIANT_H) * TS, TS * GIANT_W, TS * GIANT_H);
             } else if (baseOf(ch) === VACUUM) {
               Art.drawSprite(ctx, ch, x * TS + TS * 0.5 - TS * VAC_SIZE / 2, (y + 1 - VAC_SIZE) * TS, TS * VAC_SIZE, TS * VAC_SIZE);
-            } else if (CAT_MOBS.includes(baseOf(ch))) {
+            } else if ([MINI_BOT, BAD_BOT].includes(baseOf(ch))) {
+              Art.drawSprite(ctx, ch, x * TS + TS * 0.1, y * TS + TS * 0.2, TS * 0.8, TS * 0.8);
+            } else if (TALL_BOTS.includes(baseOf(ch))) {
+              Art.drawSprite(ctx, ch, x * TS + TS * 0.05, (y - 0.8) * TS, TS * 0.9, TS * 1.8);
+            } else if (CAT_MOBS.includes(baseOf(ch)) || baseOf(ch) === DRONE_BOT) {
               Art.drawSprite(ctx, ch, x * TS, y * TS + TS * 0.25, TS, TS * 0.75);
             } else if (isMob(ch) || [SKELETON, TNT_SOLDIER, VILLAGER].includes(baseOf(ch))) {
               Art.drawSprite(ctx, ch, x * TS + TS * 0.05, (y - 1) * TS, TS * 0.9, TS * 2);
@@ -6829,15 +6865,15 @@
       for (let y = 0; y < grid.length; y++) {
         for (let x = 0; x < w; x++) {
           const ch = baseOf(grid[y][x]);
-          if (ch !== "O" && ch !== LAG && !WORDS[ch] && ch !== UP_LIFT_SHORT && ch !== BG_CHANGE && ch !== MINIGAME) continue;
+          if (ch !== "O" && ch !== LAG && !WORDS[ch] && ch !== UP_LIFT_SHORT && !isBgChange(ch) && ch !== MINIGAME) continue;
           if (ch === MINIGAME && miniQuarter(grid, x, y).join() !== "0,0") continue;
           const n = notes[noteKey(x, y)];
           let label = ch === "O" ? (n || STOP_DEFAULT) + "s" : ch === LAG ? (n || LAG_DEFAULT) + "s" : ch === UP_LIFT_SHORT ? "↑" + (n || UP_DEFAULT)
-            : ch === BG_CHANGE ? ((Art.BACKGROUNDS.find((b) => b.key === n) || {}).label || "?").split(" ")[0]
+            : isBgChange(ch) ? (ch === BG_DOWN ? "↓" : "") + ((Art.BACKGROUNDS.find((b) => b.key === n) || {}).label || "?").split(" ")[0]
             : ch === MINIGAME ? ({ meteor: "☄️", pvp: "⚔️" }[String(n || MINI_DEFAULT).split(":")[0]] || "⚡") + (String(n || MINI_DEFAULT).endsWith("2p") ? "👥" : "🤖")
             : String(n || "…");
           if (label.length > 16) label = label.slice(0, 15) + "…";
-          const mid = ch === "O" || ch === LAG || ch === UP_LIFT_SHORT || ch === BG_CHANGE || ch === MINIGAME;
+          const mid = ch === "O" || ch === LAG || ch === UP_LIFT_SHORT || isBgChange(ch) || ch === MINIGAME;
           ctx.textAlign = mid ? "center" : "left";
           const big = ch === MINIGAME; // centred on the whole 2x2 block
           const lx = big ? (x + 1) * TS : mid ? (x + 0.5) * TS : x * TS + 2;
@@ -6931,11 +6967,11 @@
   // blockdash.js's own names that the play files (blockdash-play-*.js) use
   const BD = {
     CODE0, fightAt, fightField, AIR, APPLE_DETECTOR, APPLE_DETECTOR_ON, ARENA_W, arenaBgOf, arenaGrid, armorPic, ARROW_SPEED, Art,
-    baseOf, bestKey, BG_CHANGE, COOL_FALL, NEW_AREA, bgOf, BLAZE_DRIFT, BLAZE_MAX, BLAZE_REACH, BLAZE_SHOOT,
+    baseOf, bestKey, BG_CHANGE, BG_DOWN, COOL_FALL, NEW_AREA, bgOf, BLAZE_DRIFT, BLAZE_MAX, BLAZE_REACH, BLAZE_SHOOT,
     BLINK_TIME, blinkOn, BLOCK_STEP, BOSS_BODY, BOSS_HP, BOSS_PX, BOSS_SHOT_SPEED,
     BOSS_STAGE, BOSS_TOP, BOSS_X, BOUNCE_V, BOX, BOX_OPEN, boxArenaGrid, builtinLevels,
     BULLET_LIFE, BULLET_SPEED, BULLET_TURN, BUTTON, BUTTON_ON, CARDBOARD, CASTLE_WALL,
-    CAT_BED, CAT_BED_BOUNCE, CAT_DOOR, CAT_LOOK, CAT_MOB, CAT_MOBS, CAT_SPEED, CATNIP, FISH, FLY_CAT, GROW_POTION, POTION, TINY_BG, TINY_PX,
+    CAT_BED, CAT_BED_BOUNCE, CAT_DOOR, CAT_LOOK, CAT_MOB, CAT_MOBS, STAMPER, BELT, MEGA_CAT, YARN, GIANT_BOT, GIANT_W, GIANT_H, BOTS, TALL_BOTS, BAD_BOT, NORMAL_BOT, ADV_BOT, DRONE_BOT, CAT_SPEED, CATNIP, FISH, FLY_CAT, GROW_POTION, POTION, TINY_BG, TINY_PX,
     BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA,
     CHASE_SPEED, CHEST, CHEST_OPEN, clamp, CLIMB_V, CLIMBABLE, COBWEB, COIN_VALUE, CONCRETES,
     COYOTE, CRASH, crashArenaGrid, crashBgOf, CRITTERS, CUT_END, dailyLevelDone, dailyNote,
@@ -6969,7 +7005,7 @@
     // only work when the level starts (mobs, movers, shooters, portals and
     // other blocks that carry settings)
     CREATIVE_BLOCKS: PALETTE.filter((ch) => ch !== "P" && ch !== ERASER && !isMob(ch) && !CRITTERS.includes(ch) &&
-      !"UDSZWYJCKOMGHRE".includes(ch) && ![PLAT_SIDE, PLAT_UPDOWN, ZOMBIE_TRAP, MINIGAME, BG_CHANGE, COOL_FALL, NEW_AREA, LAG, CUTSCENE, LINK, CODE_SCREEN, DEEP_PORTAL,
+      !"UDSZWYJCKOMGHRE".includes(ch) && ![PLAT_SIDE, PLAT_UPDOWN, ZOMBIE_TRAP, MINIGAME, BG_CHANGE, BG_DOWN, COOL_FALL, NEW_AREA, LAG, CUTSCENE, LINK, CODE_SCREEN, DEEP_PORTAL,
       SIFT_PORTAL, CRASH, GLITCH_END, ESSENCE, SOUL, FLY_CAT, POTION, GROW_POTION].includes(ch)),
   };
 
@@ -7480,6 +7516,8 @@
       }
       const at = S.checkpoint || S.spawn;
       S.bgNow = S.checkpoint ? S.checkpoint.bg || null : null; // set by Background change blocks
+      S.bgLeft = S.checkpoint ? S.checkpoint.bgLeft || null : null; // the one left of the first block on screen
+      S.bgSplit = !!(S.checkpoint && S.checkpoint.bgSplit); // one of those blocks is on screen
       S.coolFall = !!(S.checkpoint && S.checkpoint.coolFall); // touched a Cool fall block
       S.fallTop = null; // your highest point since you last stood on something
       S.face = 1; // which way you last ran: 1 right, -1 left
@@ -7629,6 +7667,13 @@
 
     // Flying cats: throw one a fish and it gives you a diamond (blockdash-play-flycat.js)
     Object.assign(P, window.BDPlayFlyCat(S, P, BD));
+    // the Giant robot (blockdash-play-giantbot.js)
+    Object.assign(P, window.BDPlayGiantBot(S, P, BD));
+    // the Mega cat block (blockdash-play-megacat.js)
+    Object.assign(P, window.BDPlayMegaCat(S, P, BD));
+    if (P.swordBtn) padRow.appendChild(P.swordBtn);
+    // the Stamper and the Conveyor belt (blockdash-play-stamper.js)
+    Object.assign(P, window.BDPlayStamper(S, P, BD));
     if (P.fishEl) { hud.insertBefore(P.fishEl, pctEl); padRow.appendChild(P.fishBtn); }
 
     // Creative mode: flying, free move, placing blocks and lasers (blockdash-play-creative.js)
@@ -7755,6 +7800,7 @@
       }
       if (S.mini && P.miniKey(e.key, true)) { e.preventDefault(); return; }
       if ((e.key === "e" || e.key === "E" || e.key === "Enter") && !e.repeat && P.throwFish()) { e.preventDefault(); return; }
+      if ((e.key === "s" || e.key === "S") && !e.repeat && P.swingAtGiant()) { e.preventDefault(); return; } // S for sword
       if (S.creative && P.creativeKey(e)) return;
       if (e.key === " " || e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
         e.preventDefault();

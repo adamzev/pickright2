@@ -825,6 +825,7 @@
     glitch: blips,
     galaxy: (t) => tone(t, 84, 0.3, { wave: "sine", gain: 0.15, slide: 96 }), // a spacey woo-oo
     cat: (t) => meow(t, 77, 0.35, 0.3),
+    bot: (t) => { tone(t, 84, 0.09, { wave: "square", gain: 0.1 }); tone(t + 0.14, 76, 0.14, { wave: "square", gain: 0.1, slide: 72 }); }, // beep boop
     // a horse: a quick wobbly neigh, high then sliding down
     horse: (t) => { for (const [at, m] of [[0, 84], [0.12, 86], [0.24, 81]]) tone(t + at, m, 0.14, { wave: "sawtooth", gain: 0.07, lowpass: 2200, slide: m - 7 }); },
     dog: (t) => bark(t, 64, 0.35),

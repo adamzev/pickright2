@@ -1,15 +1,17 @@
 // The three technology backgrounds, from the Technology world preview
 // (ideas/technology-world-preview.html), with that page's Muted colours, so the
 // level's own blocks stand out in front of them:
-//   factory:     a press stamps lids onto iron blocks as they go by on a conveyor belt
-//   powercube:   two robot arms hold a glowing cube, with sparks going into it
+//   factory:     iron blocks come out of a factory block, a press stamps lids onto them as
+//                they go by on a conveyor belt, and they go into another factory block
+//   powercube:   two robot arms hold a giant glowing cube that powers the whole factory
 //   catcomputer: a computer with a cat's face and ears, that blinks
 //
 // Each is one picture, 189 x 144, that repeats sideways: whatever sticks out of one
 // side comes back in at the other, so it joins up as you run past.
+// (Not the power cube: there's only one, as wide as the screen, and it stays put.)
 window.BDTechBG = (() => {
   "use strict";
-  const W = 189, H = 144, LOOP = 8, FPS = 25;
+  const TILE = 189, H = 144, LOOP = 8, FPS = 25;
   const { sin, abs, round, floor, max, min, PI } = Math;
 
   // The muted colours, worked out once: 57% less colour, a bit of haze, and darker
@@ -50,6 +52,7 @@ window.BDTechBG = (() => {
   const COOL = muted("#27234040"), WARM = muted("#30253975"); // shade over a finished block, and one with no lid yet
 
   const tiles = {}; // each one's picture, and which moment of it is drawn
+  let W = TILE, still = false; // how wide the picture is; still: it does not repeat
   let ctx = null, PAL = PALS.factory; // the ones being drawn now
   const calm = () => !!window.BDEffects && window.BDEffects.calm(); // low effects: it all still moves, but nothing flashes
 
@@ -58,6 +61,7 @@ window.BDTechBG = (() => {
     ctx.fillStyle = typeof k === "number" ? PAL[k] : k;
     x = round(x); y = round(y); w = round(w); h = round(h);
     ctx.fillRect(x, y, w, h);
+    if (still) return;
     if (x < 0) ctx.fillRect(x + W, y, w, h);
     if (x + w > W) ctx.fillRect(x - W, y, w, h);
   };
@@ -148,6 +152,34 @@ window.BDTechBG = (() => {
     ctx.restore();
   };
 
+  // A factory block (his idea): what the blocks on the belt come out of, and go into.
+  // out: it's the one they come out of. busy: 0 to 1, while the belt moves.
+  const factoryBlock = (x, out, busy, t) => {
+    const y = 55, w = 28, h = 36;
+    box(x + 2, y + h, 6, 23, 0); box(x + 3, y + h, 3, 23, 3); box(x + w - 8, y + h, 6, 23, 0); box(x + w - 7, y + h, 3, 23, 3); // legs
+    bevel(x, y, w, h, 1, 0); box(x + 1, y + 1, w - 2, h - 2, 4);
+    box(x + 1, y + 1, w - 2, 2, 5); box(x + 1, y + 1, 2, h - 2, 5); box(x + w - 3, y + 3, 2, h - 4, 3); box(x + 1, y + h - 3, w - 2, 2, 3);
+    for (const a of [4, w - 6]) for (const b of [5, h - 7]) box(x + a, y + b, 2, 2, 1); // bolts
+    // its window: glowing hot where they're made, a finished block where they end up
+    box(x + 7, y + 6, 14, 14, 0);
+    if (out) {
+      box(x + 8, y + 7, 12, 12, 10); box(x + 8, y + 13, 12, 6, 7);
+      for (let k = 0; k < 4; k++) { const up = 2 + round(1.5 + 1.5 * sin(PI * t / 2 + k * 2)); box(x + 8 + k * 3, y + 13 - up, 3, up, k % 2 ? 8 : 7); }
+      box(x + 10, y + 16, 8, 3, 8);
+      glow(x + 14, y + 13, 15, 7, 0.25);
+    } else {
+      box(x + 8, y + 7, 12, 12, 1);
+      box(x + 9, y + 8, 10, 10, METAL.d); box(x + 10, y + 9, 8, 8, METAL.I); box(x + 12, y + 11, 4, 4, METAL.i);
+    }
+    for (let k = 0; k < 3; k++) { // arrows, lighting up one after the other: this way
+      const lit = busy > 0 && floor(busy * 2.99) === k;
+      const a = x + 7 + k * 5;
+      box(a, y + 23, 1, 5, lit ? 8 : 2); box(a + 1, y + 24, 1, 3, lit ? 8 : 2); box(a + 2, y + 25, 1, 1, lit ? 8 : 2);
+    }
+    const lip = out ? x + w - 1 : x - 2; // the doorway the belt goes through
+    box(lip, y + 4, 3, 21, 0); box(lip + (out ? 0 : 1), y + 5, 1, 19, 5);
+  };
+
   // One stamp takes 4 seconds: the press comes down with a lid, welds it on, goes
   // back up for the next one, and the belt moves along by one block.
   const press = (t) => {
@@ -155,8 +187,8 @@ window.BDTechBG = (() => {
     const ease = (a, b) => { const q = min(1, max(0, (time - a) / (b - a))); return q * q * (3 - 2 * q); };
     const push = ease(0.25, 1.42) - ease(1.87, 2.64), weld = ease(1.25, 1.54) - ease(1.56, 2.06);
     const along = round(28 * ease(2.7, 3.96));
-    arm(5, 76, false);
-    arm(165, 76, true);
+    arm(4, 46, false);
+    arm(164, 46, true);
     box(13, 79, 146, 12, 0); box(13, 79, 146, 1, 5); box(13, 81, 146, 1, 3);
     for (let j = 0; j < 11; j++) { const x = 13 + j * 14; box(x, 83, 9, 5, 3); box(x + 1, 84, 7, 2, 1); }
     inside(14, 0, 143, 92, () => {
@@ -169,7 +201,9 @@ window.BDTechBG = (() => {
       }
       for (let j = 0; j < 11; j++) box(14 + 14 * j + along % 14, 79, 2, 2, 1);
     });
-    for (const x of [8, 157]) { box(x, 59, 6, 31, 1); box(x + 1, 59, 4, 24, 3); box(x, 59, 6, 2, 5); box(x + 2, 63, 2, 3, 7); }
+    const busy = !calm() && time > 2.7 && time < 3.96 ? (time - 2.7) / 1.26 : 0;
+    factoryBlock(-11, true, busy, t);
+    factoryBlock(149, false, busy, t);
 
     const y = round(48 + 15 * push);
     box(80, 0, 6, y - 6, 1); box(81, 0, 2, y - 6, 4);
@@ -208,31 +242,39 @@ window.BDTechBG = (() => {
     ctx.globalAlpha = 1;
   };
 
+  // The giant cube, in the middle, and the power it sends out to the whole factory
   const cube = (t) => {
-    const p = PI * t / 4, y = 61 + round(1.5 * sin(p));
-    box(13, 81, 148, 21, 1); box(11, 81, 152, 2, 4);
-    box(11, 84, 153, 2, 0); box(11, 84, 153, 1, 10); // the power line, and what runs along it
-    const at = floor((t / 8 + 0.22) % 1 * 153);
-    box(11 + at, 84, min(3, 153 - at), 1, 8);
-    arm(34, 84, false);
-    arm(143, 84, true);
-    dust(88, 79, 15, t);
-    for (const side of [-1, 1]) {
-      glow(88 + side * 18, 60, 14, 8, 0.25);
-      if (calm()) continue;
-      for (const from of [55, 67]) {
-        for (let k = 0; k < 9; k++) {
-          const x = side < 0 ? 70 + k : 106 - k, jump = round(sin(p * 2 + k * 0.85) * sin(k * 0.31) * 2);
-          box(x, from + jump, 1, 2, 7); box(x, from + jump, 1, 1, 9);
+    const mid = floor(W / 2), p = PI * t / 4, y = 54 + round(2 * sin(p));
+    // twice the size, from the middle of the picture
+    const big = (draw) => { ctx.save(); ctx.translate(mid, 0); ctx.scale(2, 2); draw(); ctx.restore(); };
+    for (let x = mid % 62 - 62; x < W; x += 62) if (abs(x + 12 - mid) > 80) rack(x, 40, 24, 10);
+    // power lines, from the cube to both ends of the factory, with power running out along them
+    for (const [j, up] of [[0, 20], [1, 54], [2, 88]]) {
+      box(0, up - 2, W, 5, 0); box(0, up - 2, W, 1, 4); box(0, up, W, 1, 10);
+      for (let far = (t / LOOP * 4 + j / 3) % 1 * 40; far < mid; far += 40) {
+        for (const x of [mid + far, mid - far - 6]) { box(x, up, 6, 1, 7); box(x + 2, up, 2, 1, 8); }
+      }
+    }
+    glow(mid, y, 92, 7, 0.4);
+    big(() => { arm(-51, 50, false); arm(51, 50, true); });
+    // what it floats over
+    box(mid - 38, 94, 77, 20, 0); box(mid - 34, 92, 69, 3, 4); box(mid - 27, 90, 55, 2, 8);
+    for (let j = 0; j < 7; j++) box(mid - 33 + j * 10, 99, 7, 10, j % 2 ? 2 : 3);
+    // the cube: a frame, bright rings, and a white-hot middle
+    for (const [d, k] of [[31, 0], [30, 10], [28, 8], [26, 9], [24, 7], [20, 10], [15, 7], [13, 8], [10, 9], [6, 8], [4, 9]]) box(mid - d, y - d, 2 * d + 1, 2 * d + 1, k);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) { // metal corners
+      box(mid + a * 27 - 5, y + b * 27 - 5, 11, 11, 0); box(mid + a * 27 - 4, y + b * 27 - 4, 9, 9, 5); box(mid + a * 27 - 1, y + b * 27 - 1, 3, 3, 8);
+    }
+    glow(mid, y, 46, 8, 0.32);
+    if (!calm()) {
+      for (const side of [-1, 1]) for (const from of [-16, 14]) {
+        for (let k = 0; k < 14; k++) {
+          const jump = round(sin(p * 4 + k * 0.85) * 3);
+          box(mid + side * (32 + k), y + from + jump, 1, 3, 7); box(mid + side * (32 + k), y + from + jump, 1, 1, 9);
         }
       }
     }
-    box(75, 78, 27, 3, 0); box(79, 76, 19, 2, 4); box(82, 76, 13, 1, 8);
-    glow(88, y, 28, 7, 0.45);
-    for (const [d, k] of [[11, 10], [10, 8], [9, 9], [8, 7], [7, 10], [5, 8], [4, 9], [3, 7], [2, 9]]) box(88 - d, y - d, 2 * d + 1, 2 * d + 1, k);
-    glow(88, y, 17, 8, 0.32);
-    screen(24, 95, 21, true, t);
-    screen(48, 98, 17, false, t);
+    dust(mid, 88, 24, t);
   };
 
   const cat = (t) => {
@@ -263,7 +305,7 @@ window.BDTechBG = (() => {
   };
 
   const SCENES = {
-    powercube: { wave: 0, draw: (t) => { rack(0, 42, 21, 7); rack(159, 38, 24, 7); cube(t); } },
+    powercube: { wave: 0, draw: cube },
     catcomputer: { wave: 1, draw: cat },
     factory: { wave: 2, draw: (t) => { rack(-5, 39, 25, 7); rack(151, 41, 24, 7); press(t); screen(111, 98, 19, true, t); } },
   };
@@ -271,29 +313,34 @@ window.BDTechBG = (() => {
     const wall = ctx.createLinearGradient(0, 0, 0, H);
     for (const [at, k] of [[0, 0], [0.22, 1], [0.55, 3], [0.84, 2], [1, 0]]) wall.addColorStop(at, PAL[k]);
     box(0, 0, W, H, wall);
-    for (const x of [2, 41, 139, 178]) { box(x, 6, 9, 96, 1); box(x + 7, 11, 2, 79, 2); }
-    for (let j = 0; j < 11; j++) {
+    for (let k = 0; k * TILE < W; k++) for (const at of [2, 41, 139, 178]) {
+      const x = at + k * TILE;
+      box(x, 6, 9, 96, 1); box(x + 7, 11, 2, 79, 2); }
+    for (let j = 0; j * 17 - 5 < (still ? W : 180); j++) {
       const x = j * 17 - 5, y = 76 - round(12 * sin(j * 7.17 + SCENES[kind].wave));
       box(x, y, 15, 66, 2); box(x + 2, y + 3, 9, 2, 3);
     }
     box(0, 0, W, 6, 0); box(0, 5, W, 1, 2);
-    cable(-7, 30, 34, 3, 0.82, t); cable(24, 19, 44, 2, 0, t); cable(134, 27, 35, 3, 0.19, t); cable(159, 15, 22, 2, 0, t);
-    glow(90, 64, 56, 7, 0.19);
+    if (!still) { cable(-7, 30, 34, 3, 0.82, t); cable(24, 19, 44, 2, 0, t); cable(134, 27, 35, 3, 0.19, t); cable(159, 15, 22, 2, 0, t); }
+    if (!still) glow(90, 64, 56, 7, 0.19);
     SCENES[kind].draw(t);
     box(0, 114, W, 30, 1); box(0, 114, W, 2, 3);
-    if (kind !== "powercube") { screen(13, 98, 21, true, t); screen(37, 100, 18, false, t); }
+    if (still) return;
+    screen(13, 98, 21, true, t); screen(37, 100, 18, false, t);
     rack(134, 96, 18, 3); rack(162, 89, 31, 4);
   };
 
   // w, h: the size of the picture to fill. scroll: how far the level has moved along.
   const draw = (kind, to, w, h, scroll, t) => {
+    still = kind === "powercube";
+    W = still ? max(1, Math.ceil(w * H / h)) : TILE;
     let one = tiles[kind];
     if (!one) {
       const c = document.createElement("canvas");
-      c.width = W;
       c.height = H;
       one = tiles[kind] = { c, ctx: c.getContext("2d"), at: -1 };
     }
+    if (one.c.width !== W) { one.c.width = W; one.at = -1; }
     const frame = floor(((t % LOOP) + LOOP) % LOOP * FPS);
     if (frame !== one.at) {
       ctx = one.ctx;
@@ -303,7 +350,8 @@ window.BDTechBG = (() => {
     }
     const wide = max(1, round(W * h / H)), was = to.imageSmoothingEnabled;
     to.imageSmoothingEnabled = false;
-    for (let x = -round(((scroll * 0.2) % wide + wide) % wide); x < w; x += wide) to.drawImage(one.c, x, 0, wide, h);
+    if (still) to.drawImage(one.c, 0, 0, wide, h);
+    else for (let x = -round(((scroll * 0.2) % wide + wide) % wide); x < w; x += wide) to.drawImage(one.c, x, 0, wide, h);
     to.imageSmoothingEnabled = was;
   };
 
