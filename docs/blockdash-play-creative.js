@@ -80,7 +80,9 @@ window.BDPlayCreative = (S, P, BD) => {
   S.ultra = false;
   const ultraBtn = el("button", "small", "");
   const showUltra = () => {
-    ultraBtn.textContent = S.ultra ? "⚡ Ultra speed: ON" : "⚡ Ultra speed: off";
+    const small = !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches; // (less room on a phone)
+    ultraBtn.textContent = (small ? "⚡ " : "⚡ Ultra speed: ") + (S.ultra ? "ON" : "off");
+    ultraBtn.setAttribute("aria-label", "Ultra speed: " + (S.ultra ? "ON" : "off"));
     ultraBtn.className = S.ultra ? "small green" : "small";
   };
   ultraBtn.onclick = () => { S.ultra = !S.ultra; showUltra(); };

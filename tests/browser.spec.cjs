@@ -897,7 +897,7 @@ test('The end of the world: beating the last level of all makes the cat say bye,
   expect(errors).toEqual([])
 })
 
-test('The cat friend follows you in official levels, and you can talk to it', async ({ page }, info) => {
+test('The cat friend follows you only once you touch its block, and you can talk to it', async ({ page }, info) => {
   test.setTimeout(60000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -916,7 +916,13 @@ test('The cat friend follows you in official levels, and you can talk to it', as
     }
   })
   const talk = page.locator('.cat-talk')
+  // no cat in a level without its block, official ones too
   await page.evaluate(() => start(BDGame.builtinLevels()[0]))
+  await expect(page.locator('.talk-btn')).toHaveCount(0)
+  await page.evaluate((rows) => {
+    rows[10] = '..P..\u0240' + '.'.repeat(34)
+    return start({ name: 'cat', rows, notes: { '5,10': 'Meow!\nHello\nHi there!' } })
+  }, flat())
   await expect(page.locator('.talk-btn')).toBeVisible()
   await page.waitForFunction(() => testGame.s.state === 'run' && testGame.s.time > 0.3) // (nobody's steering, so it dies now and then)
   await page.keyboard.press('t')
@@ -940,4 +946,79 @@ test('The cat friend follows you in official levels, and you can talk to it', as
   await page.evaluate((rows) => start({ name: 'mine', rows }), flat())
   await expect(page.locator('.talk-btn')).toHaveCount(0)
   expect(errors).toEqual([])
+})
+
+// ---- on a phone held sideways ----
+const phone = async (browser) => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, screen: { width: 844, height: 390 }, isMobile: true, hasTouch: true })
+  const page = await context.newPage()
+  await page.goto(home)
+  await page.evaluate(() => {
+    window.BD_NO_TITLE = true
+    const physics = window.BDPlayPhysics, games = []
+    window.BDPlayPhysics = (s, p, b) => { games.push({ s, p }); return physics(s, p, b) }
+    Object.defineProperty(window, 'testGame', { get: () => games.find((g) => g.p.canvas && g.p.canvas.isConnected) })
+    window.start = async (i) => {
+      BDGame.showPlay(BDGame.builtinLevels()[i], BDGame.showMenu, false)
+      while (!(window.testGame && testGame.s.state === 'run')) await new Promise((r) => setTimeout(r, 20))
+    }
+  })
+  return page
+}
+
+test('Phone: full screen stays on from one level to the next', async ({ browser }) => {
+  const page = await phone(browser)
+  await page.evaluate(() => { document.body.addEventListener('click', () => start(0), { once: true }) })
+  await page.touchscreen.tap(20, 380)
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true)
+  await page.evaluate(() => { testGame.p.stop(); return start(1) }) // what Next level does
+  await page.waitForTimeout(900)
+  expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(true)
+  await page.evaluate(() => { testGame.p.stop(); BDGame.showMenu() })
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false)
+  await page.context().close()
+})
+
+test('Phone: in the boss fight ◀ ▶ are beside the arena, and a finger can slide between them', async ({ browser }) => {
+  const page = await phone(browser)
+  await page.evaluate(async () => {
+    await start(4)
+    testGame.s.introSeen = true
+    testGame.p.enterBoss(0, 0)
+  })
+  await page.waitForTimeout(300)
+  const at = await page.evaluate(() => {
+    const r = document.querySelector('#play-canvas').getBoundingClientRect(), s = testGame.s
+    return { arena: r.left - s.camX * 45 * r.height / 540, right: document.querySelector('.move-right').getBoundingClientRect().right }
+  })
+  expect(at.right).toBeLessThanOrEqual(at.arena + 4)
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y: 345 }] : [] })
+  const going = () => page.evaluate(() => [testGame.s.moveL, testGame.s.moveR])
+  await touch('touchStart', 37)
+  expect(await going()).toEqual([true, false])
+  await touch('touchMove', 100)
+  expect(await going()).toEqual([false, true])
+  await touch('touchEnd')
+  expect(await going()).toEqual([false, false])
+  await page.context().close()
+})
+
+test('Phone: Cool cat Creative has a Fly button, and nothing covers the player or another button', async ({ browser }) => {
+  const page = await phone(browser)
+  await page.evaluate(() => { localStorage.blockdash_creative_v1 = JSON.stringify({ on: true, unlocked: true }); return start(1) })
+  await expect(page.locator('.fly-btn')).toBeVisible()
+  const boxes = await page.evaluate(() => [...document.querySelectorAll('.creative-bar, .phone-pad button, .pause-btn')].map((e) => e.getBoundingClientRect())
+    .filter((r) => r.width).map((r) => [r.left, r.top, r.right, r.bottom]))
+  const me = await page.evaluate(() => { const s = testGame.s, k = 390 / 540 * 45; return [(s.player.x - s.camX) * k, s.player.y * k, (s.player.x - s.camX + 0.7) * k, (s.player.y + 0.9) * k] })
+  for (const [i, a] of boxes.entries()) {
+    expect(a[0] >= 0 && a[2] <= 844 && a[3] <= 390).toBe(true)
+    for (const b of [...boxes.slice(i + 1), me]) expect(a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]).toBe(false)
+  }
+  const y = await page.evaluate(() => testGame.s.player.y)
+  const fly = await page.locator('.fly-btn').boundingBox(), cdp = await page.context().newCDPSession(page)
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: fly.x + 30, y: fly.y + 30 }] })
+  await expect.poll(() => page.evaluate(() => testGame.s.player.y)).toBeLessThan(y - 1)
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await page.context().close()
 })

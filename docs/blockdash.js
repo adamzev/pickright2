@@ -7322,7 +7322,7 @@
     padRow.style.marginTop = "8px";
     padRow.style.flexWrap = "nowrap";
     const leftBtn = el("button", "move-btn", "◀");
-    const rightBtn = el("button", "move-btn", "▶");
+    const rightBtn = el("button", "move-btn move-right", "▶");
     const jumpBtn = el("button", "green", "JUMP");
     jumpBtn.id = "jump-btn";
     const boostBtn = el("button", "boost-btn", "⚡ Boost");
@@ -7724,13 +7724,13 @@
       S.thrown = 0;
       S.soft = null; // the Soft spike that just threw you
       S.boss = null;
+      playWrap.classList.toggle("in-boss", S.inBoss);
       if (S.inBoss) startBoss();
       if (hero === CAT_LOOK && petBase === "petCat" && window.BDMusic.playing === "meow") window.BDBadges.earn("cat");
     };
 
-    // the cat friend that follows you through a group of official levels (blockdash-catfriend.js)
-    const official = level.builtin && !offPage && !S.creative ? builtinLevels().findIndex((l) => l.statId === level.statId) : -1;
-    P.friend = official < 0 && !has(CAT_FRIEND) ? null : window.BDCatFriend.forPlay(S, level, official, { Art, look: CAT_MOB, step: "catWalk2", stage, TS, PLAYER_W, PLAYER_H,
+    // the cat friend: only in a level with its block in it, once you've touched it (blockdash-catfriend.js)
+    P.friend = !has(CAT_FRIEND) ? null : window.BDCatFriend.forPlay(S, level, -1, { Art, look: CAT_MOB, step: "catWalk2", stage, TS, PLAYER_W, PLAYER_H,
       pause: (on) => { paused = on; S.holding = S.moveL = S.moveR = false; } });
     if (P.friend) padRow.appendChild(P.friend.button);
 
@@ -7787,9 +7787,13 @@
       Object.assign(P, window.BDPlayCreative(S, P, BD));
       canvas.after(P.creativeBar);
       padRow.appendChild(P.laserBtn);
-      padRow.appendChild(P.ultraBtn);
-      const hint = panel.querySelector(".hint");
-      if (hint) hint.textContent = "🎨 Creative: hold jump to fly, ◀ ▶ or the arrow keys to move. Click or tap an empty square " +
+      P.creativeBar.appendChild(P.ultraBtn);
+      // a tap places a block here, so a touch screen needs this to fly
+      jumpBtn.textContent = "▲ FLY";
+      jumpBtn.classList.remove("phone-hide");
+      jumpBtn.classList.add("fly-btn");
+      P.creativeBar.style.flexWrap = "wrap";
+      pauseCard.querySelector(".pause-help").textContent = "🎨 Creative: hold jump (or ▲ FLY) to fly, ◀ ▶ or the arrow keys to move. Click or tap an empty square " +
         "to place the block picked in the bar (scroll or click to pick, Next ▶ for more). E, Enter or 🔫 shoots a laser. You can't lose, " +
         "and wins give no coins or badges.";
     }
@@ -7977,12 +7981,18 @@
       if (S.creative && e.currentTarget === canvas && P.placeBlock(e)) return; // Creative: a click places a block
       if (!pressJump()) S.holding = true;
     };
-    const hold = (btn, set) => {
-      btn.addEventListener("pointerdown", (e) => { e.preventDefault(); set(true); });
-      for (const ev of ["pointerup", "pointercancel", "pointerleave"]) btn.addEventListener(ev, () => set(false));
-    };
-    hold(leftBtn, (v) => { S.moveL = v; });
-    hold(rightBtn, (v) => { S.moveR = v; });
+    // ◀ ▶: a finger can slide from one to the other without letting go
+    const steering = new Map(); // each finger, and the button it's on
+    const steer = () => { const on = [...steering.values()]; S.moveL = on.includes(leftBtn); S.moveR = on.includes(rightBtn); };
+    for (const btn of [leftBtn, rightBtn]) {
+      btn.addEventListener("pointerdown", (e) => { e.preventDefault(); steering.set(e.pointerId, btn); steer(); });
+      btn.addEventListener("pointermove", (e) => {
+        if (!steering.has(e.pointerId)) return;
+        const under = document.elementFromPoint(e.clientX, e.clientY);
+        if (under === leftBtn || under === rightBtn) { steering.set(e.pointerId, under); steer(); }
+      });
+      for (const ev of ["pointerup", "pointercancel", "pointerleave"]) btn.addEventListener(ev, (e) => { if (steering.delete(e.pointerId)) steer(); });
+    }
     canvas.addEventListener("pointerdown", press);
     jumpBtn.addEventListener("pointerdown", press);
     // letting go counts anywhere, not just over the game, or you'd keep jumping

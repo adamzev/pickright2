@@ -1,5 +1,5 @@
-// The cat friend (his idea, 2026-12-29): a cat follows you through a group of
-// official levels. Press Talk (T) and the game stops while you chat: the cat says
+// The cat friend (his idea, 2026-12-29): a cat follows you once you touch its block. It isn't in
+// a level without the block (his rule). Press Talk (T) and the game stops while you chat: the cat says
 // something, and you choose what to say. When you've beaten the whole world, it
 // says bye and walks away.
 //

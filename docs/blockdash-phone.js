@@ -38,16 +38,29 @@
     /* the score sits on the game; taps go through it to jump */
     body.phone-play .play-hud { position: fixed; z-index: 60; top: 6px; left: max(8px, env(safe-area-inset-left, 0px));
       pointer-events: none; font-size: 12px; text-shadow: 0 1px 2px #000; margin: 0; }
+    body.phone-play .in-boss .play-hud .att { display: none; } /* the boss's name and health go there */
     body.phone-play .phone-hide { display: none !important; }
     body.phone-play .phone-msg { position: fixed; z-index: 60; left: 50%; bottom: 10px; transform: translateX(-50%); }
     body.phone-play .phone-pad { position: fixed; z-index: 60; left: 0; right: 0; bottom: 10px; margin: 0;
       justify-content: space-between; padding: 0 16px; pointer-events: none; }
     body.phone-play .phone-pad button { pointer-events: auto; }
+    /* ◀ ▶ together for the left thumb, the rest on the right. See-through, so they never hide you */
+    body.phone-play .phone-pad { justify-content: flex-start; align-items: flex-end; gap: 6px; padding: 0 12px 0 max(8px, env(safe-area-inset-left, 0px)); }
+    body.phone-play .phone-pad .move-btn { order: -2; flex: 0 0 58px; height: 72px; padding: 0; margin: 0; opacity: 0.6; }
+    body.phone-play .phone-pad .move-right { order: -1; }
+    body.phone-play .phone-pad::after { content: ""; order: 0; flex: 1; }
+    body.phone-play .phone-pad button:not(.move-btn) { order: 1; margin: 0; flex: 0 0 auto; padding: 14px 12px; opacity: 0.8; }
+    /* Creative: the blocks along the top, out of the way of the game */
+    body.phone-play .creative-bar { position: fixed; z-index: 60; top: 42px; left: 50%; transform: translateX(-50%); margin: 0 !important; padding: 3px 6px; background: rgba(13, 13, 24, 0.6); flex-wrap: nowrap !important; }
+    body.phone-play .creative-bar canvas { width: 30px !important; height: 30px !important; }
+    body.phone-play .creative-bar button { margin: 0; padding: 6px 7px; font-size: 10px; white-space: nowrap; }
+    body.phone-play .phone-pad #jump-btn.fly-btn { order: 2; flex: 0 0 76px; width: 76px; height: 72px; padding: 0; opacity: 0.7; font-size: 0.8rem; }
   }`;
   let styled = false;
   // whether the phone layout turned on full screen itself; the play screen's
   // Fullscreen button's full screen stays on from one level to the next
   let ownFull = false;
+  let leaving = 0, waiting = null; // full screen about to be turned off; a tap that will turn it on
 
   // `els`: the play screen's parts, so this file can lay them out
   const enter = (root, els) => {
@@ -72,16 +85,32 @@
     els.hide.forEach((n) => n && n.classList.add("phone-hide"));
     // full screen hides the browser's own bars; only works from a tap, and not on iPhones
     const doc = document.documentElement;
-    if (!forced && doc.requestFullscreen && !document.fullscreenElement) {
-      doc.requestFullscreen().then(() => { ownFull = true; screen.orientation?.lock?.("landscape"); }).catch(() => {});
-    }
+    // Straight from one level into the next: it just stays on
+    clearTimeout(leaving);
+    stopWaiting();
+    if (forced || !doc.requestFullscreen || document.fullscreenElement) return;
+    const ask = () => doc.requestFullscreen().then(() => { ownFull = true; stopWaiting(); return screen.orientation?.lock?.("landscape"); });
+    // It didn't work (a movie came first, so the tap was too long ago)? The next tap does it.
+    // Only until it has worked once: anyone who then swipes it away wants it off.
+    waiting = () => { ask().catch(() => {}); };
+    window.addEventListener("pointerup", waiting);
+    ask().catch(() => {});
   };
+
+  const stopWaiting = () => { if (waiting) window.removeEventListener("pointerup", waiting); waiting = null; };
+  // held sideways, playing: the buttons are on top of the game
+  const sideways = () => document.body.classList.contains("phone-play") && window.innerWidth > window.innerHeight;
 
   const leave = () => {
+    stopWaiting();
     document.body.classList.remove("phone-play");
-    if (ownFull && document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    ownFull = false;
+    // (in a moment, or the next level would start while full screen is still turning off, and not get it back)
+    clearTimeout(leaving);
+    leaving = setTimeout(() => {
+      if (ownFull && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      ownFull = false;
+    }, 400);
   };
 
-  window.BDPhone = { viewWidth, enter, leave };
+  window.BDPhone = { viewWidth, enter, leave, sideways };
 })();
