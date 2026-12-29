@@ -871,3 +871,53 @@ test('The end of a world: beating a land\'s last level plays the movie once, win
   expect(await page.evaluate(() => BDCapes.worn())).toBe(null)
   expect(errors).toEqual([])
 })
+
+test('The cat friend follows you in official levels, you can talk to it, and it says bye after the last level of a group', async ({ page }, info) => {
+  test.setTimeout(60000)
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.setViewportSize({ width: 1200, height: 900 })
+  await page.goto(home)
+  await page.evaluate(() => {
+    window.BD_NO_TITLE = true
+    const physics = window.BDPlayPhysics
+    // the game on the page, not one of the menu's little level pictures being drawn
+    const games = []
+    window.BDPlayPhysics = (s, p, b) => { games.push({ s, p }); return physics(s, p, b) }
+    Object.defineProperty(window, 'testGame', { get: () => games.find((g) => g.p.canvas && g.p.canvas.isConnected) })
+    window.start = async (level) => {
+      BDGame.showPlay(level, BDGame.showMenu, false)
+      while (!(window.testGame && testGame.s.state === 'run')) await new Promise((r) => setTimeout(r, 20))
+    }
+  })
+  const talk = page.locator('.cat-talk')
+  await page.evaluate(() => start(BDGame.builtinLevels()[0]))
+  await expect(page.locator('.talk-btn')).toBeVisible()
+  await page.waitForFunction(() => testGame.s.state === 'run' && testGame.s.time > 0.3) // (nobody's steering, so it dies now and then)
+  await page.keyboard.press('t')
+  await expect(talk).toBeVisible()
+  const time = await page.evaluate(() => testGame.s.time)
+  await page.waitForTimeout(400)
+  expect(await page.evaluate(() => testGame.s.time)).toBe(time) // the game waits
+  const said = await talk.locator('p').innerText()
+  await page.screenshot({ path: info.outputPath('talk.png') })
+  await page.keyboard.press('1')
+  await expect(talk.locator('p')).not.toHaveText(said)
+  await talk.getByRole('button', { name: 'Keep playing' }).click()
+  await expect(talk).toHaveCount(0)
+  await page.waitForFunction((was) => testGame.s.time !== was, time) // and goes on
+  // bye: after level 5, not after level 1
+  const bye = page.locator('.cat-bye')
+  await page.evaluate(() => start(BDGame.builtinLevels()[0]).then(() => testGame.p.win()))
+  await page.waitForTimeout(1200)
+  await expect(bye).toHaveCount(0)
+  await page.evaluate(() => start(BDGame.builtinLevels()[4]).then(() => testGame.p.win()))
+  await expect(bye).toBeVisible()
+  await page.waitForTimeout(1500)
+  await page.screenshot({ path: info.outputPath('bye.png') })
+  await expect(bye).toHaveCount(0, { timeout: 8000 })
+  // not in your own levels
+  await page.evaluate((rows) => start({ name: 'mine', rows }), flat())
+  await expect(page.locator('.talk-btn')).toHaveCount(0)
+  expect(errors).toEqual([])
+})

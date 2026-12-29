@@ -472,6 +472,12 @@ button.tool-btn.sel {
   padding: 12px; background: rgba(13, 13, 24, 0.7); }
 .play-pause[hidden] { display: none; }
 .play-pause .overlay-msg { background: var(--panel); border-color: var(--border); }
+.cat-says { display: flex; align-items: center; gap: 16px; }
+.cat-says canvas { flex: none; image-rendering: pixelated; }
+.cat-says p { margin: 0; font-size: 1.1rem; line-height: 1.5; text-align: left; }
+.cat-answers { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.cat-answers button { margin: 0; }
+.talk-btn.talk-btn { margin: 0 26px; }
 .pause-small { font-size: 0.75rem; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; }
 .pause-help { font-size: 0.8rem; color: var(--dim); margin: 10px 0; }
 .play-pause .play-stats { justify-content: center; margin: 6px 0 10px; }

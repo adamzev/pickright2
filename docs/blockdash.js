@@ -7336,7 +7336,7 @@
       pauseBtn.textContent = on ? "▶ Resume" : "⏸ Pause";
       pauseBtn.blur();
     };
-    pauseBtn.onclick = () => setPaused(!paused, "button");
+    pauseBtn.onclick = () => { if (!stage.querySelector(".cat-talk")) setPaused(!paused, "button"); };
     resume.onclick = () => setPaused(false);
 
     if (!offPage) window.BDPhone?.enter(root, { header, panel, msgSlot, padRow, jumpBtn,
@@ -7489,6 +7489,7 @@
       }
       S.runStep++;
       S.lifeStep++;
+      P.friend?.step();
       if (S.state === "run" && !S.warp) {
         trail.push(S.player.x, S.player.y);
         if (trail.length > PET_LAG * 2) trail.splice(0, 2);
@@ -7705,6 +7706,14 @@
       if (hero === CAT_LOOK && petBase === "petCat" && window.BDMusic.playing === "meow") window.BDBadges.earn("cat");
     };
 
+    // the cat friend that follows you through a group of official levels (blockdash-catfriend.js)
+    const official = level.builtin && !offPage && !S.creative ? builtinLevels().findIndex((l) => l.statId === level.statId) : -1;
+    const catLooks = { Art, look: CAT_MOB, step: "catWalk2" };
+    P.friend = official < 0 ? null : window.BDCatFriend.forPlay(S, level, official, { ...catLooks, stage, TS, PLAYER_W, PLAYER_H,
+      pause: (on) => { paused = on; S.holding = S.moveL = S.moveR = false; } });
+    if (P.friend) padRow.appendChild(P.friend.button);
+    P.friendBye = (done) => window.BDCatFriend.bye({ ...catLooks, bg: S.bgNow || level.bg || "overworld", hero }, done);
+
     Object.assign(P, {
       bag, bossMax, canvas, chain, ctx, endlessOver, endRun, fill, fromEditor, hasEyes,
       hasPearls, hasRods, hero, jumpBtn, level, megaAt, megaEl, megaTimes, moveProps, msgSlot,
@@ -7864,6 +7873,7 @@
 
     const onKeyDown = (e) => {
       // P or Esc: pause and go on
+      if (P.friend?.key(e)) return; // talking to the cat
       if ((e.key === "p" || e.key === "P" || e.key === "Escape") && !e.repeat && S.state !== "win") {
         e.preventDefault();
         setPaused(!paused, "key");
@@ -7878,6 +7888,7 @@
       if (S.mini && P.miniKey(e.key, true)) { e.preventDefault(); return; }
       if ((e.key === "e" || e.key === "E" || e.key === "Enter") && !e.repeat && P.throwFish()) { e.preventDefault(); return; }
       if ((e.key === "s" || e.key === "S") && !e.repeat && P.swingAtGiant()) { e.preventDefault(); return; } // S for sword
+      if ((e.key === "t" || e.key === "T") && !e.repeat && P.friend?.open()) { e.preventDefault(); return; }
       if (S.creative && P.creativeKey(e)) return;
       if (e.key === " " || e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
         e.preventDefault();

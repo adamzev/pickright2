@@ -1189,6 +1189,7 @@ window.BDPlayDraw = (S, P, BD) => {
       drawGhost();
       drawKitty();
       drawTrail();
+      P.friend?.draw(ctx);
       drawPet();
     }
     if (S.state !== "dead" && !P.bare) {
