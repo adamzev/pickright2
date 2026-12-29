@@ -37,10 +37,10 @@ window.BDStory = (() => {
   const T = { sorted: 4.2, look: 5.2, walk: 7, touch: 7.8, big: 10.6, out: 11.6, boom: 12.6, hit: 13.3, land: 16.4, end: 19 };
   const INTRO = 3.4; // before all that: you walk in with your loot
   const CHEST = 6 * TS, SORTING = 8 * TS, WALL = HOUSE.x1 * TS;
-  const WORDS = [[-3, -0.4, "Home at last!", "home"], [0.2, 4, "Time to sort your loot.", "sort"], [4.4, 7, "Huh? What's wrong with that wall?", "wall"], [7.4, 8.6, "You touch it...", "touch"],
-    [8.7, 10.8, "It's getting bigger!", "bigger"], [T.boom, T.boom + 1.2, "BOOM!"], [T.land + 0.8, 18.7, "A mushroom island?!", "island"]]
-    .map(([a, b, say, clip]) => [a + INTRO, b + INTRO, say, clip]); // clip: its recording (none for BOOM!: the boom says it)
-  const SOUNDS = [[-2.25, "door"], [-0.1, "drop"], [T.boom + 0.8, "thud"], [T.sorted, "crackle"], [T.touch, "crackle"], [9.2, "crackle"], [10.2, "crackle"], [T.boom, "boom"], [T.land, "thud"],
+  const WORDS = [[-3, -0.4, "You're home at last!", "home"], [0.2, 4, "You sort your loot.", "sort"], [4.4, 6.5, "You find a wall. It's glitching!", "wall"], [6.6, T.touch, "You step closer.", "closer"], [T.touch, 8.65, "ZAP!"],
+    [8.7, 10.8, "The glitch is spreading everywhere!", "spread"], [T.boom, T.boom + 1.2, "BOOM!"], [T.land + 0.3, 18.8, "You land on a mushroom island!", "island"]]
+    .map(([a, b, say, clip]) => [a + INTRO, b + INTRO, say, clip]); // clip: its recording (none for ZAP! and BOOM!: their sounds say it)
+  const SOUNDS = [[-2.25, "door"], [-0.1, "drop"], [T.boom + 0.8, "thud"], [T.sorted, "crackle"], [T.touch, "zap"], [9.2, "crackle"], [10.2, "crackle"], [T.boom, "boom"], [T.land, "thud"],
     ...LOOT.map((_, i) => [0.95 + i * 0.5, "drop"])].map(([at, kind]) => [at + INTRO, kind]);
 
   // the mushroom island, sliding in under you: hills at both ends, sea around it
@@ -405,9 +405,9 @@ window.BDStory = (() => {
   };
 
   // A voice reads the words (his idea): recordings in docs/voice, made with Kokoro's
-  // "Bella" (Apache 2.0 license). A new or changed line needs a new recording.
+  // "Sky" (Apache 2.0 license). A new or changed line needs a new recording.
   // If one can't load, the words are still on the screen.
-  const clipOf = (clip) => `voice/story-${clip}.mp3?v=1`;
+  const clipOf = (clip) => `voice/story-${clip}.mp3?v=2`;
   const hush = () => window.BDMusic.voice(null);
   const speak = (clip) => window.BDMusic.voice(clipOf(clip));
 
