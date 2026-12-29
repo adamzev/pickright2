@@ -1011,6 +1011,37 @@ test('Phone: ◀ and ▶ are big, on opposite sides, and the boss arena is betwe
   await page.context().close()
 })
 
+test('A boss level reminds you about a sword and a shield first, only when you can do something about it', async ({ browser }) => {
+  const page = await phone(browser)
+  const open = (bag, atHome = false) => page.evaluate(([bag, atHome]) => {
+    window.BD_NO_TITLE = false
+    localStorage.blockdash_bag_v1 = JSON.stringify(bag)
+    localStorage.blockdash_sword_home = atHome ? '1' : '0'
+    if (window.testGame) testGame.p.stop()
+    BDGame.showPlay({ ...BDGame.builtinLevels()[4], name: 'boss ' + Math.random() }, BDGame.showMenu, false)
+  }, [bag, atHome])
+  const box = page.locator('.gear-ask')
+  await open({ coins: 40 }); await expect(box).toHaveCount(0)
+  await open({ coins: 500, sword: 1, shields: 1 }); await expect(box).toHaveCount(0)
+  await open({ coins: 200, sword: 1 }); await expect(box.locator('.gear-line')).toHaveText([/no shield/]) // a sword already: only the shield
+  await open({ coins: 100 }); await expect(box.locator('.gear-line')).toHaveText([/no sword/, /no shield/])
+  await page.waitForTimeout(300)
+  expect(await page.evaluate(() => testGame.s.time)).toBe(0) // the level waits
+  const card = await box.locator('.overlay-msg').boundingBox()
+  expect(card.y >= 0 && card.y + card.height <= 390).toBe(true)
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT })
+  await page.getByRole('button', { name: 'Fight anyway' }).tap()
+  await expect(box).toHaveCount(0)
+  await page.touchscreen.tap(400, 200) // skips the level's name
+  await expect.poll(() => page.evaluate(() => testGame.s.time)).toBeGreaterThan(0)
+  await open({ coins: 0, sword: 2 }, true); await page.getByRole('button', { name: 'Take my sword' }).tap()
+  await expect(box).toHaveCount(0)
+  expect(await page.evaluate(() => [localStorage.blockdash_sword_home, !!document.querySelector('#play-canvas')])).toEqual(['0', true])
+  await open({ coins: 100 }); await page.getByRole('button', { name: 'Go to the Shop' }).tap()
+  await expect(page.getByText('Stone sword', { exact: true })).toBeVisible()
+  await page.context().close()
+})
+
 test('Other ways to steer: ?tilt, ?stick and ?follow', async ({ browser }) => {
   for (const way of ['tilt', 'stick', 'follow']) {
     const page = await phone(browser, '?' + way)

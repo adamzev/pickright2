@@ -791,6 +791,13 @@ window.BDPlayBosses = (S, P, BD) => {
   };
 
   const THROW_TIME = 1.5; // the longest a throw lasts (it ends when you land)
+  // How hard its attacks come: seconds between TNT, seconds between stars, and how fast
+  // the stars fly. The three numbers are for when it's calm, hit once, and angrier still.
+  // Made easier on 2026-12-29 (it was 0.3 0.25 0.2, 1.2 1 0.8, and 7), and easier again on
+  // a phone, where thumbs are slower than keys.
+  const FIGHT = window.BDPhone?.viewWidth()
+    ? { tnt: [0.65, 0.6, 0.55], star: [2.1, 1.9, 1.7], fly: 5 }
+    : { tnt: [0.4, 0.35, 0.3], star: [1.5, 1.3, 1.1], fly: 6 };
   const updateBoss = (dt) => {
     if (S.boss.galaxy) return updateGalaxy(dt);
     if (S.boss.glitch) return updateGlitch(dt);
@@ -855,17 +862,17 @@ window.BDPlayBosses = (S, P, BD) => {
       // five, so a sword's shorter fight still reaches its fastest.
       const anger = Math.round((1 - b.hp / bossMax) * (BOSS_HP - 1));
       if (b.stage === 0) {
-        b.spawnT = [0.3, 0.25, 0.2][anger] || 0.2;
+        b.spawnT = FIGHT.tnt[Math.min(anger, 2)];
         // nearly half are aimed right at you, so you have to keep moving
         const x = Math.random() < 0.45 ? S.player.x - 0.15 : Math.random() * (BOSS_X - 1);
         b.rain.push({ x: clamp(x, 0, BOSS_X - 1), y: -1 });
       } else if (b.stage === 2) {
-        b.spawnT = [1.2, 1, 0.8][anger] || 0.8;
+        b.spawnT = FIGHT.star[Math.min(anger, 2)];
         const mx = b.x + 21.5 * BOSS_PX, my = BOSS_TOP + 21 * BOSS_PX;
         const a = Math.atan2(S.player.y + PLAYER_H / 2 - my, S.player.x + PLAYER_W / 2 - mx);
         // Unlike a Shooter block's stars these fly straight at where you were:
         // in a small arena there's no outrunning ones that steer.
-        S.bullets.push({ x: mx, y: my, a, life: BULLET_LIFE, fromX: -9, fromY: -9, straight: true });
+        S.bullets.push({ x: mx, y: my, a, life: BULLET_LIFE, fromX: -9, fromY: -9, straight: true, v: FIGHT.fly });
       }
     }
     return false;

@@ -99,7 +99,7 @@ window.BDPlayHazards = (S, P, BD) => {
       while (diff < -Math.PI) diff += Math.PI * 2;
       const slow = b.straight ? 1 : S.shotMul || 1; // Easy: slower stars, same curves
       if (!b.straight) b.a += clamp(diff, -BULLET_TURN * slow * dt, BULLET_TURN * slow * dt);
-      const sp = b.ender ? ENDER_BULLET_SPEED : b.straight ? BOSS_SHOT_SPEED : BULLET_SPEED * slow;
+      const sp = b.ender ? ENDER_BULLET_SPEED : b.straight ? b.v || BOSS_SHOT_SPEED : BULLET_SPEED * slow;
       b.x += Math.cos(b.a) * sp * dt;
       b.y += Math.sin(b.a) * sp * dt;
       b.life -= dt;

@@ -481,6 +481,8 @@ button.tool-btn.sel {
 .play-pause { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center;
   padding: 12px; background: rgba(13, 13, 24, 0.7); }
 .play-pause[hidden] { display: none; }
+.gear-line { display: flex; align-items: center; gap: 12px; margin: 8px auto; max-width: 440px; text-align: left; }
+.gear-line canvas { image-rendering: pixelated; flex: none; width: 40px; height: 40px; }
 .play-pause .overlay-msg { background: var(--panel); border-color: var(--border); }
 .cat-says { display: flex; align-items: center; gap: 16px; }
 .cat-says canvas { flex: none; image-rendering: pixelated; }

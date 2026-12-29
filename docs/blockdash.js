@@ -7110,6 +7110,7 @@
   // `chain` links a level to the ones after it: { i, count, carried, playNext }.
   // Absent when a level is played on its own (from the editor's Test button).
   // fromEditor: true, or { mode } to test in that mode (also how the robot picks one).
+  const gearAsked = new Set(); // boss levels that have asked about your sword (askGear)
   const showPlay = (level, onExit, fromEditor, chain) => {
     // S: this play's changing values, shared with the play files.
     // P: functions and fixed values shared between them.
@@ -7350,7 +7351,45 @@
     pauseCard.appendChild(window.BDEffects.button());
     pauseBox.appendChild(pauseCard);
     stage.appendChild(pauseBox);
+    // Going to the TNT Mech without a sword or a shield: ask before the level starts, when
+    // leaving for the Shop doesn't lose anything. Only when there's something to do about it (a
+    // sword left at home, or enough coins), and once for each level until the page is loaded again.
+    let gearBox = null;
+    const askGear = () => {
+      if (window.BD_NO_TITLE || offPage || fromEditor || S.creative || level.glitch || !has("G")) return;
+      const home = !sword && !!bag.sword, noShield = !bag.shields && !galaxyWon();
+      const buySword = !bag.sword && bag.coins >= SWORDS[1].cost, buyShield = noShield && bag.coins >= SHIELD_COST;
+      if (!(home || buySword || buyShield) || gearAsked.has(level.name)) return;
+      gearAsked.add(level.name);
+      gearBox = el("div", "play-pause gear-ask");
+      const card = el("div", "overlay-msg"), row = el("div", "row");
+      const line = (key, text) => {
+        const l = el("div", "gear-line"), pic = el("canvas");
+        pic.width = pic.height = 48;
+        drawTile(pic.getContext("2d"), key, 0, 0, 48, 0, false);
+        l.append(pic, el("span", null, text));
+        card.append(l);
+      };
+      card.append(el("div", "big", "There's a boss in this level!"));
+      if (home) line(SWORDS[bag.sword].key, "Your sword is at home. A sword means fewer stomps.");
+      else if (!sword) line(SWORDS[1].key, "You have no sword. A sword means fewer stomps.");
+      if (noShield) line("shield", "You have no shield. A shield saves you from one hit.");
+      row.style.justifyContent = "center";
+      const button = (cls, text, click) => { const b = el("button", cls, text); b.onclick = click; row.append(b); };
+      if (home) button("green", "Take my sword", () => {
+        stop();
+        setSwordAtHome(false);
+        showPlay(level, onExit, fromEditor, chain); // the same level again, with it
+      });
+      if (buySword || buyShield) button(home ? "" : "green", "🛒 Go to the Shop", () => { stop(); showTab("shop"); });
+      button("", "Fight anyway", () => { gearBox.remove(); gearBox = null; paused = false; });
+      card.append(row);
+      gearBox.appendChild(card);
+      stage.appendChild(gearBox);
+      paused = true;
+    };
     const setPaused = (on, how) => {
+      if (gearBox) return; // it's waiting for an answer already
       if (on) window.BDStats?.tap("pause", how || "button");
       paused = on;
       pauseBox.hidden = !on;
@@ -8061,6 +8100,8 @@
       chain.review.canvas = out;
       return;
     }
+    askGear();
+    if (gearBox) render(); // the level, waiting behind the question
     loop(performance.now());
   };
 
