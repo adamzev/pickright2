@@ -701,7 +701,6 @@ test('World map: the box moves into More, a land opens, you pick its levels, and
   await expect(page.locator('.planet')).toBeDisabled()
   await page.screenshot({ path: info.outputPath('planets-next.png') })
   await page.getByRole('button', { name: 'World before' }).click()
-  await expect(page.locator('.chunky-pick')).toHaveCount(1) // (only on localhost)
   await page.getByRole('button', { name: 'Go to Dashlandia' }).click()
   await page.waitForTimeout(300)
   await page.screenshot({ path: info.outputPath('world.png') })

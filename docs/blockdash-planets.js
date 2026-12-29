@@ -20,13 +20,7 @@ window.BDPlanets = (BD) => {
   ];
   const N = 20, D = 6, B = 16; // blocks across the front, blocks deep, a block in pixels
   let now = 0;
-  // How chunky the slanted edges are: the size of each step, in pixels. A whole block is the
-  // chunkiest; tiny steps look like a Minecraft block. He's choosing with a slider, which only
-  // shows on this computer, or with ?chunky in the address.
-  const STEPS = [16, 8, 4, 2, 1], CHUNKY = "blockdash_planet_chunky";
-  const choosing = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) || new URLSearchParams(location.search).has("chunky");
-  let chunky = 0;
-  if (choosing) try { chunky = Math.max(0, Math.min(STEPS.length - 1, Math.round(+localStorage.getItem(CHUNKY)) || 0)); } catch (e) { /* the usual */ }
+  const STEP = 1; // how big the steps on the slanted edges are, in pixels: he picked the smoothest, like a Minecraft block
 
   const inside = (pts, x, y) => {
     let yes = false;
@@ -69,7 +63,7 @@ window.BDPlanets = (BD) => {
       block(right, "side", mid(d, D), mid(i, N), d, i, "rgba(8, 10, 40, 0.42)", d + 90);
     }
     // slant them: each strip of the top moves along a step more than the one in front, and each strip of the side up a step more
-    const step = STEPS[chunky], deep = D * B, wide = N * B;
+    const step = STEP, deep = D * B, wide = N * B;
     for (let k = 0; k * step < deep; k++) {
       const y = deep - (k + 1) * step;
       g.drawImage(top.canvas, 0, y, wide, step, (k + 1) * step, y, wide, step);
@@ -115,24 +109,11 @@ window.BDPlanets = (BD) => {
     };
     const before = arrow(-1, "World before"), after = arrow(1, "Next world");
     page.addEventListener("keydown", (e) => {
-      if (e.target.tagName === "INPUT") return; // the slider
       const b = { ArrowLeft: before, ArrowRight: after }[e.key];
       if (b) { e.preventDefault(); b.click(); }
     });
     row.append(before, planet, after);
     page.append(name, row, hint);
-    if (choosing) {
-      const pick = el("label", "chunky-pick"), slider = el("input");
-      Object.assign(slider, { type: "range", min: 0, max: STEPS.length - 1, step: 1, value: chunky });
-      slider.setAttribute("aria-label", "How chunky the planet's edges are");
-      slider.oninput = () => {
-        chunky = +slider.value;
-        try { localStorage.setItem(CHUNKY, chunky); } catch (e) { /* just for now, then */ }
-        planet.replaceChildren(drawCube(WORLDS[now]));
-      };
-      pick.append(el("span", null, "Chunky"), slider, el("span", null, "Smooth"));
-      page.append(pick);
-    }
     fill();
     root.append(page);
   };
