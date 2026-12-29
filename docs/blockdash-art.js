@@ -3892,6 +3892,16 @@ window.BDArt = (() => {
     rect(c, 0, S - 1, S, 1, "#5d6472");
   });
 
+  // Soft spike: his Spike in lighter colours. A stand-in until he draws his own.
+  const softSpike = mk(S, S, (c) => {
+    for (let y = 1; y < S; y++) {
+      const half = Math.ceil(y / 2);
+      rect(c, 8 - half, y, half, 1, "#fff0f5");
+      rect(c, 8, y, half, 1, "#f6bdd2");
+    }
+    rect(c, 0, S - 1, S, 1, "#e08fae");
+  });
+
   // Editor-only markers (Dialog, Stop, Free move). Like Hidden TNT they aren't
   // drawn in play, so each is a symbol inside a dashed frame of its own colour.
   const marker = (col, paint) => mk(S, S, (c) => {
@@ -4513,6 +4523,7 @@ window.BDArt = (() => {
     "\u01ac": upLiftShort,
     "\u01ad": bgChange,
     "\u0211": lagMark,
+    "\u0260": softSpike,
     "\u0225": coolFallMark,
     "\u0226": newAreaMark,
     "\u01ae": miniGame,
@@ -4762,6 +4773,7 @@ window.BDArt = (() => {
     { key: "\u01ab", label: "Up elevator" },
     { key: "\u01ac", label: "Up elevator (short)" },
     { key: "\u01ad", label: "Background change" },
+    { key: "\u0260", label: "Soft spike" },
     { key: "\u0225", label: "Cool fall" },
     { key: "\u0226", label: "New area" },
     { key: "\u01ae", label: "Mini game" },

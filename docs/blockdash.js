@@ -108,6 +108,7 @@
     "\u01ac": { name: "Up elevator (short)", solid: true },
     "\u01ad": { name: "Background change", hidden: true },
     "\u0211": { name: "Lag", hidden: true },
+    "\u0260": { name: "Soft spike" }, // throws you back instead of hurting you
     "\u0225": { name: "Cool fall", hidden: true },
     "\u0226": { name: "New area", hidden: true }, // says the area's name on an unlock screen (blockdash-areas.js)
     "\u0221": { name: "Glitchy link" }, // click it and you're in the code (blockdash-play-code.js)
@@ -327,6 +328,10 @@
   const NEW_AREA = "\u0226";
   // the blocks you type words on, and what they say until you do
   const WORDS = { K: "Hello!", [NEW_AREA]: "Secret place" };
+  // Soft spike (his idea): a lighter Spike that doesn't hurt. It squishes and
+  // throws you back a few blocks, so you can try the jump again.
+  const SOFT_SPIKE = "\u0260";
+  const SOFT_UP = 20, SOFT_BACK = 9; // how hard it throws you, up and back, in blocks a second
   const GLITCH_END = "\u01ef";
   // The Sift: the Deep Dark portal takes you to the level's Sift dimension; its
   // Sift portal brings you back, just past the Deep Dark portal. Souls float
@@ -500,7 +505,7 @@
     beach: ["🏖 Beach", [SAND, SANDSTONE, CACTUS, MAGMA, WATER]],
     ice: ["🧊 Ice", [ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE]],
     // the newest blocks: when new ones are added, put them here and take the oldest out
-    new: ["🆕 New", [NEW_AREA, COOL_FALL, SCREEN, CODE_SCREEN, ...LIMINAL, ...LIMINAL_DECOR, LINK, CUTSCENE, LAG, CODE0, POTION, GROW_POTION, FLY_CAT]],
+    new: ["🆕 New", [SOFT_SPIKE, NEW_AREA, COOL_FALL, SCREEN, CODE_SCREEN, ...LIMINAL, ...LIMINAL_DECOR, LINK, CUTSCENE, LAG, CODE0, POTION, GROW_POTION, FLY_CAT]],
   };
   // Texture packs (his idea): each theme is a pack you tick to get its blocks.
   // Everything else is the Default pack, always there. So are these, which
@@ -559,7 +564,7 @@
   const MINE = "*"; // the one palette button that stands for all of them
   const MEGA_PICK = "~"; // likewise, the palette button that opens the mega blocks
 
-  const PALETTE = ["g", "s", "p", "n", "k", "e", "m", "t", "T", "h", "A", "L", "U", "D", "F", "S", "Z",
+  const PALETTE = ["g", "s", "p", "n", "k", "e", "m", "t", "T", "h", "A", SOFT_SPIKE, "L", "U", "D", "F", "S", "Z",
     "W", "Y", "V", "Q", "N", "I", "C", "d", "+", "$", "@", "r", "9", "o", "H", "R", "b", "%", "w", "f", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "E", "G", "J", "B", IRON, GLITCH_STONE, GLITCH_IRON, WATER, CRASH, CODE0, GLITCH_END, DEEP_PORTAL, SIFT_PORTAL, ...SIFT_BLOCKS, SOUL, TELEPORT, ELEVATOR, LIFT, ELEV_DOOR, UP_DOOR, UP_LIFT, UP_LIFT_SHORT, BG_CHANGE, COOL_FALL, NEW_AREA, MINIGAME, CAT_BED, SCRATCH_POST, WALL_JUMP, NINE_LIVES, FISH, YARN, CAT_LEAVES, BOX, CATNIP, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, ...SHINY_BLOCKS, CAT_DOOR, ...TREE_PARTS, VOID, HARM_VOID, FAN, CASTLE_WALL, BATTLEMENTS, ...CONCRETES, CHEST, PLAT_SIDE, PLAT_UPDOWN, FLIP, COBWEB, SAND, SANDSTONE, MAGMA, CACTUS, ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE, ...LIMINAL, REINFORCED, "\u01fb", SCULK, SCULK_SENSOR, APPLE_DETECTOR, GOLD_APPLE, PISTON, RED_ENERGY, ...CRITTERS, FLY_CAT, POTION, GROW_POTION, PUSH, SHOVE, ENTER, ...WIRES, BUTTON, LEVER, LAMP, ZOMBIE_TRAP, ...DECOR, ...DOORS, KEY, "P", ERASER];
 
   // The boss arena is drawn in the same editor as the level, with a slightly
@@ -5621,7 +5626,7 @@
     const ITEMS = ["d", "b", "w", POTION, GROW_POTION, "f", "r", "o", "9", "$", "+", "@", "%", KEY, FISH, YARN, CATNIP, WALL_JUMP, NINE_LIVES, CHEST, GOLD_APPLE];
     const MACHINES = [ELEVATOR, LIFT, ELEV_DOOR, UP_LIFT, UP_LIFT_SHORT, UP_DOOR, PUSH, SHOVE, ...WIRES, BUTTON, LEVER, LAMP,
       PLAT_SIDE, PLAT_UPDOWN, TELEPORT, ...DOORS, "I", "m", "0", CAT_BED, SCRATCH_POST, CAT_LEAVES, "\u01c6", "\u01ca", "\u01cb", APPLE_DETECTOR, PISTON, RED_ENERGY];
-    const SPECIAL = ["P", "E", "C", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "G", "R", "H", "J", BG_CHANGE, COOL_FALL, NEW_AREA, MINIGAME, BOX, CAT_DOOR, ZOMBIE_TRAP, ENTER, FAN, CRASH, GLITCH_END, ESSENCE, DEEP_PORTAL, SIFT_PORTAL, SCULK_SENSOR, CODE0];
+    const SPECIAL = [SOFT_SPIKE, "P", "E", "C", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "G", "R", "H", "J", BG_CHANGE, COOL_FALL, NEW_AREA, MINIGAME, BOX, CAT_DOOR, ZOMBIE_TRAP, ENTER, FAN, CRASH, GLITCH_END, ESSENCE, DEEP_PORTAL, SIFT_PORTAL, SCULK_SENSOR, CODE0];
     // Texture packs: tick one to get its blocks (THEMES and PACKS are up top)
     const PACKS_KEY = "blockdash_packs"; // the ticked ones, for every level
     let packsOn = [];
@@ -6935,7 +6940,7 @@
     BOSS_STAGE, BOSS_TOP, BOSS_X, BOUNCE_V, BOX, BOX_OPEN, boxArenaGrid, builtinLevels,
     BULLET_LIFE, BULLET_SPEED, BULLET_TURN, BUTTON, BUTTON_ON, CARDBOARD, CASTLE_WALL,
     CAT_BED, CAT_BED_BOUNCE, CAT_DOOR, CAT_LOOK, CAT_MOB, CAT_MOBS, CAT_SPEED, CATNIP, FISH, FLY_CAT, GROW_POTION, POTION, TINY_BG, TINY_PX,
-    BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA,
+    BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, SOFT_SPIKE, SOFT_UP, SOFT_BACK,
     CHASE_SPEED, CHEST, CHEST_OPEN, clamp, CLIMB_V, CLIMBABLE, COBWEB, COIN_VALUE, CONCRETES,
     COYOTE, CRASH, crashArenaGrid, crashBgOf, CRITTERS, CUT_END, dailyLevelDone, dailyNote,
     dayKey, DEEP_PORTAL, DOOR_REACH, DOOR_SWING, drawBackLayer, drawFrontLayer, drawCone, drawExplosion,
@@ -7584,6 +7589,7 @@
       jumpBtn.disabled = false;
       S.knock = 0;
       S.thrown = 0;
+      S.soft = null; // the Soft spike that just threw you
       S.boss = null;
       if (S.inBoss) startBoss();
       if (hero === CAT_LOOK && petBase === "petCat" && window.BDMusic.playing === "meow") window.BDBadges.earn("cat");
@@ -7936,5 +7942,7 @@
   const asked = new URLSearchParams(location.search);
   if (!editMode && asked.has("gallery") && window.BDShare && window.BDShare.on()) menuTab = "shared";
   if (editMode && asked.has("sync")) requestAnimationFrame(() => root.querySelector(".sync-panel")?.scrollIntoView());
+  // blockdash.html?learn opens the "Learn to play" pack, while it's being made
+  if (asked.has("learn") && window.BDLearn) requestAnimationFrame(() => playSeries(window.BDLearn, 0, 0, () => showMenu()));
   showMenu();
 })();

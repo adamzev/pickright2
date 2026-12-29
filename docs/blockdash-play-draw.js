@@ -837,6 +837,14 @@ window.BDPlayDraw = (S, P, BD) => {
             // turned to face the way it pushes
             const dir = ch === BD.PISTON ? window.BDPistons.dirOf(P.notes || {}, x, y) : window.BDPistons.headDir(S.grid, P.notes || {}, x, y, BD.PISTON);
             window.BDPistons.drawTurned(ctx, dir, (x - S.camX) * TS, y * TS, TS, (px, py) => drawTile(ctx, key, px, py, TS, S.time, false));
+          } else if (S.soft && S.soft.x === x && S.soft.y === y) {
+            // a Soft spike that just threw you: squished flat, then springing back up
+            const k = S.time - S.soft.t, tall = calm() ? 0.6 : k < 0.08 ? 0.35 : 1 + 0.35 * Math.sin(k * 30) * Math.max(0, 1 - k * 2.5);
+            ctx.save();
+            ctx.translate((x - S.camX) * TS, (y + 1) * TS);
+            ctx.scale(1, tall);
+            drawTile(ctx, key, 0, -TS, TS, S.time, false);
+            ctx.restore();
           } else {
             drawTile(ctx, key, (x - S.camX) * TS, y * TS, TS, S.time,
               y > 0 && isSolid(S.grid[y - 1][x]));
@@ -1191,8 +1199,8 @@ window.BDPlayDraw = (S, P, BD) => {
     const under = canvas.height * 0.42 + (lines.length / 2) * size * 1.5 + 52;
     // the keys to tell about: one line for the ones you press, one each for the ones you hold
     const tell = newKeys.filter((k) => !S.creative || k.id === "jump"), press = tell.filter((k) => !k.hold);
-    const rows = [...(press.length ? [{ does: press.map((k) => k.does).join(" OR ") }] : []), ...tell.filter((k) => k.hold)];
-    rows.forEach((r, i) => drawPress(W / 2, under + i * 66, r.does, r.hold));
+    const rows = level.tell ? level.tell : [...(press.length ? [{ does: press.map((k) => k.does).join(" OR ") }] : []), ...tell.filter((k) => k.hold)];
+    rows.forEach((r, i) => drawPress(W / 2, under + i * 66, r.does, r.hold, r.key));
     told(tell);
     ctx.restore();
   };
@@ -1225,8 +1233,8 @@ window.BDPlayDraw = (S, P, BD) => {
   const HAND = ["...##......", "...##......", "...##......", "...####....", "...######..", ".#.#######.",
     ".#########.", "..########.", "..########.", "...######..", "...######.."];
   // The Space key (or the hand) and "to jump", say. cx, y: its middle
-  const drawPress = (cx, y, what, hold) => {
-    const words = (touch ? (hold ? "HOLD TO " : "TAP TO ") : "TO ") + what, key = hold ? "HOLD SPACE" : "SPACE", u = 4, gap = 16;
+  const drawPress = (cx, y, what, hold, keyWords) => {
+    const words = (touch ? (hold ? "HOLD TO " : "TAP TO ") : "TO ") + what, key = keyWords || (hold ? "HOLD SPACE" : "SPACE"), u = 4, gap = 16;
     ctx.font = '20px "Press Start 2P", ui-monospace, monospace';
     ctx.textBaseline = "middle";
     const keyW = Math.ceil(ctx.measureText(key).width) + 36, picW = touch ? HAND[0].length * u : keyW;

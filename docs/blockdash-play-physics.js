@@ -9,7 +9,7 @@ window.BDPlayPhysics = (S, P, BD) => {
   const BIG_FALL = 3; // blocks you fall before the Cool fall starts
   const SPACE_FLY_V = 6; // how fast you float up or down in Meteor dodge
   const {
-    AIR, baseOf, BG_CHANGE, COOL_FALL, NEW_AREA, BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
+    AIR, baseOf, BG_CHANGE, COOL_FALL, NEW_AREA, BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, SOFT_SPIKE, SOFT_UP, SOFT_BACK, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
     CAT_BED_BOUNCE, CAT_DOOR, CATNIP, CHEST, CHEST_OPEN, clamp, CLIMB_V, CLIMBABLE, COBWEB,
     COIN_VALUE, COYOTE, FISH, LAG, LAG_DEFAULT, CODE0, CRASH, dailyNote, DEEP_PORTAL, DOOR_REACH, EFFECT_TIME, ELEV_DOOR,
     ELEVATOR, FLIP, FLY_THRUST, FLY_UP_V, GLIDE_FALL, GLITCH_END, GLITCH_STONE, GOLD_APPLE,
@@ -151,6 +151,20 @@ window.BDPlayPhysics = (S, P, BD) => {
       S.player.vy = Math.max(S.player.vy, -HOP_V);
       S.hop = null;
     }
+  };
+  // A Soft spike throws you up and back the way you came, with no steering until
+  // you land. Jump is let go for you, so you land running, ready to press again.
+  const softThrow = (x, y) => {
+    const right = S.free && S.player.x + PLAYER_W / 2 > x + 0.5;
+    S.soft = { x, y, t: S.time, v: right ? -SOFT_BACK : SOFT_BACK };
+    S.thrown = 1.5;
+    S.player.vy = -SOFT_UP;
+    S.player.onGround = false;
+    S.coyote = S.buffer = 0;
+    S.hop = null;
+    S.holding = false;
+    window.BDMusic.sfx("boing");
+    sparkle(x + 0.5, y + 0.3, ["#ffe3ee", "#ffffff"]);
   };
   const doJump = () => {
     if (S.state !== "run" || S.stopT > 0 || S.thrown > 0) return;
@@ -304,8 +318,9 @@ window.BDPlayPhysics = (S, P, BD) => {
     else if (S.thrown > 0) { // the boss threw you off its head: no steering until you land
       S.thrown -= dt;
       if (S.player.onGround) S.thrown = 0;
-      else S.player.x -= THROW_SPEED * dt;
+      else S.player.x -= (S.soft ? S.soft.v : THROW_SPEED) * dt;
     } else if (!onElevator) S.player.x += dir * speed * dt;
+    if (!(S.thrown > 0)) S.soft = null;
     if (S.knock) {
       // the shove from stomping the boss, fading out over about half a second
       S.player.x += S.knock * dt;
@@ -346,7 +361,8 @@ window.BDPlayPhysics = (S, P, BD) => {
           S.wallT = WALL_GRACE;
           S.wallSide = 1;
           if (S.player.vy > WALL_SLIDE) S.player.vy = WALL_SLIDE;
-        } else if (!S.free) { die(); return; } // ran straight into a wall — only deadly when you can't stop yourself
+        } else if (!S.free && S.grid[hitRow][rightCol - 1] === SOFT_SPIKE) softThrow(rightCol - 1, hitRow); // a wall with a Soft spike on it is soft too
+        else if (!S.free) { die(); return; } // ran straight into a wall — only deadly when you can't stop yourself
       }
     }
     if (S.player.x < oldX) {
@@ -598,6 +614,11 @@ window.BDPlayPhysics = (S, P, BD) => {
         if (ch === "8") { boom("megaboom"); return; }
         if (isHiddenTnt(ch)) { boom(); return; }
         if (ch === "A" || ch === CACTUS || ch === ICE_CRYSTAL) { die("poof"); return; }
+        if (ch === SOFT_SPIKE) {
+          if (S.soft && S.time - S.soft.t < 0.2) continue;
+          softThrow(x, y);
+          continue;
+        }
         if (ch === HARM_VOID) { die("delete"); return; }
         if (CLIMBABLE.includes(ch) && S.climb == null) { S.climb = x; S.rot = 0; }
         if (ch === WALL_JUMP) {
