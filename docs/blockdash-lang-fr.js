@@ -27,7 +27,7 @@ window.BDLang?.add("fr", {
     "Levels": "Niveaux",
     "Search levels": "Chercher un niveau",
     "Start": "Jouer",
-    "Skip to level": "Aller à ce niveau",
+    "Skip to level": "Y aller",
     "Locked": "Verrouillé",
     "Beat levels {n} to {n} to open levels {n} to {n}": "Réussis les niveaux {1} à {2} pour ouvrir les niveaux {3} à {4}",
     "Finish one level and it leads straight into the next. Diamonds add up across the whole run.": "Quand tu termines un niveau, tu passes directement au suivant. Les diamants s'additionnent pendant toute la partie.",
