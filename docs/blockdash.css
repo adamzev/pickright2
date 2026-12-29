@@ -805,3 +805,7 @@ html:lang(ja) :is(button, .btn, .name, h2) { word-break: keep-all; overflow-wrap
 .lang-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
 /* Spanish words are longer: a bit smaller, so the tabs stay on one row */
 @media (min-width: 900px) { html:lang(es) .menu-tabs button { font-size: 0.57rem; padding: 14px 5px; } }
+/* trying out how hops feel, on localhost only (blockdash-hops.js) */
+.hop-switch { margin-top: 8px; text-align: center; }
+.hop-switch .row { justify-content: center; align-items: center; flex-wrap: wrap; margin: 0 0 6px; }
+.hop-switch p { margin: 0 0 2px; font-size: 14px; }

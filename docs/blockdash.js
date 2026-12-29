@@ -7200,6 +7200,8 @@
     padRow.append(leftBtn, jumpBtn, boostBtn, rightBtn);
     panel.appendChild(padRow);
     playWrap.appendChild(panel);
+    const hops = !offPage && window.BDFeatures.on("miniJump") && window.BDHops.bar(); // (only on this computer, to try out how hops feel)
+    if (hops) playWrap.appendChild(hops);
 
     // ⏸ the Pause menu: how to play, your and everyone's tries, the ghost, leaving
     let paused = false;

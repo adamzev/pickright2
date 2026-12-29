@@ -143,13 +143,15 @@ window.BDPlayPhysics = (S, P, BD) => {
   // you only do a little hop. It always clears one block. Hold for a full jump.
   // S.hop is the speed this jump should have now: if anything else has changed
   // it (a slime, wings, a web), it isn't a plain jump any more and is left alone.
-  const HOP_MIN = 0.8, HOP_V = 8; // blocks you always go up first, then the most speed left
+  // How it feels is in blockdash-hops.js while Adam and Theo try some out ("now" is
+  // the game as it was: always up 0.8 blocks first, then at most 8 blocks a second).
   const cutHop = () => {
     if (S.hop == null) return;
     if (S.hop !== S.player.vy) S.hop = null;
-    else if (!S.holding && S.hopY - S.player.y >= HOP_MIN) {
-      S.player.vy = Math.max(S.player.vy, -HOP_V);
-      S.hop = null;
+    else if (!S.holding) {
+      const cut = window.BDHops.letGo(S.time - S.hopAt, S.hopY - S.player.y, -S.player.vy, GRAVITY, !S.hopLet);
+      S.hopLet = true;
+      if (cut) { S.player.vy = -cut.v; S.hop = null; }
     }
   };
   // A Soft spike throws you up and back the way you came, with no steering until
@@ -192,6 +194,8 @@ window.BDPlayPhysics = (S, P, BD) => {
       S.player.vy = -JUMP_V * (S.nipT > 0 ? NIP_JUMP : 1); // catnip: mega jumps
       S.hop = P.miniJump ? S.player.vy : null;
       S.hopY = S.player.y;
+      S.hopAt = S.time;
+      S.hopLet = false; // has jump been let go yet?
       S.player.onGround = false;
       S.coyote = 0;
       S.buffer = 0;
