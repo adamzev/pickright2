@@ -309,29 +309,49 @@ window.BDPlayDraw = (S, P, BD) => {
     const k = kitty, dt = clamp(S.time - k.t, 0, 0.05);
     k.t = S.time;
     k.runT = S.runT;
-    // it waits where you can see it: at its spot, or running just ahead of you
-    const wait = Math.min(spots[k.i], S.camX + canvas.width / TS - 3);
+    // plain flat ground under it, and nothing in the way
+    const clear = (x) => {
+      for (let c = Math.floor(x - 0.2); c <= Math.floor(x + 1.2); c++) {
+        if (S.grid[feet] && (!isSolid(S.grid[feet][c]) || S.grid[feet - 1][c] !== AIR)) return false;
+      }
+      return true;
+    };
+    // it waits where you can see it: at its spot, or on the last safe ground in view
+    const edge = S.camX + canvas.width / TS;
+    let wait = Math.min(spots[k.i], edge - 3);
+    for (let n = 0; n < 40 && !clear(wait); n++) wait -= 0.25;
     if (k.x === undefined) k.x = wait;
+    // thrown back? It stays where it is, unless that leaves it off the screen
+    if (wait < k.x && (S.soft || k.x < edge - 1)) wait = k.x;
     if (S.soft && S.soft.t !== k.soft) { k.soft = S.soft.t; k.misses++; }
     const there = k.x >= spots[k.i];
-    if (k.cheer > 0) {
-      k.cheer -= dt;
-      if (k.cheer <= 0 && k.i < spots.length - 1) k.i++;
+    if (k.leap) {
+      // over a hole or a spike in one jump, always down onto safe ground
+      const l = k.leap;
+      l.t = Math.min(1, l.t + dt / l.time);
+      k.x = l.from + (l.to - l.from) * l.t;
+      k.lift = 4 * l.high * l.t * (1 - l.t);
+      if (l.t === 1) { k.leap = null; k.lift = 0; }
+    } else if (k.cheer > 0) {
+      k.cheer = Math.max(0, k.cheer - dt);
+      if (!k.cheer && k.i < spots.length - 1) k.i++;
     } else if (there && !k.done && px > spots[k.i] - 2.5 && !S.soft && S.state !== "dead") {
       k.cheer = KITTY_CHEER;
       k.misses = 0;
       k.done = k.i === spots.length - 1; // the last one stays by the portal
       for (let n = 0; n < 4; n++) k.hearts.push({ x: k.x + (n - 1.5) * 0.45, t: -n * 0.12 });
       window.BDMusic.sfx("cat");
-    } else if (!there || wait < k.x) k.x += clamp(wait - k.x, -KITTY_RUN * dt, KITTY_RUN * dt);
-    // running, it leaps anything that isn't plain flat ground
-    let up = 0;
-    if (!there) {
-      for (let x = Math.floor(k.x - 1); x <= Math.floor(k.x + 2); x++) {
-        if (S.grid[feet] && (!isSolid(S.grid[feet][x]) || S.grid[feet - 1][x] !== AIR)) up = 1.7;
+    } else if (wait !== k.x) {
+      const x = k.x + clamp(wait - k.x, -KITTY_RUN * dt, KITTY_RUN * dt);
+      if (clear(x) || !clear(k.x)) k.x = x;
+      else {
+        // something's in the way: leap to the first safe ground past it
+        const dir = Math.sign(wait - k.x);
+        let to = x;
+        while (!clear(to) && Math.abs(to - k.x) < 12) to += dir * 0.25;
+        k.leap = { from: k.x, to, t: 0, time: Math.max(0.18, Math.abs(to - k.x) / 20), high: 1.8 };
       }
     }
-    k.lift += (up - k.lift) * Math.min(1, dt * 14);
     const hop = calm() ? 0 : k.cheer > 0 ? Math.abs(Math.sin((KITTY_CHEER - k.cheer) * 8.6)) * 0.9 : there ? Math.max(0, Math.sin(S.time * 5)) * 0.18 : 0;
     const h = TS * 0.8, w = (h * sp.width) / sp.height;
     ctx.save();
