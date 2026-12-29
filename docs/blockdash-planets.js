@@ -20,6 +20,13 @@ window.BDPlanets = (BD) => {
   ];
   const N = 20, D = 6, B = 16; // blocks across the front, blocks deep, a block in pixels
   let now = 0;
+  // How chunky the slanted edges are: the size of each step, in pixels. A whole block is the
+  // chunkiest; tiny steps look like a Minecraft block. He's choosing with a slider, which only
+  // shows on this computer, or with ?chunky in the address.
+  const STEPS = [16, 8, 4, 2, 1], CHUNKY = "blockdash_planet_chunky";
+  const choosing = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) || new URLSearchParams(location.search).has("chunky");
+  let chunky = 0;
+  if (choosing) try { chunky = Math.max(0, Math.min(STEPS.length - 1, Math.round(+localStorage.getItem(CHUNKY)) || 0)); } catch (e) { /* the usual */ }
 
   const inside = (pts, x, y) => {
     let yes = false;
@@ -37,7 +44,10 @@ window.BDPlanets = (BD) => {
     const g = c.getContext("2d");
     g.imageSmoothingEnabled = false;
     const land = (side, u, v) => !!w.lands && w.lands[side].some((s) => inside(s, u, v));
-    const block = (side, u, v, x, y, shade, n) => {
+    // the top and the side are drawn flat first, then slanted
+    const flat = (w, h) => { const f = el("canvas"); f.width = w * B; f.height = h * B; const p = f.getContext("2d"); p.imageSmoothingEnabled = false; return p; };
+    const top = flat(N, D), right = flat(D, N);
+    const block = (g, side, u, v, x, y, shade, n) => {
       const px = x * B, py = y * B;
       if (!w.lands) g.drawImage(Art.SPRITES.s, px, py, B, B);
       else if (land(side, u, v)) { // from above, so only the green top of his grass block
@@ -53,10 +63,17 @@ window.BDPlanets = (BD) => {
       if (shade) { g.fillStyle = shade; g.fillRect(px, py, B, B); }
     };
     const mid = (i, n) => (i + 0.5) / n;
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) block("front", mid(x, N), mid(y, N), x, y + D, "", x);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) block(g, "front", mid(x, N), mid(y, N), x, y + D, "", x);
     for (let d = 0; d < D; d++) for (let i = 0; i < N; i++) {
-      block("top", mid(i, N), mid(d, D), i + d + 1, D - 1 - d, "rgba(255, 255, 255, 0.2)", i + 50);
-      block("side", mid(d, D), mid(i, N), N + d, D - 1 - d + i + 1, "rgba(8, 10, 40, 0.42)", d + 90);
+      block(top, "top", mid(i, N), mid(d, D), i, D - 1 - d, "rgba(255, 255, 255, 0.2)", i + 50);
+      block(right, "side", mid(d, D), mid(i, N), d, i, "rgba(8, 10, 40, 0.42)", d + 90);
+    }
+    // slant them: each strip of the top moves along a step more than the one in front, and each strip of the side up a step more
+    const step = STEPS[chunky], deep = D * B, wide = N * B;
+    for (let k = 0; k * step < deep; k++) {
+      const y = deep - (k + 1) * step;
+      g.drawImage(top.canvas, 0, y, wide, step, (k + 1) * step, y, wide, step);
+      g.drawImage(right.canvas, k * step, 0, step, wide, wide + k * step, deep - k * step, step, wide);
     }
     return c;
   };
@@ -98,11 +115,24 @@ window.BDPlanets = (BD) => {
     };
     const before = arrow(-1, "World before"), after = arrow(1, "Next world");
     page.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "INPUT") return; // the slider
       const b = { ArrowLeft: before, ArrowRight: after }[e.key];
       if (b) { e.preventDefault(); b.click(); }
     });
     row.append(before, planet, after);
     page.append(name, row, hint);
+    if (choosing) {
+      const pick = el("label", "chunky-pick"), slider = el("input");
+      Object.assign(slider, { type: "range", min: 0, max: STEPS.length - 1, step: 1, value: chunky });
+      slider.setAttribute("aria-label", "How chunky the planet's edges are");
+      slider.oninput = () => {
+        chunky = +slider.value;
+        try { localStorage.setItem(CHUNKY, chunky); } catch (e) { /* just for now, then */ }
+        planet.replaceChildren(drawCube(WORLDS[now]));
+      };
+      pick.append(el("span", null, "Chunky"), slider, el("span", null, "Smooth"));
+      page.append(pick);
+    }
     fill();
     root.append(page);
   };
