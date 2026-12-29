@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Why do the spikes get you?</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#14141a;color:#eaeaea;font:18px/1.5 ui-monospace,Menlo,Consolas,"Courier New",monospace}
+main{max-width:1180px;margin:auto;padding:16px}
+h1{font-size:28px;line-height:1.2;margin:4px 0 8px;color:#ffd54a}
+h2{font-size:20px;margin:18px 0 6px}
+p{margin:0 0 10px;max-width:70ch}
+canvas{display:block;width:100%;border:3px solid #3a3a48}
+b.r{background:#e5484d;color:#fff;padding:0 6px}
+b.y{background:#ffd54a;color:#14141a;padding:0 6px}
+button{font:inherit;font-weight:600;min-height:48px;padding:8px 18px;margin-top:14px;cursor:pointer;color:#0f1a08;background:#5fa83c;border:3px solid;border-color:#8fd66a #35641f #35641f #8fd66a}
+.pick{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px}
+.pick button{margin:0}
+.pick button[aria-pressed=false]{color:#eaeaea;background:#4a4a5a;border-color:#6d6d80 #2c2c38 #2c2c38 #6d6d80}
+button:focus-visible{outline:3px solid #ffd54a;outline-offset:2px}
+</style></head><body><main>
+<h1>Why do the spikes get you?</h1>
+<div class="pick"><button id="big" aria-pressed="true">Pretend: 4.5 blocks</button><button id="real" aria-pressed="false">Real game: 4.2 blocks</button></div>
+<p id="about"></p>
+<h2>One jump, measured in blocks</h2>
+<canvas id="one" role="img" aria-label="The long jump goes past the fourth block. An even jump is exactly 4 blocks long."></canvas>
+<h2>Now five jumps in a row</h2>
+<p>The spikes are 4 blocks apart, and you hold Space the whole time. The <b class="y">yellow bar</b> is how much room you have before the next spike. The <b class="r">red bit</b> is the extra <span id="extra"></span>.</p>
+<h2 id="long"></h2>
+<canvas id="a" role="img" aria-label="Long jumps: the room before each spike shrinks until a spike gets you"></canvas>
+<h2>Even jumps: every jump is exactly 4 blocks</h2>
+<canvas id="b" role="img" aria-label="Even jumps: the room before each spike stays the same, and you clear all five"></canvas>
+<button id="again">Play it again</button>
+</main>
+<script>
+const ART={"player":{"w":16,"h":21,"px":[null,null,null,"#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000",null,null,null,null,null,null,"#000000","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#000000",null,null,null,null,null,null,"#000000","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#000000",null,null,null,null,null,null,"#000000","#ffffff","#3ad0c8","#3ad0c8","#b9b0d8","#ffffff","#ffffff","#3ad0c8","#3ad0c8","#000000",null,null,null,null,null,null,"#000000","#ffffff","#3ad0c8","#3ad0c8","#b9b0d8","#ffffff","#ffffff","#3ad0c8","#3ad0c8","#000000",null,null,null,null,null,null,"#000000","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#000000",null,null,null,null,null,null,"#000000","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#000000",null,null,null,null,null,null,"#000000","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#000000",null,null,null,"#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000",null,"#000000","#b9b0d8","#b9b0d8","#b9b0d8","#000000","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#ff6b3d","#000000","#b9b0d8","#b9b0d8","#b9b0d8","#000000",null,"#000000","#ff6b3d","#ff6b3d","#ff6b3d","#000000","#ff6b3d","#b9b0d8","#b9b0d8","#ff6b3d","#ff6b3d","#000000","#ff6b3d","#ff6b3d","#ff6b3d","#000000",null,"#000000","#b9b0d8","#b9b0d8","#b9b0d8","#000000","#ff6b3d","#ff6b3d","#ff6b3d","#ff6b3d","#b9b0d8","#000000","#b9b0d8","#b9b0d8","#b9b0d8","#000000",null,"#000000","#ddbe46","#ff6b3d","#ddbe46","#000000","#b9b0d8","#ff6b3d","#ff6b3d","#b9b0d8","#b9b0d8","#000000","#ddbe46","#ff6b3d","#ddbe46","#000000",null,"#000000","#b9b0d8","#ddbe46","#b9b0d8","#000000","#ff6b3d","#ff6b3d","#ff6b3d","#ff6b3d","#b9b0d8","#000000","#b9b0d8","#ddbe46","#b9b0d8","#000000",null,"#000000","#b9b0d8","#ddbe46","#b9b0d8","#000000","#ff6b3d","#b9b0d8","#b9b0d8","#ff6b3d","#ff6b3d","#000000","#b9b0d8","#ddbe46","#b9b0d8","#000000",null,"#000000","#b9b0d8","#ddbe46","#b9b0d8","#000000","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#ff6b3d","#000000","#b9b0d8","#ddbe46","#b9b0d8","#000000",null,"#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000",null,null,null,null,"#000000","#b9b0d8","#b9b0d8","#b9b0d8","#000000","#000000","#b9b0d8","#b9b0d8","#b9b0d8","#000000","#000000",null,null,null,null,null,"#000000","#ddbe46","#ff6b3d","#ddbe46","#000000","#000000","#ddbe46","#ff6b3d","#ddbe46","#000000",null,null,null,null,null,null,"#000000","#b9b0d8","#ddbe46","#b9b0d8","#000000","#000000","#b9b0d8","#ddbe46","#b9b0d8","#000000",null,null,null,null,null,null,"#000000","#ff6b3d","#ff6b3d","#ff6b3d","#000000","#000000","#ff6b3d","#ff6b3d","#ff6b3d","#000000",null,null,null]},"open":{"w":16,"h":16,"px":[null,"#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a",null,"#1f6b5a","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#04565d","#04565d","#04565d","#04565d","#04565d","#04565d","#04565d","#04565d","#04565d","#04565d","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#04565d","#8ff5ee","#8ff5ee","#8ff5ee","#8ff5ee","#8ff5ee","#8ff5ee","#8ff5ee","#8ff5ee","#04565d","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#04565d","#8ff5ee","#6ec0ff","#000000","#000000","#000000","#000000","#6ec0ff","#8ff5ee","#04565d","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#04565d","#8ff5ee","#6ec0ff","#000000","#000000","#000000","#000000","#6ec0ff","#8ff5ee","#04565d","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#04565d","#8ff5ee","#6ec0ff","#000000","#000000","#000000","#000000","#6ec0ff","#8ff5ee","#04565d","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#04565d","#8ff5ee","#6ec0ff","#000000","#000000","#000000","#000000","#6ec0ff","#8ff5ee","#04565d","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#04565d","#8ff5ee","#6ec0ff","#000000","#000000","#000000","#000000","#6ec0ff","#8ff5ee","#04565d","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#04565d","#8ff5ee","#6ec0ff","#000000","#000000","#000000","#000000","#6ec0ff","#8ff5ee","#04565d","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#04565d","#8ff5ee","#8ff5ee","#8ff5ee","#8ff5ee","#8ff5ee","#8ff5ee","#8ff5ee","#8ff5ee","#04565d","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#04565d","#04565d","#04565d","#04565d","#04565d","#04565d","#04565d","#04565d","#04565d","#04565d","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#1f6b5a",null,"#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a",null]},"shut":{"w":16,"h":16,"px":[null,"#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6",null,"#5aa9e6","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#5aa9e6","#5aa9e6","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#5aa9e6","#5aa9e6","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#5aa9e6","#5aa9e6","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#5aa9e6","#5aa9e6","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#5aa9e6","#5aa9e6","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#5aa9e6","#5aa9e6","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#5aa9e6","#5aa9e6","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#5aa9e6","#5aa9e6","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#5aa9e6","#5aa9e6","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#5aa9e6","#5aa9e6","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#5aa9e6","#5aa9e6","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#5aa9e6","#5aa9e6","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#5aa9e6","#5aa9e6","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#5aa9e6",null,"#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6",null]}};
+const SPIKES=[5,9,13,17,21],WIDE=27,HIGH=6.6,GROUND=3.9,RUN=7.5,PW=.7,PH=.9;
+let START=3.4;
+// how strongly you're pulled down, so a long pretend jump isn't also a high one
+const pull=(len)=>len>4.3?26.9:31;
+const face=document.createElement("canvas");{const a=ART.player;face.width=a.w;face.height=a.h;const c=face.getContext("2d");a.px.forEach((p,i)=>{if(p){c.fillStyle=p;c.fillRect(i%a.w,Math.floor(i/a.w),1,1)}})}
+const spike=document.createElement("canvas");spike.width=spike.height=16;{const c=spike.getContext("2d");for(let y=1;y<16;y++){const h=Math.ceil(y/2);c.fillStyle="#fff0f5";c.fillRect(8-h,y,h,1);c.fillStyle="#f6bdd2";c.fillRect(8,y,h,1)}c.fillStyle="#e08fae";c.fillRect(0,15,16,1)}
+// where the player is after running x blocks, with jumps `len` long
+const at=(x,len)=>{if(x<START)return{y:0,jump:-1};const n=Math.floor((x-START)/len),t=((x-START)-n*len)/RUN;return{y:n<5?pull(len)*t*(len/RUN-t):0,jump:n}};
+let LANES=[];
+const build=(long,start)=>{START=start;LANES=[["a",long],["b",4]].map(([id,len])=>{let hit=null;for(let x=0;x<WIDE-1;x+=.02){const p=at(x,len);if(p.y<.86&&SPIKES.some((s)=>x+PW-.14>s&&x+.14<s+1)){hit=x;break}}return{cv:document.getElementById(id),len,hit}})};
+const name=(len)=>String(Math.round(len*10)/10);
+// a jump's dots: the same number in every jump, in the same places, and the right
+// half mirrors the left (whole pixels, so none look nudged)
+const DOTS=14;
+const dot=(c,T,x,y,size)=>{const w=Math.max(2,Math.round(size*T/2)*2);c.fillStyle="#fff";c.fillRect(x-w/2,Math.round(y)-w,w,w)};
+const arc=(c,T,x,y,len,n,size,done)=>{const x0=Math.round(x*T),wide=Math.round(len*T);
+  for(let k=0;k<n;k++){const m=Math.min(k,n-1-k),q=(m+.5)*len/n,t=q/RUN,far=Math.round(q*T);
+    if((k+.5)*len/n<done)dot(c,T,x0+(k===m?far:wide-far),(y-pull(len)*t*(len/RUN-t))*T,size)}};
+// the ground, one square for each block
+const blocks=(R,from,n,y)=>{for(let i=0;i<n;i++){R(from+i,y,1,1,"#3d2510");R(from+i+.03,y+.03,.94,.94,"#7a4d25");R(from+i+.03,y+.03,.94,.2,"#5fa83c")}};
+// how long a jump is: blue up to 4 blocks, red for any extra
+const measure=(c,R,T,x,y,len,done)=>{
+  R(x,y,done,.8,"#14141a");R(x+.04,y+.04,Math.max(0,Math.min(done,4)-.08),.72,"#3b6fd4");
+  if(done>4)R(x+4,y+.04,done-4-.03,.72,"#e5484d");
+  if(done>=len-.01){c.fillStyle="#fff";c.fillText(name(len),(x+2)*T,(y+.57)*T)}};
+function one(){
+  const cv=document.getElementById("one"),d=devicePixelRatio||1,W=cv.clientWidth,T=W/14,H=Math.round(T*6.5);
+  cv.width=Math.round(W*d);cv.height=Math.round(H*d);cv.style.height=H+"px";
+  const c=cv.getContext("2d");c.setTransform(d,0,0,d,0,0);c.imageSmoothingEnabled=false;c.textAlign="center";
+  const R=(a,b,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(a*T),Math.round(b*T),Math.round(w*T),Math.round(h*T))};
+  R(0,0,14,6.5,"#14141a");R(0,0,14,4,"#8ec9f0");
+  LANES.forEach((L,k)=>{const x0=k*7+1,g=4;
+    blocks(R,k*7,7,g);c.font=`bold ${Math.round(T*.5)}px ui-monospace,Consolas,monospace`;c.fillStyle="#fff";
+    for(let i=0;i<4;i++)c.fillText(i+1,(x0+i+.5)*T,(g+.78)*T);
+    arc(c,T,x0+PW*.55,g,L.len,16,.1,9);
+    for(const [q,a] of [[0,.45],[L.len,1]]){c.globalAlpha=a;c.drawImage(face,(x0+q)*T,(g-PH)*T,PW*1.1*T,PH*T);c.globalAlpha=1}
+    for(const q of [0,L.len])R(x0+q-.03,g,.06,1.3,q>4?"#e5484d":"#ffffff");
+    measure(c,R,T,x0,g+1.3,L.len,L.len);
+    c.fillStyle="#14141a";c.font=`bold ${Math.max(11,Math.round(T*.42))}px ui-monospace,Consolas,monospace`;
+    c.fillText(k?"Even: 4 blocks":(L.len>4.3?"Pretend: ":"Real: ")+name(L.len)+" blocks",(k*7+3.5)*T,T*.75)});
+  R(6.96,0,.08,6.5,"#14141a")}
+function draw(L,x){
+  const cv=L.cv,d=devicePixelRatio||1,W=cv.clientWidth,T=W/WIDE,H=Math.round(T*HIGH);
+  if(cv.width!==Math.round(W*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d);cv.style.height=H+"px"}
+  const c=cv.getContext("2d");c.setTransform(d,0,0,d,0,0);c.imageSmoothingEnabled=false;
+  const R=(a,b,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(a*T),Math.round(b*T),Math.round(w*T),Math.round(h*T))};
+  R(0,0,WIDE,HIGH,"#8ec9f0");R(0,GROUND,WIDE,HIGH,"#14141a");blocks(R,0,WIDE,GROUND);
+  for(const s of SPIKES)c.drawImage(spike,s*T,(GROUND-1)*T,T,T);
+  const end=L.hit===null?x:Math.min(x,L.hit);
+  for(let q=START-4/DOTS/2;q>.3;q-=4/DOTS)if(q<end)dot(c,T,Math.round((q+PW/2)*T),GROUND*T,.12);
+  for(let i=0;i<5;i++)arc(c,T,START+i*L.len+PW/2,GROUND,L.len,DOTS,.12,end-START-i*L.len);
+  for(let q=START+5*L.len+4/DOTS/2;q<end;q+=4/DOTS)dot(c,T,Math.round((q+PW/2)*T),GROUND*T,.12);
+  c.font=`bold ${Math.max(10,Math.round(T*.42))}px ui-monospace,Consolas,monospace`;c.textAlign="center";
+  SPIKES.forEach((s,i)=>{const land=START+i*L.len;if(end<land)return;const room=s-(land+PW);
+    if(room>.08)R(land+PW+.04,GROUND+1.12,room-.08,.32,"#ffd54a");
+    c.fillStyle="#fff";c.fillText(i+1,(s+.5)*T,(GROUND+.8)*T);
+    measure(c,R,T,land,GROUND+1.65,L.len,Math.min(L.len,end-land))});
+  const p=at(end,L.len),out=L.hit!==null&&x>=L.hit;
+  c.save();c.translate((end+PW/2)*T,(GROUND-p.y-PH/2)*T);if(out)c.rotate(-.5);c.drawImage(face,-PW*T/2*1.1,-PH*T/2,PW*T*1.1,PH*T);c.restore();
+  const say=(t,col)=>{const w=c.measureText(t).width+T*.7,cx=Math.min(W-w/2-6,(end+1)*T);c.fillStyle="#14141a";c.fillRect(cx-w/2,T*.35,w,T*.9);c.fillStyle=col;c.fillText(t,cx,T*.95)};
+  if(out)say("OUCH! No room left","#ff8a80");else if(x>=SPIKES[4]+3)say("Made it! Same room every time","#8fd66a");
+}
+let t0=0,raf=0;const END=WIDE-1.4,SLOW=.55;
+function frame(now){const x=Math.min(END,(now-t0)/1000*RUN*SLOW);LANES.forEach((L)=>draw(L,x));if(x<END)raf=requestAnimationFrame(frame)}
+const go=()=>{cancelAnimationFrame(raf);if(matchMedia("(prefers-reduced-motion: reduce)").matches){LANES.forEach((L)=>draw(L,END));t0=-1e9;return}t0=performance.now();raf=requestAnimationFrame(frame)};
+document.getElementById("again").onclick=go;
+addEventListener("resize",()=>{one();const x=Math.min(END,(performance.now()-t0)/1000*RUN*SLOW);LANES.forEach((L)=>{L.cv.width=0;draw(L,x)})});
+const pick=(big)=>{
+  build(big?4.5:4.1875,big?2.4:3.4);
+  const id=(x)=>document.getElementById(x);
+  id("big").setAttribute("aria-pressed",big);id("real").setAttribute("aria-pressed",!big);
+  id("about").textContent=big?"Let's pretend your jump is 4 and a half blocks long. That's half a block too much, so it's easy to see.":"This is the real game. The extra bit is tiny, but the same thing happens, just slower.";
+  id("extra").textContent=big?"half a block":"0.2 of a block";
+  id("long").textContent=big?"Pretend: every jump is 4.5 blocks":"Real game: every jump is 4.2 blocks";
+  one();go()};
+document.getElementById("big").onclick=()=>pick(true);
+document.getElementById("real").onclick=()=>pick(false);
+pick(true);
+</script></body></html>
