@@ -60,6 +60,7 @@
     body.phone-play :is(.phone-pad, .phone-top, .creative-bar) button { background: rgba(215, 222, 235, 0.2); color: #fff;
       text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 3px #000; border: 2px solid rgba(12, 12, 20, 0.6); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.16); opacity: 1; }
     body.phone-play :is(.phone-pad, .phone-top, .creative-bar) button:active { background: rgba(235, 240, 250, 0.45); }
+    body.phone-play .phone-pad .move-btn.says-jump { font-size: 1rem; letter-spacing: 0; background: rgba(110, 200, 90, 0.35); } /* green, like JUMP and Go */
     body.phone-play .phone-pad .boost-btn { background: linear-gradient(to right, rgba(255, 213, 74, 0.5) var(--charge, 100%), rgba(90, 74, 32, 0.25) var(--charge, 100%)); }
     body.phone-play .creative-bar { background: rgba(13, 13, 24, 0.3); }
   }`;

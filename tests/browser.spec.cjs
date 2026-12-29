@@ -1011,6 +1011,51 @@ test('Phone: ◀ and ▶ are big, on opposite sides, and the boss arena is betwe
   await page.context().close()
 })
 
+test('Phone: jumping while you steer: tap the other arrow, or slide up on the one you hold', async ({ browser }) => {
+  const page = await phone(browser)
+  await page.evaluate(async () => {
+    await start(4); testGame.s.introSeen = true; testGame.p.enterBoss(0, 0)
+    window.calm = () => { const s = testGame.s; s.boss.stage = 1; s.boss.t = 99; s.player.x = 7; window.jumps = 0 }
+    let was = 0
+    setInterval(() => { const vy = testGame.s.player.vy; if (vy < -5 && was >= -5) window.jumps++; was = vy }, 4)
+  })
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([id, x, y = 345]) => ({ id, x, y })) })
+  const now = () => page.evaluate(() => [testGame.s.moveL, testGame.s.moveR, window.jumps, testGame.s.holding])
+  await page.waitForTimeout(400)
+  // two thumbs: hold ▶, tap ◀
+  await page.evaluate(() => calm())
+  const labels = page.locator('.move-btn')
+  await expect(labels).toHaveText(['◀', '▶'])
+  await touch('touchStart', [1, 800])
+  await expect(labels).toHaveText(['JUMP', '▶']) // the free one says what it does
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT })
+  await touch('touchStart', [1, 800], [2, 40])
+  await expect.poll(now).toEqual([false, true, 1, true])
+  await touch('touchEnd', [2, 40])
+  expect(await now()).toEqual([false, true, 1, false])
+  // tap it again but let go of ▶ first: now you go left
+  await touch('touchStart', [1, 800], [2, 40])
+  await touch('touchEnd', [1, 800])
+  expect((await now()).filter((v) => typeof v === 'boolean')).toEqual([true, false, false])
+  await expect(labels).toHaveText(['◀', 'JUMP'])
+  await touch('touchEnd')
+  expect((await now()).slice(0, 2)).toEqual([false, false])
+  await expect(labels).toHaveText(['◀', '▶'])
+  // one thumb: hold ◀, slide up
+  await page.waitForTimeout(900)
+  await page.evaluate(() => calm())
+  await touch('touchStart', [1, 40, 360])
+  await page.waitForTimeout(50)
+  expect((await now())[2]).toBe(0)
+  await touch('touchMove', [1, 40, 345])
+  await touch('touchMove', [1, 40, 325])
+  await expect.poll(async () => (await now()).slice(0, 3)).toEqual([true, false, 1])
+  await touch('touchEnd')
+  await expect.poll(async () => (await now())[3]).toBe(false)
+  await page.context().close()
+})
+
 test('A boss level reminds you about a sword and a shield first, only when you can do something about it', async ({ browser }) => {
   const page = await phone(browser)
   const open = (bag, atHome = false) => page.evaluate(([bag, atHome]) => {

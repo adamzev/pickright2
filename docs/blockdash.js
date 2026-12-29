@@ -8024,19 +8024,49 @@
       if (P.controls?.down(e)) return; // it steers (blockdash-controls.js)
       if (!pressJump()) S.holding = true;
     };
+    // a jump from a flick or a quick tap: nothing is held down
+    const hop = () => { if (S.state === "run" && !paused && !titleOn() && !pressJump()) { S.holding = true; setTimeout(() => { if (jumpPointer === null) S.holding = false; }, 90); } };
     // other ways to steer, for trying out: ?tilt, ?stick or ?follow
     P.controls = offPage || S.creative ? null : window.BDControls.forPlay(S, { canvas, padRow, stage, toast,
-      jump: () => { if (S.state === "run" && !paused && !pressJump()) { S.holding = true; setTimeout(() => { if (jumpPointer === null) S.holding = false; }, 90); } },
+      jump: hop,
       atX: (e) => { const at = P.tapAt(e); return at ? S.camX + at.x / TS / S.zoom - S.player.x - PLAYER_W / 2 : 0; } });
-    // ◀ ▶: a finger can slide from one to the other without letting go
-    const steering = new Map(); // each finger, and the button it's on
-    const steer = () => { const on = [...steering.values()]; S.moveL = on.includes(leftBtn); S.moveR = on.includes(rightBtn); };
+    // ◀ ▶: a finger can slide from one to the other without letting go. Two ways to jump while
+    // you go: tap the other arrow, as that's where your free thumb is (it says JUMP while you
+    // hold this one: his dad's idea), or slide up on the one you're holding
+    const SLIDE_UP = 26; // how far up that is, in pixels
+    const steering = new Map(); // each finger: the button it's on, the lowest it's been, and if it's jumping
+    const steer = () => {
+      const all = [...steering];
+      if (all.length && all.every(([, f]) => f.jumps)) { // the thumb that was steering let go: this one steers now
+        const [id, f] = all[0];
+        f.jumps = false;
+        if (jumpPointer === id) { jumpPointer = null; S.holding = false; }
+      }
+      const on = (btn) => all.some(([, f]) => f.btn === btn && !f.jumps);
+      S.moveL = on(leftBtn);
+      S.moveR = on(rightBtn);
+      for (const [btn, arrow, other] of [[leftBtn, "◀", rightBtn], [rightBtn, "▶", leftBtn]]) {
+        const jump = on(other) && !on(btn), says = jump ? "JUMP" : arrow;
+        if (btn.dataset.says === says) continue;
+        btn.dataset.says = btn.textContent = says;
+        btn.classList.toggle("says-jump", jump);
+      }
+    };
     for (const btn of [leftBtn, rightBtn]) {
-      btn.addEventListener("pointerdown", (e) => { e.preventDefault(); steering.set(e.pointerId, btn); steer(); });
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        const jumps = !titleOn() && [...steering.values()].some((f) => f.btn !== btn && !f.jumps);
+        steering.set(e.pointerId, { btn, y: e.clientY, jumps });
+        steer();
+        if (jumps) { jumpPointer = e.pointerId; if (!pressJump()) S.holding = true; }
+      });
       btn.addEventListener("pointermove", (e) => {
-        if (!steering.has(e.pointerId)) return;
+        const f = steering.get(e.pointerId);
+        if (!f || f.jumps) return;
+        f.y = Math.max(f.y, e.clientY);
+        if (f.y - e.clientY > SLIDE_UP) { f.y = e.clientY; hop(); }
         const under = document.elementFromPoint(e.clientX, e.clientY);
-        if (under === leftBtn || under === rightBtn) { steering.set(e.pointerId, under); steer(); }
+        if (under === leftBtn || under === rightBtn) { f.btn = under; steer(); }
       });
       for (const ev of ["pointerup", "pointercancel", "pointerleave"]) btn.addEventListener(ev, (e) => { if (steering.delete(e.pointerId)) steer(); });
     }
