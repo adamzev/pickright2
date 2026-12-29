@@ -169,11 +169,11 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 /* picking a world: a cube planet with an arrow on each side, as he drew it (blockdash-planets.js) */
 .planets { text-align: center; }
 .planets h2 { margin: 4px 0 14px; font-size: 1.7rem; }
-.planet-row { display: flex; align-items: center; justify-content: center; gap: clamp(6px, 4vw, 48px); }
+.planet-row { display: flex; align-items: center; justify-content: center; gap: clamp(0px, 1vw, 16px); }
 .planet-row button.planet, .planet-row button.planet-arrow { margin: 0; padding: 0; background: none; border-color: transparent; box-shadow: none; line-height: 0; }
-.planet { flex: 0 1 380px; min-width: 0; }
+.planet { flex: 0 1 526px; min-width: 0; }
 .planet:disabled { opacity: 1; }
-.planet-arrow { flex: 0 1 104px; min-width: 44px; }
+.planet-arrow { flex: 0 1 104px; min-width: 40px; }
 .planet-row canvas { width: 100%; image-rendering: pixelated; }
 .planet:not(:disabled):hover canvas, .planet-arrow:hover canvas { filter: brightness(1.15); }
 /* the World map (blockdash-world.js): blocky, in the shapes he drew */

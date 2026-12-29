@@ -697,7 +697,7 @@ test('World map: the box moves into More, a land opens, you pick its levels, and
   await expect(page.locator('.planets h2')).toHaveText('Dashlandia')
   await page.screenshot({ path: info.outputPath('planets.png') })
   await page.getByRole('button', { name: 'Next world' }).click()
-  await expect(page.locator('.planets h2')).toHaveText('???')
+  await expect(page.locator('.planets h2')).toHaveText('World 2')
   await expect(page.locator('.planet')).toBeDisabled()
   await page.screenshot({ path: info.outputPath('planets-next.png') })
   await page.getByRole('button', { name: 'World before' }).click()

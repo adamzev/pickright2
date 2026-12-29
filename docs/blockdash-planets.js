@@ -3,7 +3,11 @@
 // Tap the planet to land on it: Dashlandia opens the World map (blockdash-world.js).
 //
 // The cube and its lands are traced from his pencil drawing, then filled in with blocks.
-// A world that isn't open yet is a stone cube called "???", like the stone lands on the map.
+// A world without a "go" isn't open yet.
+//
+// World 2 is his too: half of it is an ice cap, frozen by a "nus" (a sun backwards), which
+// sends out cold the way a sun sends out heat. The people there made a magic barrier right
+// through the planet, but it only protects one side.
 window.BDPlanets = (BD) => {
   "use strict";
   const { Art, el, openMap } = BD;
@@ -16,9 +20,21 @@ window.BDPlanets = (BD) => {
       top: [[[0,0],[0.56,0],[0.45,0.5],[0.3,0.55],[0.23,1],[0,1]], [[0.73,0],[0.7,0.4],[1,0.5],[1,0]]],
       side: [[[0,0],[0,0.18],[0.35,0.2],[0.5,0]], [[0,0.42],[0.3,0.5],[0.45,0.7],[1,0.9],[1,1],[0,1]], [[1,0.25],[0.6,0.28],[0.5,0.5],[1,0.58]]],
     } },
-    { key: "", name: "???" }, // the next one: he hasn't said what it is yet
+    { key: "nus", name: "World 2", nus: true, barrier: 0.31, // (he hasn't said its name yet)
+      ice: {
+        front: [[[0,0],[0.315,0],[0.3,0.14],[0.3,0.27],[0.26,0.4],[0.28,0.52],[0.24,0.58],[0.15,0.67],[0.11,0.82],[0.13,0.93],[0.2,1],[0,1]]],
+        top: [[[0,0],[0.315,0],[0.26,0.3],[0.21,0.56],[0.14,0.83],[0.1,1],[0,1]]],
+        side: [],
+      },
+      lands: {
+        front: [[[0.2,0],[0.73,0],[0.66,0.07],[0.56,0.08],[0.5,0.2],[0.5,0.31],[0.2,0.31]], [[0.71,0.22],[0.8,0.2],[0.9,0.24],[0.9,0.44],[0.86,0.47],[0.71,0.46]],
+          [[0.88,0.5],[1,0.48],[1,1],[0.65,1],[0.67,0.78],[0.88,0.75]]],
+        top: [[[0.2,0],[0.73,0],[0.6,0.5],[0.45,0.7],[0.3,0.66],[0.24,0.8],[0.1,0.84]]],
+        side: [[[0.66,0],[1,0],[1,1],[0,1],[0,0.6],[0.2,0.51],[0.35,0.41],[0.47,0.29],[0.6,0.15]]],
+      } },
   ];
   const N = 20, D = 6, B = 16; // blocks across the front, blocks deep, a block in pixels
+  const EDGE = 5, UNDER = 2; // blocks of space around the planet: at the sides and on top, and below
   let now = 0;
   const STEP = 1; // how big the steps on the slanted edges are, in pixels: he picked the smoothest, like a Minecraft block
 
@@ -37,14 +53,16 @@ window.BDPlanets = (BD) => {
     c.width = c.height = (N + D) * B;
     const g = c.getContext("2d");
     g.imageSmoothingEnabled = false;
-    const land = (side, u, v) => !!w.lands && w.lands[side].some((s) => inside(s, u, v));
+    const on = (what, side, u, v) => !!w[what] && w[what][side].some((s) => inside(s, u, v));
     // the top and the side are drawn flat first, then slanted
     const flat = (w, h) => { const f = el("canvas"); f.width = w * B; f.height = h * B; const p = f.getContext("2d"); p.imageSmoothingEnabled = false; return p; };
     const top = flat(N, D), right = flat(D, N);
     const block = (g, side, u, v, x, y, shade, n) => {
       const px = x * B, py = y * B;
-      if (!w.lands) g.drawImage(Art.SPRITES.s, px, py, B, B);
-      else if (land(side, u, v)) { // from above, so only the green top of his grass block
+      if (on("ice", side, u, v)) { // white, with a bit of blue in it
+        g.fillStyle = ["#ffffff", "#f3f9ff", "#e6f2fc"][Math.floor(chance(n, y, 3) * 3)]; g.fillRect(px, py, B, B);
+        if (chance(n, y, 4) < 0.3) { g.fillStyle = "#c6e0f5"; g.fillRect(px + 4, py + 8, 6, 2); g.fillRect(px + 8, py + 6, 4, 2); }
+      } else if (on("lands", side, u, v)) { // from above, so only the green top of his grass block
         const grass = Art.SPRITES.g;
         for (let k = 0; k < B; k += 2) g.drawImage(grass, 0, 0, grass.width, grass.height / 8, px, py + k, B, 2);
         if (chance(n, y, 2) < 0.4) { g.fillStyle = "rgba(20, 60, 10, 0.14)"; g.fillRect(px, py, B, B); }
@@ -53,7 +71,6 @@ window.BDPlanets = (BD) => {
         g.fillStyle = chance(n, y) < 0.5 ? "#2c62bd" : "#2a5db3"; g.fillRect(px, py, B, B);
         if (chance(n, y, 1) < 0.13) { g.fillStyle = "#6aa9ee"; g.fillRect(px + 2, py + 6, 6, 2); g.fillRect(px + 8, py + 8, 6, 2); }
       }
-      if (!w.lands) { g.fillStyle = "rgba(16, 18, 34, 0.5)"; g.fillRect(px, py, B, B); }
       if (shade) { g.fillStyle = shade; g.fillRect(px, py, B, B); }
     };
     const mid = (i, n) => (i + 0.5) / n;
@@ -68,6 +85,41 @@ window.BDPlanets = (BD) => {
       const y = deep - (k + 1) * step;
       g.drawImage(top.canvas, 0, y, wide, step, (k + 1) * step, y, wide, step);
       g.drawImage(right.canvas, k * step, 0, step, wide, wide + k * step, deep - k * step, step, wide);
+    }
+    return c;
+  };
+
+  // the planet in space, with what's around it
+  const drawWorld = (w) => {
+    const c = el("canvas"), X = EDGE * B, Y = EDGE * B, wide = N * B, deep = D * B, top = Y + deep, under = top + wide;
+    c.width = (N + D + 2 * EDGE) * B; c.height = (N + D + EDGE + UNDER) * B;
+    const g = c.getContext("2d");
+    g.imageSmoothingEnabled = false;
+    const shape = (color, ...pts) => { g.fillStyle = color; g.beginPath(); pts.forEach((p, i) => g[i ? "lineTo" : "moveTo"](...p)); g.fill(); };
+    const at = X + Math.round((w.barrier || 0) * N) * B, up = 2.5 * B, down = 1.5 * B; // the barrier, and how far it sticks out
+    if (w.nus) {
+      const s = 5 * B, m = B; // his nus is square. Its cold spreads out from two corners, to the ends of the icy side
+      shape("rgba(150, 215, 255, 0.16)", [m, m + s], [m + s, m], [at + deep, Y], [at, under], [X, under]);
+      shape("rgba(190, 235, 255, 0.16)", [m + B, m + s], [m + s, m + B], [at + deep / 2, Y + deep / 2], [X, top + wide * 0.6]);
+      for (let i = 0; i < 26; i++) { // bits of frost in it
+        const k = 0.15 + 0.8 * chance(i, 1), a = chance(i, 2), x = m + s * (0.4 + a * 0.6) + k * (X + a * 5 * B - m - s * 0.5), y = m + s * (1 - a * 0.8) + k * (1 - a) * wide * 0.9;
+        g.fillStyle = i % 2 ? "#ffffff" : "#bfe8ff"; g.fillRect(Math.round(x / 4) * 4, Math.round(y / 4) * 4, 4, 4);
+      }
+      for (const [r, color] of [[0, "#1d3f8f"], [B / 2, "#2f6fd0"], [B, "#5fb4ee"], [B * 1.5, "#a9e2ff"], [B * 2, "#eafaff"]]) { g.fillStyle = color; g.fillRect(m + r, m + r, s - 2 * r, s - 2 * r); }
+    }
+    const MAGIC = "rgba(190, 90, 255, 0.4)";
+    if (w.barrier) shape(MAGIC, [at, under + down], [at + deep, under + down - deep], [at + deep, Y - up], [at, top - up]); // all of it: the planet covers most
+    g.drawImage(drawCube(w), X, Y);
+    if (w.barrier) {
+      shape(MAGIC, [at, top], [at + deep, Y], [at + deep, Y - up], [at, top - up]); // the part standing on top is in front of the planet's top
+      for (const [color, thick] of [["rgba(190, 90, 255, 0.45)", 12], ["#d58bff", 6], ["#ffffff", 2]]) { // where it cuts through the ground, glowing
+        g.fillStyle = color; g.fillRect(at - thick / 2, top - up, thick, wide + up + down);
+        for (let k = 0; k < deep; k += 1) g.fillRect(at + k - thick / 2, top - k - 1, thick, 1);
+      }
+      for (let i = 0; i < 16; i++) { // sparkles
+        const y = top - up + chance(i, 7) * (wide + up + down), x = at + (chance(i, 8) - 0.5) * 40;
+        g.fillStyle = i % 3 ? "#e9c2ff" : "#ffffff"; g.fillRect(Math.round(x / 4) * 4, Math.round(y / 4) * 4, 4, 4);
+      }
     }
     return c;
   };
@@ -94,7 +146,7 @@ window.BDPlanets = (BD) => {
     const fill = () => {
       const w = WORLDS[now];
       name.textContent = w.name;
-      planet.replaceChildren(drawCube(w));
+      planet.replaceChildren(drawWorld(w));
       planet.disabled = !w.go;
       planet.setAttribute("aria-label", w.go ? "Go to " + w.name : "Not open yet");
       planet.onclick = w.go || null;
