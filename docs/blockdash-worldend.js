@@ -114,25 +114,23 @@ window.BDWorldEnd = (() => {
 
   // ---- 2: the world: a cube, as everything's made of blocks (his fix), with his World map on each side ----
   const COLOR = { "": "#2c62bd", main: "#5da83a", cat: "#ff9800", techno: "#97a3b8", glitch: "#b06ad0" };
-  const HALF = 27, SEA_ICE = 0.07;
+  // (no ice on the top and bottom: with it, it looks too much like another planet of his)
+  const HALF = 27;
   const turnAt = (t) => -Math.PI / 4 - 0.1 + (t - T.world) * 0.05; // a corner toward us: a day side and a night side. It turns west to east
   // the middle of the land you finished, on the day side
   const spotOf = (o) => {
     if (!o.spot) {
       let n = 0, sx = 0, sy = 0;
       o.ground.forEach((row, y) => row.forEach((c, x) => { if (c === o.land) { n++; sx += (x + 0.5) / row.length; sy += (y + 0.5) / o.ground.length; } }));
-      o.spot = n ? [sx / n, SEA_ICE + (sy / n) * (1 - 2 * SEA_ICE)] : [0.5, 0.5];
+      o.spot = n ? [sx / n, sy / n] : [0.5, 0.5];
     }
     return window.BDCapes.spotOn(HALF, turnAt(T.world), 1, ...o.spot);
   };
   const world = (g, t, o) => {
-    const cell = (u, v) => {
-      const row = o.ground[Math.floor(((v - SEA_ICE) / (1 - 2 * SEA_ICE)) * o.ground.length)];
-      return row ? row[Math.floor(u * row.length)] : "ice";
-    };
+    const cell = (u, v) => { const row = o.ground[Math.floor(v * o.ground.length)]; return row[Math.floor(u * row.length)]; };
     const color = (side, u, v, night) => {
-      const c = side > 3 ? "ice" : cell(u, v);
-      if (c === "ice") return side > 3 && (Math.floor(u * 9) + Math.floor(v * 9)) % 2 ? "#dcebff" : "#f4f8ff";
+      if (side > 3) return rnd(Math.floor(u * 18) * 31 + Math.floor(v * 18)) < 0.1 ? "#6aa9ee" : COLOR[""]; // sea, with little waves
+      const c = cell(u, v);
       if (night && c === "techno" && (Math.floor(u * 40) + Math.floor(v * 40)) % 2) return { lamp: "#ffd86a" }; // Techno City at night
       return COLOR[c] || "#6d7a58";
     };

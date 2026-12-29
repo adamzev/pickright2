@@ -112,9 +112,8 @@ window.BDCapes = (() => {
       for (let y = 1; y < H - 1; y += 3) { px(1, y, GOLD); px(W - 2, y, GOLD); }
     },
   };
-  // a little made-up world, a square at a time: sea, land and sand on its sides, ice on top
+  // a little made-up world, a square at a time: sea, land and sand
   const LAND = (side, i, j) => {
-    if (side > 3) return (i + j) % 3 ? "#f4f8ff" : "#cfe2ff";
     const n = Math.sin((side * 7 + i) * 0.9 + 1) + Math.sin(j * 1.1 + side * 2) * 0.8 + rnd(side * 90 + i * 9 + j) * 0.5;
     return n > 1.35 ? "#e0c878" : n > 0.35 ? "#4fae4a" : "#2f6fd0";
   };
