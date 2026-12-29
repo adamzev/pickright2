@@ -7,23 +7,26 @@ window.BDHops = (() => {
   const KEY = "blockdash_hop_test";
   const MODES = [
     ["now", "Now", "The game today: the sooner you let go, the smaller the hop"],
-    ["easy", "Easy tap", "Any press under 130 ms is the same small hop"],
-    ["two", "Two jumps", "Under 130 ms is a small hop, anything longer is a full jump"],
+    ["easy", "Easy tap", "Any tap is the same small hop. Longer presses are the same as now"],
+    ["two", "Two jumps", "A tap is a small hop, anything longer is a full jump"],
     ["dino", "Dino", "Like Chrome's dinosaur game: bigger hops, and a super quick tap is a full jump"],
   ];
   let mode = "now";
   try { const m = LOCAL && localStorage.getItem(KEY); if (MODES.some(([k]) => k === m)) mode = m; } catch (e) { /* now */ }
 
-  const TAP = 0.14, SMALL = 0.4; // seconds: the longest tap (130 ms, plus a step to notice it), and how long a small hop lasts
+  // The slider, for Easy tap and Two jumps: the longest press that's still a tap, in ms
+  const LEAST = 60, MOST = 200, SMALL = 0.4; // SMALL: how long a small hop lasts, in seconds
+  let tap = 130;
+  try { const t = LOCAL && +localStorage.getItem(KEY + "_tap"); if (t >= LEAST && t <= MOST) tap = t; } catch (e) { /* 130 */ }
   // Jump was let go, t seconds into a plain jump and `up` blocks off the ground, going
   // up at v. The speed up to have now, or null to wait (asked again next step).
   // done: leave this jump alone from here on.
   const letGo = (t, up, v, g, first) => {
     if (mode === "dino") return first && up < 0.8 ? { v, done: true } : { v: Math.min(v, 8.25), done: true };
     if (mode === "easy" || mode === "two") {
-      if (first && t > TAP) return { v: mode === "two" ? v : Math.min(v, 8), done: true };
+      if (first && t > tap / 1000 + 0.01) return { v: mode === "two" ? v : Math.min(v, 8), done: true };
       if (up < 0.8) return null;
-      const left = SMALL - t; // land when the smallest hop would have
+      const left = Math.max(0.1, SMALL - t); // land when a small hop should
       return { v: Math.min(v, (g / 2) * left - up / left), done: true };
     }
     return up < 0.8 ? null : { v: Math.min(v, 8), done: true };
@@ -40,12 +43,26 @@ window.BDHops = (() => {
       [...row.querySelectorAll("button")].forEach((b, i) => { b.className = "small" + (MODES[i][0] === mode ? " green" : ""); b.setAttribute("aria-pressed", MODES[i][0] === mode); });
       say.textContent = MODES.find(([k]) => k === mode)[2] + ".";
     };
+    const pick = (k) => { mode = k; try { localStorage.setItem(KEY, k); } catch (e) { /* just for now */ } show(); };
     row.append(make("span", "Hops:"));
     for (const [k, name] of MODES) {
       const b = make("button", name);
-      b.onclick = () => { mode = k; try { localStorage.setItem(KEY, k); } catch (e) { /* just for now */ } b.blur(); show(); }; // (blur: Space must jump, not press it again)
+      b.onclick = () => { pick(k); b.blur(); }; // (blur: Space must jump, not press it again)
       row.append(b);
     }
+    const slide = make("label"), words = make("span"), range = make("input");
+    slide.className = "hop-slider";
+    const label = () => { words.textContent = `Small hop if you press for up to ${tap} ms`; };
+    Object.assign(range, { type: "range", min: LEAST, max: MOST, step: 5, value: tap });
+    range.oninput = () => {
+      tap = +range.value;
+      if (mode !== "easy" && mode !== "two") pick("easy"); // the others don't use it
+      label();
+      try { localStorage.setItem(KEY + "_tap", tap); } catch (e) { /* just for now */ }
+    };
+    range.onchange = () => range.blur(); // (so the arrow keys go back to the game)
+    slide.append(words, range);
+    label();
     press.textContent = "Your last press: jump to see";
     let at = null;
     const isJump = (e) => e.key === " " || e.key === "ArrowUp" || e.key === "w" || e.key === "W";
@@ -54,14 +71,14 @@ window.BDHops = (() => {
       if (!isJump(e) || at === null) return;
       const ms = Math.round(e.timeStamp - at);
       at = null;
-      press.textContent = `Your last press: ${ms} ms`;
+      press.textContent = `Your last press: ${ms} ms` + (mode === "easy" || mode === "two" ? (ms <= tap ? ", a tap" : ", too long for a tap") : "");
     };
     const off = () => { removeEventListener("keydown", down, true); removeEventListener("keyup", up, true); };
     addEventListener("keydown", down, true);
     addEventListener("keyup", up, true);
-    box.append(row, say, press);
+    box.append(row, say, slide, press);
     show();
     return box;
   };
-  return { letGo, bar, mode: () => mode, set: (m) => { mode = m; } };
+  return { letGo, bar, mode: () => mode, set: (m, ms) => { mode = m; tap = ms || tap; } };
 })();

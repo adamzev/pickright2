@@ -809,3 +809,5 @@ html:lang(ja) :is(button, .btn, .name, h2) { word-break: keep-all; overflow-wrap
 .hop-switch { margin-top: 8px; text-align: center; }
 .hop-switch .row { justify-content: center; align-items: center; flex-wrap: wrap; margin: 0 0 6px; }
 .hop-switch p { margin: 0 0 2px; font-size: 14px; }
+.hop-slider { display: grid; gap: 2px; width: min(420px, 100%); margin: 8px auto; font-size: 14px; }
+.hop-slider input { width: 100%; height: 32px; accent-color: #5fa83c; cursor: pointer; }
