@@ -10,7 +10,7 @@ window.BDPlayBosses = (S, P, BD) => {
     baseOf, BOSS_X, BOX_OPEN, boxArenaGrid, BULLET_LIFE, clamp, CRASH, crashArenaGrid, CRITTERS, CUT_END, fightAt, fightField, fightKey,
     ENDER_BULLET_SPEED, findSpawn, GALAXY_H, GALAXY_SHOOT, GALAXY_W, GLITCH_BLOCKS,
     GLITCH_COLORS, GLITCH_FIX_TIME, GLITCH_HP, GLITCH_SIZE, GLITCH_SOLID, GLITCH_SPOTS,
-    GRAVITY, H, JUMP_V, makeCritter, MINI_DEFAULT, miniArenaGrid, MOB_H, MOB_W,
+    GRAVITY, H, JUMP_V, PLAIN_JUMP_V, makeCritter, MINI_DEFAULT, miniArenaGrid, MOB_H, MOB_W,
     PLAINS_PORTAL, plainsGrid, PLAYER_H, PLAYER_W, RAIN_SPEED, REINFORCED, toast, ZOMBIE_HP,
     ZOMBIE_LIVES, ZOMBIE_SPEED, ZOMBIE_TRAP
   } = BD;
@@ -657,7 +657,7 @@ window.BDPlayBosses = (S, P, BD) => {
       p2.y = clamp(p2.y + (p2.hold ? -SPACE_FLY : p2.down ? SPACE_FLY : 0) * dt, 0, H - PLAYER_H);
       return;
     }
-    if (p2.hold && p2.onGround) p2.vy = -JUMP_V;
+    if (p2.hold && p2.onGround) p2.vy = -PLAIN_JUMP_V;
     p2.vy = Math.min(p2.vy + GRAVITY * dt, 20);
     let ny = p2.y + p2.vy * dt;
     const cols = [Math.floor(p2.x + 0.02), Math.floor(p2.x + PLAYER_W - 0.02)];

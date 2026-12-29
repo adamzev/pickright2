@@ -587,7 +587,10 @@
 
   // physics, in blocks and seconds
   const GRAVITY = 62;
-  const JUMP_V = 17.5;
+  const JUMP_V = 17.5; // springs, throws and wall jumps go by this
+  // Your ordinary jump: exactly 4 blocks long at the usual speed (64 steps), so holding
+  // jump over things 4 apart never drifts. It was about 4.2, by chance. (16.56 to 16.77 all give 4.)
+  const PLAIN_JUMP_V = 16.67;
   const BOUNCE_V = 25;
   const MEGA_BOUNCE_V = 33; // a mega slime throws you about 1.7 times as high
   const MEGA_BLAST = 1; // a mega TNT goes off when you come within this many blocks of it
@@ -6953,7 +6956,7 @@
     GLITCH_FIX_TIME, GLITCH_HOP, GLITCH_HP, GLITCH_IRON, GLITCH_SIZE, GLITCH_SOLID,
     GLITCH_SPOTS, GLITCH_STONE, glitchLookOn, GOLD_APPLE, GRAVITY, H, HARM_VOID, HEALTH_MAX,
     HURT_SAFE, inCone, isDoor, isHidden, isHiddenTnt, isLava, isLogged, isMob, isOpenDoor,
-    isSolid, isWire, JUMP_BUFFER, JUMP_V, KEY, LAMP, lapSpeed, LAVA_FALL, LAVA_RISE, LEVER,
+    isSolid, isWire, JUMP_BUFFER, JUMP_V, PLAIN_JUMP_V, KEY, LAMP, lapSpeed, LAVA_FALL, LAVA_RISE, LEVER,
     LEVER_ON, LIFT, loadBag, loadPets, LOGGABLE, makeCritter, MEGA_BASE, MEGA_BLAST,
     MEGA_BOUNCE_V, MEGATITE_PAYS, MINI_DEFAULT, miniArenaGrid, MINIGAME, miniGroup, MOB_H,
     MOB_W, musicOf, nextToWater, NINE_LIVES, NINE_SAFE, NIP_JUMP, NIP_TIME, noteKey, overOf,
@@ -7151,7 +7154,7 @@
     }
     if (mode !== "normal") header.appendChild(el("span", "play-step mode-tag", MODE.name));
     // features with an admin switch (blockdash-features.js)
-    for (const id of ["miniJump", "crashGame", "fireworks"]) P[id] = window.BDFeatures.on(id);
+    for (const id of ["crashGame", "fireworks"]) P[id] = window.BDFeatures.on(id);
     const pauseBtn = el("button", "small pause-btn", "⏸ Pause");
     pauseBtn.title = "Pause (P or Esc)";
     const fullBtn = el("button", "small", "⛶");
@@ -7200,8 +7203,6 @@
     padRow.append(leftBtn, jumpBtn, boostBtn, rightBtn);
     panel.appendChild(padRow);
     playWrap.appendChild(panel);
-    const hops = !offPage && window.BDFeatures.on("miniJump") && window.BDHops.bar(); // (only on this computer, to try out how hops feel)
-    if (hops) playWrap.appendChild(hops);
 
     // ⏸ the Pause menu: how to play, your and everyone's tries, the ghost, leaving
     let paused = false;
@@ -7945,6 +7946,6 @@
   if (!editMode && asked.has("gallery") && window.BDShare && window.BDShare.on()) menuTab = "shared";
   if (editMode && asked.has("sync")) requestAnimationFrame(() => root.querySelector(".sync-panel")?.scrollIntoView());
   // blockdash.html?learn opens the "Learn to play" pack, while it's being made
-  if (asked.has("learn") && window.BDLearn) requestAnimationFrame(() => playSeries(asked.get("learn") === "five" ? window.BDHops.FIVE : window.BDLearn, 0, 0, () => showMenu()));
+  if (asked.has("learn") && window.BDLearn) requestAnimationFrame(() => playSeries(window.BDLearn, 0, 0, () => showMenu()));
   showMenu();
 })();

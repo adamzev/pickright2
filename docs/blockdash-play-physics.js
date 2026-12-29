@@ -13,7 +13,7 @@ window.BDPlayPhysics = (S, P, BD) => {
     CAT_BED_BOUNCE, CAT_DOOR, CATNIP, CHEST, CHEST_OPEN, clamp, CLIMB_V, CLIMBABLE, COBWEB,
     COIN_VALUE, COYOTE, FISH, LAG, LAG_DEFAULT, CODE0, CRASH, dailyNote, DEEP_PORTAL, DOOR_REACH, EFFECT_TIME, ELEV_DOOR,
     ELEVATOR, FLIP, FLY_THRUST, FLY_UP_V, GLIDE_FALL, GLITCH_END, GLITCH_STONE, GOLD_APPLE,
-    GRAVITY, H, HARM_VOID, isDoor, isHiddenTnt, isLava, isSolid, JUMP_BUFFER, JUMP_V, KEY,
+    GRAVITY, H, HARM_VOID, isDoor, isHiddenTnt, isLava, isSolid, JUMP_BUFFER, JUMP_V, PLAIN_JUMP_V, KEY,
     lapSpeed, LEVER, LEVER_ON, MEGA_BASE, MEGA_BLAST, MEGA_BOUNCE_V, MEGATITE_PAYS, MINIGAME,
     miniGroup, NINE_LIVES, NIP_JUMP, NIP_TIME, noteKey, PET_SOUND, PLAYER_H, PLAYER_W,
     POOF_AFTER, PUSH, SCRATCH_POST, SHOVE, SHOVE_DIST, SIFT_PORTAL, SINK_MAX, SPEED_BASE,
@@ -139,21 +139,6 @@ window.BDPlayPhysics = (S, P, BD) => {
   // Off a wall, but never the same side twice in a row before you land: you
   // bounce between walls, you can't climb up just one.
   const canWallJump = () => S.wallJump && S.wallT > 0 && !S.player.onGround && (S.wallSide || 1) !== S.lastWall;
-  // Mini jumps, like the dinosaur game (his dad's idea): let go of jump early and
-  // you only do a little hop. It always clears one block. Hold for a full jump.
-  // S.hop is the speed this jump should have now: if anything else has changed
-  // it (a slime, wings, a web), it isn't a plain jump any more and is left alone.
-  // How it feels is in blockdash-hops.js while Adam and Theo try some out ("now" is
-  // the game as it was: always up 0.8 blocks first, then at most 8 blocks a second).
-  const cutHop = () => {
-    if (S.hop == null) return;
-    if (S.hop !== S.player.vy) S.hop = null;
-    else if (!S.holding) {
-      const cut = window.BDHops.letGo(S.time - S.hopAt, S.hopY - S.player.y, -S.player.vy, GRAVITY, !S.hopLet);
-      S.hopLet = true;
-      if (cut) { S.player.vy = -cut.v; S.hop = null; }
-    }
-  };
   // A Soft spike throws you up and back the way you came, with no steering until
   // you land. Jump is let go for you, so you land running, ready to press again.
   const softThrow = (x, y) => {
@@ -163,7 +148,6 @@ window.BDPlayPhysics = (S, P, BD) => {
     S.player.vy = -SOFT_UP;
     S.player.onGround = false;
     S.coyote = S.buffer = 0;
-    S.hop = null;
     S.holding = false;
     window.BDMusic.sfx("boing");
     sparkle(x + 0.5, y + 0.3, ["#ffe3ee", "#ffffff"]);
@@ -191,11 +175,7 @@ window.BDPlayPhysics = (S, P, BD) => {
       S.wallT = 0;
       S.buffer = 0;
     } else if (S.player.onGround || S.coyote > 0) {
-      S.player.vy = -window.BDHops.jumpV(JUMP_V) * (S.nipT > 0 ? NIP_JUMP : 1); // catnip: mega jumps
-      S.hop = P.miniJump && window.BDHops.small() ? S.player.vy : null;
-      S.hopY = S.player.y;
-      S.hopAt = S.time;
-      S.hopLet = false; // has jump been let go yet?
+      S.player.vy = -PLAIN_JUMP_V * (S.nipT > 0 ? NIP_JUMP : 1); // catnip: mega jumps
       S.player.onGround = false;
       S.coyote = 0;
       S.buffer = 0;
@@ -412,9 +392,7 @@ window.BDPlayPhysics = (S, P, BD) => {
       if (S.grid[row] && CLIMBABLE.includes(S.grid[row][S.climb])) S.player.vy = -CLIMB_V;
       else { S.climb = null; S.player.vy = -JUMP_V * 0.45; }
     } else {
-      cutHop();
       S.player.vy += GRAVITY * dt;
-      if (S.hop != null) S.hop = S.player.vy;
     }
     if (S.flying && S.wingsOff != null && S.player.x >= S.wingsOff) {
       S.flying = false;
