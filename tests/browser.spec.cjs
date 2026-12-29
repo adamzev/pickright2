@@ -698,8 +698,11 @@ test('World map: the box moves into More, a land opens, you pick its levels, and
   await page.screenshot({ path: info.outputPath('planets.png') })
   await page.getByRole('button', { name: 'Next world' }).click()
   await expect(page.locator('.planets h2')).toHaveText('World 2')
-  await expect(page.locator('.planet')).toBeDisabled()
   await page.screenshot({ path: info.outputPath('planets-next.png') })
+  await page.getByRole('button', { name: 'Go to World 2' }).click() // its map: nothing to play yet
+  await expect(page.locator('.nus-map')).toBeVisible()
+  await page.getByRole('button', { name: '← Back' }).click()
+  await expect(page.locator('.planets h2')).toHaveText('World 2')
   await page.getByRole('button', { name: 'World before' }).click()
   await page.getByRole('button', { name: 'Go to Dashlandia' }).click()
   await page.waitForTimeout(300)

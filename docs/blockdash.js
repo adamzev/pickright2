@@ -3808,8 +3808,15 @@
     window.BDStats?.screen("worlds");
     clear("world");
     menuTop("world");
-    planets = planets || window.BDPlanets({ Art, el, openMap: () => showTab("map") });
+    planets = planets || window.BDPlanets({ Art, el, openMap: () => showTab("map"), openNus: () => showTab("map-nus") });
     planets.show(root);
+  };
+  const showNusMap = () => { // world 2's map (blockdash-nusmap.js)
+    window.BDStats?.screen("world: nus");
+    clear("world");
+    menuTop("world");
+    menuTab = "map-nus";
+    window.BDNusMap.show(root, { Art, el, name: "World 2", back: () => showTab("world") });
   };
   const showWorld = (land) => {
     theWorld();
@@ -4073,7 +4080,7 @@
     const page = {
       shared: () => window.BDShare.showGallery(), shop: showShop, box: showCatBox, mine: showMyLevels,
       art: () => showArtStudio(), music: showMusic, pictures: () => window.BDLevelPics.studio(),
-      world: showPlanets, map: () => showWorld(), "land-cat": () => showWorld("cat"), "land-techno": () => showWorld("techno"), "land-glitch": () => showWorld("glitch"),
+      world: showPlanets, map: () => showWorld(), "map-nus": showNusMap, "land-cat": () => showWorld("cat"), "land-techno": () => showWorld("techno"), "land-glitch": () => showWorld("glitch"),
     }[menuTab] || showGameMenu; // Play and Me
     page();
   };

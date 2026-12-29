@@ -10,7 +10,7 @@
 // through the planet, but it only protects one side.
 window.BDPlanets = (BD) => {
   "use strict";
-  const { Art, el, openMap } = BD;
+  const { Art, el, openMap, openNus } = BD;
   // lands on each side of the cube, as corners from 0 to 1. front: across, down.
   // top: across, away from you. side: away from you, down
   const WORLDS = [
@@ -20,7 +20,7 @@ window.BDPlanets = (BD) => {
       top: [[[0,0],[0.56,0],[0.45,0.5],[0.3,0.55],[0.23,1],[0,1]], [[0.73,0],[0.7,0.4],[1,0.5],[1,0]]],
       side: [[[0,0],[0,0.18],[0.35,0.2],[0.5,0]], [[0,0.42],[0.3,0.5],[0.45,0.7],[1,0.9],[1,1],[0,1]], [[1,0.25],[0.6,0.28],[0.5,0.5],[1,0.58]]],
     } },
-    { key: "nus", name: "World 2", nus: true, barrier: 0.31, // (he hasn't said its name yet)
+    { key: "nus", name: "World 2", go: openNus, nus: true, barrier: 0.31, // (he hasn't said its name yet)
       ice: {
         front: [[[0,0],[0.315,0],[0.3,0.14],[0.3,0.27],[0.26,0.4],[0.28,0.52],[0.24,0.58],[0.15,0.67],[0.11,0.82],[0.13,0.93],[0.2,1],[0,1]]],
         top: [[[0,0],[0.315,0],[0.26,0.3],[0.21,0.56],[0.14,0.83],[0.1,1],[0,1]]],
@@ -111,7 +111,7 @@ window.BDPlanets = (BD) => {
         const k = 0.15 + 0.8 * chance(i, 1), a = chance(i, 2), x = m + s * (0.4 + a * 0.6) + k * (X + a * 5 * B - m - s * 0.5), y = m + s * (1 - a * 0.8) + k * (1 - a) * wide * 0.9;
         g.fillStyle = i % 2 ? "#ffffff" : "#bfe8ff"; g.fillRect(Math.round(x / 4) * 4, Math.round(y / 4) * 4, 4, 4);
       }
-      for (const [r, color] of [[0, "#1d3f8f"], [B / 2, "#2f6fd0"], [B, "#5fb4ee"], [B * 1.5, "#a9e2ff"], [B * 2, "#eafaff"]]) { g.fillStyle = color; g.fillRect(m + r, m + r, s - 2 * r, s - 2 * r); }
+      window.BDNusMap.drawNus(g, m - B * 1.2, m - B * 1.6, s + B * 2.6, 4); // with its cold flames, as on his map
     }
     const MAGIC = "rgba(190, 90, 255, 0.4)";
     if (w.barrier) shape(MAGIC, [at, under + down], [at + deep, under + down - deep], [at + deep, Y - up], [at, top - up]); // all of it: the planet covers most
