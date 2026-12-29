@@ -2,61 +2,61 @@
 // levels, and Happy Cat Land is a page of cat levels. You pick which of your own levels go in
 // it; the picks are kept in this browser, and the levels themselves stay in My Levels.
 //
-// The map is his own pencil drawing, traced from a photo of it. The faint lands are the rest
-// of his drawing: they get added one at a time, as he says what they are.
+// The map is blocky like the rest of the game, but the shapes are his: they're traced from
+// his own pencil map, then filled in with blocks. The stone lands are the rest of his
+// drawing: they get opened one at a time, as he says what they are.
 //
 // blockdash.js calls this once with what it needs, and shows map() and land() as menu pages.
 window.BDWorld = (BD) => {
   "use strict";
-  const { el, levelCard, levelPic, loadLevels, playSeries, showTab, stack, spriteThumb, toMenu } = BD;
+  const { Art, el, levelCard, levelPic, loadLevels, playSeries, showTab, stack, spriteThumb, toMenu } = BD;
   const KEY = "blockdash_world_v1"; // {"cat": [level ids]}
-  // each land: its shape, and [left, top, right, bottom] of the part you tap, on a map 1000 by 700
+  // each land: its shapes, as corners on a map 1000 by 700, and [left, top, right, bottom] of the part you tap
   const LANDS = {
-    main: { name: "Main Island", color: "#9fd08a", box: [59, 412, 208, 541], go: () => showTab("play"),
-      shape: "M58 479C48 462 61 431 74 421C86 411 125 409 143 412C161 414 189 427 198 440C207 453 216 488 208 502C200 517 164 544 143 541C121 537 68 496 58 479Z" },
-    cat: { name: "Happy Cat Land", color: "#ffc27a", box: [265, 290, 563, 504], go: () => showTab("land-cat"), icon: "\u01b7",
-      shape: "M265 434C258 427 262 403 268 391C274 378 293 358 305 346C317 334 341 308 353 307C364 307 373 341 385 341C398 342 423 319 442 312C460 304 498 291 514 290C531 289 550 296 557 308C564 319 563 351 562 371C561 390 558 428 552 444C546 460 532 476 518 484C503 492 473 496 451 499C429 502 380 507 364 504C348 501 345 489 338 480C331 471 326 448 316 441C305 435 271 442 265 434Z" },
+    main: { name: "Main Island", box: [59,412,208,541], go: () => showTab("play"), shapes: [
+      [[59,479],[74,421],[143,412],[198,440],[208,503],[143,541]],
+      [[9,527],[62,522],[73,569],[55,587]],
+      [[343,514],[352,537],[344,559],[323,572],[292,575],[260,566],[235,547],[224,523],[231,500],[254,485],[287,483],[319,494]],
+    ] }, // (with its two little islands)
+    cat: { name: "Happy Cat Land", box: [265,290,563,504], go: () => showTab("land-cat"), icon: "\u01b7", shapes: [[[265,435],[268,391],[305,346],[353,308],[386,342],[442,312],[515,290],[558,308],[563,371],[553,444],[518,485],[451,499],[364,504],[339,480],[316,442]]] },
   };
-  const MAIN_TOO = [
-    "M76 510C72 511 51 519 46 521",
-    "M208 508C212 510 233 523 237 526",
-    "M8 526C9 517 52 516 62 522C71 528 73 559 72 568C71 577 64 592 55 586C46 580 8 535 8 526Z",
-    "M343 513C347 519 351 530 351 537C352 543 348 553 344 558C340 563 330 570 322 572C315 574 301 576 292 575C283 574 268 570 260 566C251 562 240 553 234 546C229 540 224 529 223 522C223 515 226 504 230 499C234 494 245 487 253 484C261 482 277 481 286 482C296 484 311 489 319 493C327 497 338 507 343 513Z",
-  ]; // Main Island's two little islands
+  const STONE = [
+    [[988,135],[914,163],[838,213],[814,266],[825,307],[860,333],[926,357],[1004,410],[1010,408],[1010,132]],
+    [[854,326],[770,351],[754,378],[766,405],[715,483],[700,517],[716,553],[792,615],[845,674],[865,701],[996,700],[962,672],[929,654],[916,611],[916,546],[946,502],[1001,482],[1010,480],[1010,405],[1004,410],[926,357]],
+    [[1001,482],[946,502],[916,546],[916,611],[929,654],[962,672],[996,700],[1010,710],[1010,480]],
+    [[430,687],[413,675],[427,634],[494,575],[579,536],[653,528],[713,552],[792,615],[845,674],[865,701],[865,710],[425,710]],
+    [[178,694],[207,639],[246,604],[309,623],[353,646],[372,689],[372,710],[178,710]],
+    [[-42,474],[14,473],[6,545],[30,565],[78,571],[97,594],[95,655],[88,698],[85,710],[-10,710],[-10,468]],
+    [[593,406],[625,377],[681,360],[672,425]],
+    [[635,415],[652,417],[656,460],[640,458]],
+    [[620,456],[622,480],[637,494],[651,476],[649,459]],
+    [[700,307],[696,327],[686,342],[672,349],[657,348],[642,338],[630,321],[622,300],[620,276],[624,254],[635,239],[649,231],[665,233],[680,244],[692,263],[699,285]],
+    [[164,271],[180,294],[186,320],[181,347],[166,370],[144,386],[117,394],[89,391],[65,378],[47,357],[39,330],[43,302],[58,277],[82,260],[111,252],[140,257]],
+    [[369,162],[375,182],[371,204],[356,223],[334,238],[307,246],[279,246],[254,237],[236,222],[228,201],[231,179],[246,158],[270,142],[298,134],[328,135],[352,145]],
+    [[632,174],[633,195],[622,216],[600,233],[571,245],[538,248],[506,244],[481,232],[465,213],[462,190],[473,168],[496,150],[527,138],[562,135],[594,141],[618,154]],
+    [[820,71],[819,83],[809,95],[792,104],[772,110],[750,112],[730,109],[715,101],[707,90],[709,78],[719,66],[736,56],[757,50],[780,49],[800,53],[814,60]],
+  ];
+  const MARKS = [
+    [[730,475],[809,487],[801,505],[736,495],[730,475]],
+    [[745,501],[742,544]],
+    [[758,502],[757,547]],
+    [[772,503],[772,550]],
+    [[796,523],[838,524]],
+    [[794,540],[834,547]],
+    [[848,563],[848,542],[862,532],[879,542],[886,566],[882,585]],
+    [[842,536],[839,548],[834,558],[826,564],[816,566],[807,563],[798,555],[793,544],[791,532],[792,519],[798,508],[807,502],[817,500],[826,504],[835,512],[840,523]],
+  ]; // the building, the ball and the arch he drew
   const PATH = [
-    "M316 621C318 620 330 612 332 610",
-    "M344 615C345 613 354 603 355 601",
-    "M373 598C377 597 396 588 400 587",
-    "M418 554C422 553 443 548 447 548",
-    "M484 518C490 518 519 514 525 514",
-    "M572 489C577 489 599 485 604 484",
+    [[317,622],[332,611]],
+    [[344,616],[356,602]],
+    [[374,599],[401,587]],
+    [[419,554],[448,548]],
+    [[485,519],[525,514]],
+    [[572,490],[604,485]],
+    [[76,510],[47,521]],
+    [[208,508],[237,526]],
   ];
-  const FAINT = [
-    "M988 135C977 139 935 151 914 162C892 174 852 198 838 212C823 227 815 252 813 265C811 279 818 297 824 307C831 317 845 325 859 332C874 340 905 346 925 357C946 368 992 402 1003 410",
-    "M853 325C842 329 784 343 770 350C756 358 754 369 753 377C753 385 771 389 765 404C760 419 724 467 715 483C705 499 699 507 699 517C699 527 707 540 716 552C724 564 753 594 759 602",
-    "M713 546C724 556 772 596 791 614C810 632 834 661 845 673C855 686 862 696 865 700",
-    "M1000 481C992 484 957 492 945 502C933 511 920 530 915 545C911 561 914 595 916 610C918 626 922 645 928 654C935 662 952 665 962 671C971 678 991 695 995 699",
-    "M429 686C427 685 413 682 413 674C412 667 414 647 426 633C438 619 472 588 494 574C515 560 556 542 578 535C601 528 633 525 652 527C671 529 704 548 713 552",
-    "M178 694C182 686 197 651 207 638C216 625 230 606 245 603C260 601 294 616 309 622C324 628 344 636 353 646C362 655 368 682 371 688",
-    "M-42 474C-34 473 6 462 13 473C20 483 3 531 5 544C7 557 19 561 29 564C39 568 68 567 77 571C87 575 94 581 96 593C99 605 96 640 95 655C93 670 88 692 87 698",
-    "M593 405C586 398 612 383 624 376C637 370 674 353 681 360C688 367 684 418 671 424C658 431 599 412 593 405Z",
-    "M645 421C645 425 645 447 645 451",
-    "M620 455C616 458 619 474 621 479C624 485 632 494 636 493C641 493 649 481 650 476C652 471 653 462 649 459C644 456 624 452 620 455Z",
-    "M700 307C699 315 696 327 692 333C689 338 682 345 677 347C672 349 662 349 657 347C651 345 642 339 637 333C633 327 626 315 624 307C621 298 619 284 620 275C620 267 623 254 627 248C630 242 638 234 643 232C649 230 659 230 665 233C671 235 680 243 684 249C689 256 695 268 697 277C699 285 700 299 700 307Z",
-    "M164 271C171 278 180 292 183 302C186 312 186 328 184 338C181 348 173 362 166 370C159 377 144 386 135 389C125 393 108 394 98 392C88 391 72 384 64 378C56 371 46 358 43 348C39 338 38 321 40 311C42 301 50 285 57 277C65 269 80 259 91 255C101 252 120 251 130 254C141 256 156 264 164 271Z",
-    "M368 161C373 168 376 181 375 189C374 197 368 209 362 216C356 223 343 233 334 237C324 241 307 246 297 246C287 246 270 244 261 240C252 237 240 228 235 221C231 214 227 201 227 193C228 185 233 171 239 164C245 157 259 146 269 142C279 137 297 133 308 133C319 133 336 137 344 141C353 144 364 154 368 161Z",
-    "M631 173C634 181 633 194 630 202C627 210 616 222 608 228C599 234 582 241 570 244C559 247 538 249 527 247C515 246 497 241 488 236C479 231 468 220 464 212C461 205 460 191 463 182C467 174 477 161 487 155C496 148 515 140 527 137C539 134 561 134 573 135C585 137 602 143 611 149C619 154 629 166 631 173Z",
-    "M820 71C821 75 819 83 816 87C813 91 804 98 798 101C792 104 779 108 771 110C763 111 750 112 742 111C735 110 724 106 719 103C714 100 708 94 707 90C706 85 707 77 711 73C714 69 722 62 729 58C736 55 749 51 757 49C765 48 779 48 786 49C794 50 805 54 809 57C814 60 819 67 820 71Z",
-    "M729 474C740 473 799 482 809 487C819 491 811 503 801 504C790 506 746 499 736 495C726 490 719 476 729 474Z",
-    "M745 500C744 506 742 537 742 543",
-    "M757 501C757 508 757 540 756 546",
-    "M772 503C772 509 771 543 771 549",
-    "M742 544C746 545 769 550 773 551",
-    "M795 522C801 523 831 523 837 523",
-    "M793 539C799 540 828 546 834 547",
-    "M848 562C846 559 845 546 847 542C849 538 857 532 861 532C866 531 875 537 879 542C882 547 885 559 885 565C886 571 884 582 882 584C879 587 871 585 870 582C868 579 871 568 870 564C869 560 864 555 862 555C860 555 860 563 858 564C856 565 849 565 848 562Z",
-    "M841 536C841 540 839 548 837 551C836 555 831 560 828 562C825 564 819 566 816 566C812 565 806 563 803 560C800 558 796 552 794 548C792 544 790 536 790 531C790 526 792 519 793 515C795 511 800 505 803 503C806 501 812 499 816 500C820 500 826 503 829 506C832 508 836 515 838 519C840 523 841 531 841 536Z",
-  ];
+  const COLS = 60, ROWS = 42, B = 16, CELL = 1000 / COLS; // the map in blocks, and a block in pixels
 
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; } };
   const picked = (land) => (Array.isArray(load()[land]) ? load()[land] : []);
@@ -67,22 +67,98 @@ window.BDWorld = (BD) => {
   };
   const button = (cls, words, go) => { const b = el("button", cls, words); b.onclick = go; return b; };
 
+  // ---- drawing it, block by block ----
+  const inside = (pts, x, y) => {
+    let yes = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[j];
+      if ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) yes = !yes;
+    }
+    return yes;
+  };
+  const middle = (n) => (n + 0.5) * CELL;
+  // the blocks a line goes through, "x,y"
+  const along = (pts, step) => {
+    const out = new Set();
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / step));
+      for (let k = 0; k <= n; k++) out.add(Math.floor((ax + ((bx - ax) * k) / n) / CELL) + "," + Math.floor((ay + ((by - ay) * k) / n) / CELL));
+    }
+    return out;
+  };
+  // always the same "random" number for a square, so the map looks the same every time
+  const chance = (x, y, n = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + n * 74.7) * 43758.5453; return v - Math.floor(v); };
+  const canvas = (key) => { const c = el("canvas"); c.width = COLS * B; c.height = ROWS * B; if (key) c.dataset.land = key; return c; };
+  const drawMap = () => {
+    const sea = canvas(), lands = { main: canvas("main"), cat: canvas("cat") };
+    const owner = Array.from({ length: ROWS }, (_, y) => Array.from({ length: COLS }, (_, x) => {
+      for (const k of ["cat", "main"]) if (LANDS[k].shapes.some((s) => inside(s, middle(x), middle(y)))) return k;
+      const n = STONE.findIndex((s) => inside(s, middle(x), middle(y)));
+      return n < 0 ? "" : "stone" + n;
+    }));
+    const at = (x, y) => (owner[y] && owner[y][x] !== undefined ? owner[y][x] : null); // null: off the map
+    const c = sea.getContext("2d");
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      const who = owner[y][x], px = x * B, py = y * B, above = at(x, y - 1), under = at(x, y + 1);
+      // the water, a bit lighter next to land, with a little wave here and there
+      const shore = [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dy]) => at(x + dx, y + dy));
+      c.fillStyle = shore ? "#3f86dc" : chance(x, y) < 0.5 ? "#2c62bd" : "#2a5db3";
+      c.fillRect(px, py, B, B);
+      if (!who && chance(x, y, 1) < 0.13) { c.fillStyle = "#6aa9ee"; c.fillRect(px + 2, py + 6, 6, 2); c.fillRect(px + 8, py + 8, 6, 2); }
+      if (!who) continue;
+      if (who === "main") {
+        const g = lands.main.getContext("2d");
+        // grass, seen from above: the top of his grass block, over and over. Its dirt shows along the bottom
+        if (under !== "main") g.drawImage(Art.SPRITES.g, px, py, B, B);
+        else for (let n = 0; n < B; n += 2) g.drawImage(Art.SPRITES.g, 0, 0, Art.SPRITES.g.width, Art.SPRITES.g.height / 8, px, py + n, B, 2);
+      } else if (who === "cat") {
+        const g = lands.cat.getContext("2d");
+        g.fillStyle = above !== "cat" ? "#ffe9c9" : under !== "cat" ? "#c86a00" : "#ff9800"; // his cat's own colours
+        g.fillRect(px, py, B, B);
+        if (above === "cat" && under === "cat") for (let n = 0; n < 5; n++) {
+          g.fillStyle = chance(x, y, n) < 0.5 ? "#f08c00" : "#ffa51f";
+          g.fillRect(px + Math.floor(chance(x, y, n + 9) * 7) * 2, py + Math.floor(chance(x, y, n + 20) * 7) * 2, 2, 2);
+        }
+      } else {
+        c.drawImage(Art.SPRITES.s, px, py, B, B);
+        c.fillStyle = "rgba(16, 18, 34, 0.55)"; c.fillRect(px, py, B, B); // not open yet
+        // a darker line between two lands
+        c.fillStyle = "#15161f";
+        if (at(x + 1, y) !== null && at(x + 1, y) !== who) c.fillRect(px + B - 3, py, 3, B);
+        if (at(x - 1, y) !== null && at(x - 1, y) !== who) c.fillRect(px, py, 3, B);
+        if (under !== null && under !== who) c.fillRect(px, py + B - 3, B, 3);
+        if (above !== null && above !== who) c.fillRect(px, py, B, 3);
+      }
+    }
+    // his building, ball and arch, in half blocks
+    c.fillStyle = "#8d93a8";
+    for (const m of MARKS) for (let i = 0; i < m.length - (m.length > 12 ? 0 : 1); i++) {
+      const [ax, ay] = m[i], [bx, by] = m[(i + 1) % m.length], n = Math.ceil(Math.hypot(bx - ax, by - ay) / 3) || 1;
+      for (let k = 0; k <= n; k++) c.fillRect(Math.floor(((ax + ((bx - ax) * k) / n) / CELL) * 4) * 4, Math.floor(((ay + ((by - ay) * k) / n) / CELL) * 4) * 4, 4, 4);
+    }
+    // stepping stones
+    for (const line of PATH) for (const k of along(line, 4)) {
+      const [x, y] = k.split(",").map(Number);
+      if (owner[y] && owner[y][x]) continue;
+      c.drawImage(Art.SPRITES.s, x * B + 2, y * B + 2, B - 4, B - 4);
+      c.fillStyle = "#1d3f80"; c.fillRect(x * B + 2, y * B + B - 2, B - 4, 2);
+    }
+    return [sea, lands.main, lands.cat];
+  };
+
   const map = (root) => {
-    const panel = el("div", "panel world-panel"), top = el("div", "row world-top");
+    const panel = el("div", "panel"), top = el("div", "row world-top");
     top.append(button("small", "← Back", toMenu), el("h2", null, "World map"));
     const scroll = el("div", "world-scroll"), box = el("div", "world-map");
-    const p = (x, cls = "") => `<path d="${x}" class="${cls}"/>`;
-    box.innerHTML = `<svg viewBox="0 0 1000 700" aria-hidden="true"><defs><filter id="world-pencil" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="a"/><feDisplacementMap in="SourceGraphic" in2="a" scale="5" result="b"/><feTurbulence type="fractalNoise" baseFrequency="0.8" seed="9" result="c"/><feColorMatrix in="c" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -6 4.4" result="d"/><feComposite in="b" in2="d" operator="in"/></filter></defs>` +
-      Object.entries(LANDS).map(([k, l]) => `<path d="${l.shape}" class="world-fill" data-land="${k}" fill="${l.color}"/>`).join("") +
-      `<g filter="url(#world-pencil)">${FAINT.map((x) => p(x, "faint")).join("")}${MAIN_TOO.concat(PATH).map((x) => p(x)).join("")}${Object.values(LANDS).map((l) => p(l.shape)).join("")}</g></svg>`;
+    box.append(...drawMap());
     for (const [k, l] of Object.entries(LANDS)) {
       const b = button("world-land", "", l.go), [x0, y0, x1, y1] = l.box;
       b.style.cssText = `left: ${x0 / 10}%; top: ${y0 / 7}%; width: ${(x1 - x0) / 10}%; height: ${(y1 - y0) / 7}%`;
-      if (l.icon) b.append(spriteThumb(l.icon, 48, 48));
+      if (l.icon) b.append(spriteThumb(l.icon, 64, 64));
       b.append(el("span", null, l.name));
-      const fill = box.querySelector(`[data-land="${k}"]`);
-      for (const e of ["pointerenter", "focus"]) b.addEventListener(e, () => fill.classList.add("lit"));
-      for (const e of ["pointerleave", "blur"]) b.addEventListener(e, () => fill.classList.remove("lit"));
+      const lit = box.querySelector(`[data-land="${k}"]`);
+      for (const e of ["pointerenter", "focus"]) b.addEventListener(e, () => lit.classList.add("lit"));
+      for (const e of ["pointerleave", "blur"]) b.addEventListener(e, () => lit.classList.remove("lit"));
       box.append(b);
     }
     scroll.append(box);
