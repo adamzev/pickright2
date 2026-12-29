@@ -22,13 +22,6 @@ window.BDWorldEnd = (() => {
   const canvas = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
   const mix = (a, b, k) => `rgb(${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k)).join()})`;
 
-  const WORDS = [
-    [0.6, 5, "The sun comes up in the east. (In real life, never look right at the sun!)"],
-    [T.world + 0.8, T.galaxy - 0.4, "The sun is on your side now. On the other side of the world, it's night."],
-    [T.galaxy + 0.8, T.universe - 0.4, "Your sun is one of more than 100 billion stars in the Milky Way."],
-    [T.universe + 0.8, T.title - 0.4, "And there are billions and billions of galaxies in the universe."],
-  ];
-
   const stars = (g, n, k, t, still) => {
     for (let i = 0; i < n; i++) {
       const on = still || Math.floor(t * 1.5 + rnd(i + 5) * 9) % 7;
@@ -351,7 +344,7 @@ window.BDWorldEnd = (() => {
       title(ctx, t, o);
       const dark = 1 - part(t, 0, 0.8);
       if (dark) { ctx.fillStyle = `rgba(0, 0, 0, ${dark})`; ctx.fillRect(0, 0, c.width, c.height); }
-      const say = t > T.title + 1.2 ? (o.first ? "Pick one to wear on the Me page." : "") : (WORDS.find(([a, b]) => t >= a && t < b) || [])[2] || "";
+      const say = o.first && t > T.title + 1.2 ? "Pick one to wear on the Me page." : ""; // (no words during the movie: his choice)
       if (words.textContent !== say) words.textContent = say;
       requestAnimationFrame(frame);
     };
