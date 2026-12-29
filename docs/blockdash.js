@@ -3740,8 +3740,8 @@
   // the pencil does, and the others are his drawings (＋ New icon on the Art page).
   const editMode = new URLSearchParams(location.search).has("edit"); // blockdash.html?edit opens My Levels
   let menuTab = editMode ? "mine" : "play";
-  const MENU_TABS = [["play", "Play"], ["shared", "Shared Levels"], ["me", "Me"], ["shop", "Shop"], ["box", ""], ["mine", "My Levels"]];
-  const MORE_TABS = [["art", "Art"], ["music", "Music"], ["pictures", "Pictures"]];
+  const MENU_TABS = [["play", "Play"], ["shared", "Shared Levels"], ["me", "Me"], ["shop", "Shop"], ["world", "World"], ["mine", "My Levels"]];
+  const MORE_TABS = [["box", ""], ["art", "Art"], ["music", "Music"], ["pictures", "Pictures"]];
   const showTab = (tab) => { menuTab = tab; showMenu(); };
   // the Mystery Box, or the Cat Box once you have a cat (blockdash-catbox.js)
   const catBox = window.BDCatBox({ Art, dayKey, el, loadBag, saveBag, loadPets, petBaseOf, PET_SOUND, SWORDS, showTab, toast, pickedHero, pickHero,
@@ -3751,6 +3751,16 @@
     clear("cat box");
     menuTop("box");
     catBox.show(root);
+  };
+
+  // the World map and its lands (blockdash-world.js)
+  let world = null;
+  const showWorld = (land) => {
+    world = world || window.BDWorld({ el, levelCard, levelPic, loadLevels: () => window.BDSync.withIds(), playSeries, showTab, stack, spriteThumb, toast, toMenu: () => showTab("play") });
+    window.BDStats?.screen(land ? "world: " + land : "world");
+    clear("world");
+    menuTop("world");
+    if (land) { menuTab = "land-" + land; world.land(root, land); } else world.map(root);
   };
 
   // a menu button's icon and words; no icon drawn yet: just the words
@@ -3798,7 +3808,7 @@
     const row = (cls, tabs) => {
       const r = el("div", cls);
       for (const [key, label] of tabs) {
-        const b = el("button", key === tab ? "on" : "");
+        const b = el("button", (key === tab ? "on" : "") + (key === "world" ? " chalk" : "")); // World: his chalk drawing's look
         b.append(iconLabel(key, key === "box" ? catBox.label() : label));
         if (key === "box" && catBox.ready()) { b.appendChild(el("span", "box-ready")); b.title = "There's a box to open!"; }
         if (key === tab) b.setAttribute("aria-current", "page");
@@ -3815,6 +3825,7 @@
     const open = (yes) => {
       under.hidden = !yes;
       more.replaceChildren(iconLabel("more", yes ? "More −" : "More +"));
+      if (!yes && catBox.ready()) more.appendChild(el("span", "box-ready")); // the box is in here now, so the gold square shows here too
       more.setAttribute("aria-expanded", yes ? "true" : "false");
     };
     more.onclick = () => open(under.hidden);
@@ -4005,6 +4016,7 @@
     const page = {
       shared: () => window.BDShare.showGallery(), shop: showShop, box: showCatBox, mine: showMyLevels,
       art: () => showArtStudio(), music: showMusic, pictures: () => window.BDLevelPics.studio(),
+      world: () => showWorld(), "land-cat": () => showWorld("cat"),
     }[menuTab] || showGameMenu; // Play and Me
     page();
   };
