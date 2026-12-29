@@ -186,8 +186,11 @@ function searchFrom(player, w, start, opts) {
   seen.add(stateKey(S, false, q, blinky, opts.exactTime));
   let best = root, bestProg = progress(S, bossMax), tries = 0, end = null, reason = "ran out of things to try";
   const t0 = Date.now();
+  let told = t0;
 
   while (heap.size) {
+    // opts.progress: told how it's going, twice a second (the Level Maker draws it)
+    if (opts.progress && Date.now() - told > 500) { told = Date.now(); opts.progress({ deaths: rec ? rec.deaths : [], path: spotsOf(best) }); }
     if (tries >= maxTries) { reason = `gave up after ${tries} tries`; break; }
     if (Date.now() - t0 > seconds * 1000) { reason = `gave up after ${seconds} s`; break; }
     const node = heap.pop();
@@ -242,6 +245,13 @@ function searchFrom(player, w, start, opts) {
   }
   if (!end && !heap.size && tries < maxTries) reason = "ran out of things to try";
   return { end, best, tries, reason, t0, trace: (n) => traceOf(end || best, n) };
+}
+
+// Where a try has been: a spot for each choice, from the start.
+function spotsOf(node) {
+  const spots = [];
+  for (let n = node; n; n = n.parent) spots.push([+n.x.toFixed(2), +n.y.toFixed(2), n.boss ? 1 : 0]);
+  return spots.reverse();
 }
 
 function clickReload(w) {

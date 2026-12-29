@@ -18,9 +18,11 @@ let working = null;
 function solveOne(req, res) {
   const origin = req.headers.origin || "";
   if (!OURS.test(origin)) { res.writeHead(403); res.end(); return; }
+  // the page gets each line as it comes: { soFar } while it's trying, then the answer
+  const open = () => { if (!res.headersSent) res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store", "Access-Control-Allow-Origin": origin }); };
   const say = (o) => {
     if (res.writableEnded || res.destroyed) return;
-    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store", "Access-Control-Allow-Origin": origin });
+    open();
     res.end(typeof o === "string" ? o : JSON.stringify(o));
   };
   let body = "", size = 0;
@@ -31,16 +33,24 @@ function solveOne(req, res) {
     if (os.freemem() < 3 * 1024 ** 3) { say({ error: "memory" }); return; }
     const child = working = spawn(process.execPath, ["--max-old-space-size=2000", path.join(__dirname, "solve-one.js")], { cwd: ROOT, windowsHide: true });
     const timer = setTimeout(() => child.kill(), 75000);
-    let out = "", err = "";
-    child.stdout.on("data", (d) => { out += d; });
+    let out = "", err = "", answer = null;
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (d) => {
+      const lines = (out + d).split("\n");
+      out = lines.pop();
+      for (const l of lines) {
+        if (l.startsWith('{"beaten"')) answer = l;
+        else if (l.startsWith('{"soFar"') && !res.writableEnded && !res.destroyed) { open(); res.write(l + "\n"); }
+      }
+    });
     child.stderr.on("data", (d) => { err = (err + d).slice(-2000); });
     child.stdin.on("error", () => { /* it was stopped before it read the level */ });
     child.on("error", () => say({ error: "failed" }));
     child.on("close", (code) => {
       clearTimeout(timer);
       if (working === child) working = null;
-      const line = out.split("\n").find((l) => l.startsWith('{"beaten"'));
-      if (!line && code) console.log("robot stopped: " + err.trim().split("\n").slice(-3).join(" | "));
+      const line = answer;
+      if (!line) console.log(`robot stopped (${code}): ` + err.trim().split("\n").slice(-3).join(" | "));
       say(line || { error: "failed" });
     });
     res.on("close", () => { if (child.exitCode === null) child.kill(); });

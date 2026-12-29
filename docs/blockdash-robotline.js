@@ -14,8 +14,29 @@ window.BDRobotLine = (() => {
     button.title = "Watch where a robot would go";
     line.hidden = true;
     let run = null, was = "", asking = null, note = "";
+    let soFar = null; // { deaths, path } while it's trying, and after it got stuck
     const say = (text) => { note = text; line.textContent = text; line.hidden = !text; };
     const stop = () => { if (asking) { clearInterval(asking.tick); asking.abort.abort(); asking = null; } };
+    // the answer comes in lines: how it's going so far, then how it ended
+    const listen = async (res, me) => {
+      const reader = res.body.getReader(), text = new TextDecoder();
+      let rest = "", last = null;
+      for (;;) {
+        const { done, value } = await reader.read();
+        const lines = (rest + (done ? "\n" : text.decode(value, { stream: true }))).split("\n");
+        rest = lines.pop();
+        for (const l of lines) {
+          if (!l) continue;
+          const o = JSON.parse(l);
+          if (!o.soFar) last = o;
+          else if (asking === me) {
+            for (const [x, y] of o.soFar.deaths) soFar.deaths.set(Math.round(x * 4) + "," + Math.round(y * 4), [x, y]); // (one mark for each spot)
+            soFar.path = o.soFar.path;
+          }
+        }
+        if (done) return last || { error: "failed" };
+      }
+    };
     const rest = () => { button.textContent = run ? "🤖 Hide line" : "🤖 Robot"; };
 
     const words = (r) => {
@@ -24,7 +45,7 @@ window.BDRobotLine = (() => {
           (r.person ? "." : ", but only with perfect timing. That could be too hard for a person.") +
           " Big squares are where it landed.";
       }
-      return (r.minigame ? "The robot can't play minigames, so it stopped at the X." : "The robot got stuck at the X. It isn't always right: it can miss a clever way.");
+      return (r.minigame ? "The robot can't play minigames, so it stopped at the X." : "The robot got stuck at the X. Red dots are where it died. It isn't always right: it can miss a clever way.");
     };
     const ask = async () => {
       const me = asking = { abort: new AbortController(), from: Date.now() };
@@ -34,22 +55,25 @@ window.BDRobotLine = (() => {
       };
       me.tick = setInterval(tick, 500);
       tick();
-      say("The robot is trying your level. It can take up to a minute.");
+      soFar = { deaths: new Map(), path: [] };
+      say("The robot is trying your level. Red dots are where it died. It can take up to a minute.");
       const asked = rows().join("");
       let art = null;
       try { art = JSON.parse(localStorage.getItem("blockdash_art_v1")); } catch (e) { /* no drawings */ } // (only read)
       let r;
       try {
         const lvl = level();
-        r = await (await fetch(AT, { method: "POST", signal: me.abort.signal, body: JSON.stringify({ level: lvl, art, mode: mode() }) })).json();
+        r = await listen(await fetch(AT, { method: "POST", signal: me.abort.signal, body: JSON.stringify({ level: lvl, art, mode: mode(), live: true }) }), me);
       } catch (e) { r = { error: "offline" }; }
       if (asking !== me) return; // stopped
       stop();
       if (r.error) {
+        soFar = null;
         say({ offline: "The robot isn't running. Start it with: npm run servers", memory: "The computer is too busy for the robot right now. Close something and try again." }[r.error]
           || "The robot couldn't finish this one.");
       } else {
         run = r;
+        if (r.beaten) soFar = null;
         was = asked;
         say(words(r));
       }
@@ -57,7 +81,7 @@ window.BDRobotLine = (() => {
       changed();
     };
     button.onclick = () => {
-      if (asking) { stop(); say(""); } else if (run) { run = null; say(""); } else { ask(); return; }
+      if (asking) { stop(); soFar = null; say(""); } else if (run) { run = soFar = null; say(""); } else { ask(); return; }
       rest();
     };
     // the level was changed: the line stays, to build along, but it's from before
@@ -75,8 +99,14 @@ window.BDRobotLine = (() => {
       ctx.fillRect(l, t, s, s);
     };
     const draw = (ctx, ts) => {
-      if (!run) return;
+      if (!run && !soFar) return;
       ctx.save();
+      if (soFar) for (const [x, y] of soFar.deaths.values()) square(ctx, (x + PW / 2) * ts, (y + PH / 2) * ts, ts / 7, "#ff5a5a");
+      if (!run) {
+        for (const [x, y, boss] of soFar.path) if (!boss) square(ctx, (x + PW / 2) * ts, (y + PH / 2) * ts, ts / 9, "#ffd54a");
+        ctx.restore();
+        return;
+      }
       const path = run.path.filter((p) => !p[2]); // (not the boss arena: that's another place)
       for (const [x, y] of path) square(ctx, (x + PW / 2) * ts, (y + PH / 2) * ts, ts / 9, "#ffd54a");
       for (const [x, y] of run.lands) square(ctx, (x + PW / 2) * ts, (y + PH) * ts - ts / 7, ts / 3.5, "#6ff2ff");
