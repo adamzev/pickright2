@@ -6,7 +6,7 @@
 window.BDPlayLife = (S, P, BD) => {
   "use strict";
   const {
-    armorPic, bestKey, builtinLevels, dailyLevelDone, dailyNote, dayKey, el, GALAXY_KEY, galaxyWon,
+    armorPic, bestKey, worldDone, worldEnding, builtinLevels, dailyLevelDone, dailyNote, dayKey, el, GALAXY_KEY, galaxyWon,
     getBest, GHOST_BONUS, H, JUMP_V, loadBag, loadPets, musicOf, NINE_SAFE, noteKey,
     PLAYER_H, PLAYER_W, saveBag, savePets, setBest, SHIELD_TIME, TELEPORT, toast, unlockPet
   } = BD;
@@ -266,8 +266,11 @@ window.BDPlayLife = (S, P, BD) => {
     const lock = chain && chain.nextLock ? chain.nextLock() : ""; // the next group of levels isn't open yet
     const more = chain && chain.i + 1 < chain.count && !lock;
     const goOn = more ? () => chain.playNext(runTotal) : level.goOn; // (goOn: from the Level Maker's Test)
+    // the last level of a land: the end of the world, over the win screen (or before going straight on)
+    const world = !fromEditor && worldDone(level);
     if (goOn && S.straightOn) { // (after this frame is finished)
-      setTimeout(() => { if (S.state === "win") { P.stop(); window.BD_FROM_DARK = S.stayBlack === true; goOn(); } }, 0);
+      const on = () => { window.BD_FROM_DARK = S.stayBlack === true; goOn(); };
+      setTimeout(() => { if (S.state === "win") { P.stop(); if (world) worldEnding(level, on); else on(); } }, 0);
       return;
     }
 
@@ -319,6 +322,7 @@ window.BDPlayLife = (S, P, BD) => {
     msgSlot.innerHTML = "";
     msgSlot.appendChild(box);
     msgSlot.style.marginTop = "8px";
+    if (world) setTimeout(() => { if (S.state === "win" && box.isConnected) worldEnding(level, () => {}); }, 900);
   };
 
   const sparkle = (x, y, colors) => {

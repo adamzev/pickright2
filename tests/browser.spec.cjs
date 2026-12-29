@@ -823,3 +823,51 @@ test('A save point in a boss fight still saves, and Free move stays on until the
   const want = { before: false, fight: [true, true, true], after: false, back: true }
   expect(got).toEqual({ vacuum: want, cat: want, robot: want })
 })
+
+test('The end of a world: beating a land\'s last level plays the movie once, wins three capes, and you can wear one', async ({ page }, info) => {
+  test.setTimeout(60000)
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.setViewportSize({ width: 1200, height: 900 })
+  await page.goto(home)
+  await page.evaluate(() => {
+    window.BD_NO_TITLE = true
+    const old = { nether: 'in to the nether', glitch: 'glich', 'mooshroom-glitch': 'moshroom glich', 'technology-temple': 'tecnolegy Temple', 'secret-reveld': 'secret reveld' }
+    // everything but the tower
+    localStorage.blockdash_best_v1 = JSON.stringify(Object.fromEntries(BDGame.builtinLevels().filter((l) => l.statId !== 'the-tower').map((l) => ['b:' + (old[l.statId] || l.name), 1])))
+    const physics = window.BDPlayPhysics, movie = window.BDWorldEnd.play
+    window.BDPlayPhysics = (s, p, b) => { if (!p.offPage) window.testGame = { s, p }; return physics(s, p, b) }
+    window.BDWorldEnd.play = (o, done) => (window.testMovie = movie(o, done))
+    window.winLevel = async (statId) => {
+      window.testGame = null
+      BDGame.showPlay(BDGame.builtinLevels().find((l) => l.statId === statId), BDGame.showMenu, false)
+      while (!(window.testGame && testGame.s.state === 'run')) await new Promise((r) => setTimeout(r, 20))
+      testGame.p.win()
+    }
+  })
+  const movie = page.locator('.world-end')
+  await page.evaluate(() => winLevel('the-lab')) // the tower is still to beat
+  await page.waitForTimeout(1300)
+  await expect(movie).toHaveCount(0)
+  await page.evaluate(() => winLevel('the-tower'))
+  await expect(movie).toBeVisible()
+  await page.getByRole('button', { name: 'Skip' }).click() // to the prizes, not past them
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible()
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: info.outputPath('complete.png') })
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(movie).toHaveCount(0)
+  expect(await page.evaluate(() => JSON.parse(localStorage.blockdash_capes_v1))).toEqual({ got: ['lightyear', 'dashworld', 'explorer'], worn: 'lightyear' })
+  await page.evaluate(() => winLevel('the-tower')) // only once
+  await page.waitForTimeout(1300)
+  await expect(movie).toHaveCount(0)
+  // the Me page
+  await page.evaluate(() => BDGame.showMenu())
+  await page.locator('.menu-tabs').first().getByRole('button', { name: 'Me', exact: true }).click()
+  await page.getByRole('button', { name: 'Explorer cape' }).click()
+  await expect(page.getByRole('button', { name: 'Explorer cape' })).toHaveAttribute('aria-pressed', 'true')
+  expect(await page.evaluate(() => BDCapes.worn().key)).toBe('explorer')
+  await page.getByRole('button', { name: 'No cape' }).click()
+  expect(await page.evaluate(() => BDCapes.worn())).toBe(null)
+  expect(errors).toEqual([])
+})

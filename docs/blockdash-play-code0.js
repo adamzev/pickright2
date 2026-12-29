@@ -28,7 +28,8 @@ window.BDPlayCode0 = (S, P, BD) => {
   const CAPE_KEY = "blockdash_cape_v1";
   const capeOwned = () => { try { return localStorage.getItem(CAPE_KEY) === "1"; } catch (e) { return false; } };
   // the Cape button on the Me page (blockdash.js) turns it off and on
-  const capeWorn = () => { try { return capeOwned() && localStorage.getItem("blockdash_cape_on") !== "0"; } catch (e) { return false; } };
+  // (or another cape, picked there: blockdash-capes.js)
+  const capeWorn = () => window.BDCapes.worn();
   S.cape = capeWorn();
 
   const [SLIME, SKELETON, SOLDIER] = CRITTERS;
@@ -252,7 +253,8 @@ window.BDPlayCode0 = (S, P, BD) => {
   // (Drawn by code until he draws one in the Art Studio.)
   const drawCape = (x, y, w, h) => {
     if (!S.cape) return;
-    const dir = S.runDir || 1;
+    const dir = S.free ? S.face || 1 : S.runDir || 1;
+    if (S.cape.key !== "red") { window.BDCapes.blown(P.ctx, S.cape.key, x, y, w, h, dir, S.time); return; }
     const flap = Math.floor(S.time * 8) % 2;
     const px = w / 8;
     ctx.fillStyle = "#a8291f";
@@ -305,12 +307,12 @@ window.BDPlayCode0 = (S, P, BD) => {
     ctx.rotate(rot);
     ctx.translate(-w / 2, -h / 2);
     const box = (bx, by, bw, bh, col) => { ctx.fillStyle = col; ctx.fillRect(bx * u, by * v, bw * u, bh * v); };
-    const { neck, back } = at;
-    box(neck - 9 - flap, back - 1 - flap, 4 + flap, 2, "#d1402f"); // the end, flapping
-    box(neck - 9 - flap, back + 1 - flap, 3 + flap, 1, "#a8291f");
-    box(neck - 6, back - 1, 6, 2, "#d1402f"); // along the back
-    box(neck - 6, back + 1, 6, 1, "#a8291f");
-    box(neck - 1, back - 1, 1, 3, "#ffd54a"); // the clasp at the neck
+    const { neck, back } = at, { main, dark, clasp } = S.cape;
+    box(neck - 9 - flap, back - 1 - flap, 4 + flap, 2, main); // the end, flapping
+    box(neck - 9 - flap, back + 1 - flap, 3 + flap, 1, dark);
+    box(neck - 6, back - 1, 6, 2, main); // along the back
+    box(neck - 6, back + 1, 6, 1, dark);
+    box(neck - 1, back - 1, 1, 3, clasp); // the clasp at the neck
     ctx.restore();
     return true;
   };

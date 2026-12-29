@@ -11,7 +11,7 @@
 // blockdash.js calls this once with what it needs, and shows map() and land() as menu pages.
 window.BDWorld = (BD) => {
   "use strict";
-  const { Art, el, levelCard, levelPic, loadLevels, playSeries, showTab, stack, spriteThumb, toMenu, builtinLevels, groupLocked, lockWords, lockCard, lockedLabel } = BD;
+  const { Art, el, levelCard, levelPic, loadLevels, playSeries, showTab, stack, spriteThumb, toMenu, builtinLevels, groupLocked, lockWords, lockCard, lockedLabel, beaten, bestKey, worldEnding } = BD;
   const KEY = "blockdash_world_v1"; // {"cat": [level ids], "techno": [...]}
   // each land: its shapes, as corners on a map 1000 by 700, and [left, top, right, bottom] of the part you tap
   const LANDS = {
@@ -71,6 +71,11 @@ window.BDWorld = (BD) => {
     all[land] = now.includes(sid) ? now.filter((s) => s !== sid) : now.concat(sid);
     try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) { BD.toast("Could not save (storage full?)"); }
   };
+  // the land an official level lives in: { key, name, levels: their statIds }, or null
+  const landOf = (statId) => {
+    const key = Object.keys(OFFICIAL).find((k) => OFFICIAL[k].includes(statId));
+    return key ? { key, name: LANDS[key].name, levels: OFFICIAL[key] } : null;
+  };
   const button = (cls, words, go) => { const b = el("button", cls, words); b.onclick = go; return b; };
 
   // ---- drawing it, block by block ----
@@ -95,13 +100,15 @@ window.BDWorld = (BD) => {
   // always the same "random" number for a square, so the map looks the same every time
   const chance = (x, y, n = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + n * 74.7) * 43758.5453; return v - Math.floor(v); };
   const canvas = (key) => { const c = el("canvas"); c.width = COLS * B; c.height = ROWS * B; if (key) c.dataset.land = key; return c; };
-  const drawMap = () => {
-    const sea = canvas(), lands = Object.fromEntries(Object.keys(LANDS).map((k) => [k, canvas(k)]));
-    const owner = Array.from({ length: ROWS }, (_, y) => Array.from({ length: COLS }, (_, x) => {
+  // whose land each square of the map is: a land, a stone one, or "" for the sea
+  const ground = () => Array.from({ length: ROWS }, (_, y) => Array.from({ length: COLS }, (_, x) => {
       for (const k of Object.keys(LANDS)) if (LANDS[k].shapes.some((s) => inside(s, middle(x), middle(y)))) return k;
       const n = STONE.findIndex((s) => inside(s, middle(x), middle(y)));
       return n < 0 ? "" : "stone" + n;
     }));
+  const drawMap = () => {
+    const sea = canvas(), lands = Object.fromEntries(Object.keys(LANDS).map((k) => [k, canvas(k)]));
+    const owner = ground();
     const at = (x, y) => (owner[y] && owner[y][x] !== undefined ? owner[y][x] : null); // null: off the map
     const c = sea.getContext("2d");
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
@@ -218,8 +225,12 @@ window.BDWorld = (BD) => {
         list.append(card);
       });
       page.append(here.length ? list : el("p", "empty-note", "No levels here yet."), Object.assign(button("small", "✏ Pick levels", () => again(true)), { style: "margin-top: 12px" }));
+      // every official level here beaten: the ending, again or for the first time
+      if (official.length && official.every((l) => beaten(bestKey(l)))) {
+        page.append(Object.assign(button("green small", "🌅 World complete!", () => worldEnding(official[0], () => {})), { style: "margin: 12px 0 0 8px" }));
+      }
     }
     root.append(page);
   };
-  return { land, map };
+  return { land, map, ground, landOf };
 };

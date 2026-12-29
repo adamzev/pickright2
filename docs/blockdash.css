@@ -237,6 +237,10 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .story p { margin: 0; min-height: 2.8em; font-size: 1.05rem; line-height: 1.4; text-align: center; color: #fff; }
 .story button { position: absolute; top: 12px; right: 12px; margin: 0; }
 .story .sound { right: auto; left: 12px; }
+.world-end canvas { width: min(100%, calc((100vh - 170px) * 2)); }
+.world-end .go-on { position: static; }
+.cape-pick.cape-pick { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; }
+.cape-pick canvas { image-rendering: pixelated; }
 @media (max-height: 460px) { .story .sound { max-width: 130px; white-space: normal; } }
 .story-picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 18px; }
 .story-picks label { display: flex; align-items: center; gap: 8px; color: #fff; }

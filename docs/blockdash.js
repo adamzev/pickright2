@@ -3437,7 +3437,9 @@
     }
     let cape = null, capeOn = null; // won in Code 0's epic level (blockdash-play-code0.js)
     try { cape = localStorage.getItem("blockdash_cape_v1"); capeOn = localStorage.getItem("blockdash_cape_on"); } catch (e) { /* none */ }
-    if (cape === "1") {
+    const capes = window.BDCapes.picker(el, showMenu); // the ones from finishing a world (and the red one)
+    if (capes) panel.appendChild(capes);
+    else if (cape === "1") {
       const on = capeOn !== "0";
       const cb = el("button", "small" + (on ? " green" : ""), on ? "Cape: on" : "Cape: off");
       cb.style.marginTop = "8px";
@@ -3776,9 +3778,27 @@
 
   // the World map and its lands (blockdash-world.js)
   let world = null;
-  const showWorld = (land) => {
+  // The end of a world (his idea, blockdash-worldend.js): the movie and the capes,
+  // the first time every official level of a land is beaten. worldDone: the land, if that's now.
+  const WORLDS_KEY = "blockdash_worlds_done_v1"; // ["techno", ...]
+  const worldsDone = () => { try { return JSON.parse(localStorage.getItem(WORLDS_KEY)) || []; } catch (e) { return []; } };
+  const worldDone = (level) => {
+    const land = level.builtin && theWorld().landOf(level.statId);
+    if (!land || worldsDone().includes(land.key)) return null;
+    return builtinLevels().filter((l) => land.levels.includes(l.statId)).every((l) => beaten(bestKey(l))) ? land : null;
+  };
+  const worldEnding = (level, done) => {
+    const land = theWorld().landOf(level.statId), first = window.BDCapes.win(), cape = window.BDCapes.worn();
+    try { localStorage.setItem(WORLDS_KEY, JSON.stringify([...new Set([...worldsDone(), land.key])])); } catch (e) { /* not saved */ }
+    window.BDWorldEnd.play({ Art, look: pickedHero() || "player", ground: theWorld().ground(), name: land.name, land: land.key, first, cape: cape && cape.key }, done);
+  };
+  const theWorld = () => {
     world = world || window.BDWorld({ Art, el, levelCard, levelPic, loadLevels: () => window.BDSync.withIds(), playSeries, showTab, stack, spriteThumb, toast, toMenu: () => showTab("play"),
-      builtinLevels, groupLocked, lockWords, lockCard, lockedLabel });
+      builtinLevels, groupLocked, lockWords, lockCard, lockedLabel, beaten, bestKey, worldEnding });
+    return world;
+  };
+  const showWorld = (land) => {
+    theWorld();
     window.BDStats?.screen(land ? "world: " + land : "world");
     clear("world");
     menuTop("world");
@@ -7023,7 +7043,7 @@
   // blockdash.js's own names that the play files (blockdash-play-*.js) use
   const BD = {
     CODE0, fightAt, fightField, AIR, APPLE_DETECTOR, APPLE_DETECTOR_ON, ARENA_W, arenaBgOf, arenaGrid, armorPic, ARROW_SPEED, Art,
-    baseOf, bestKey, BG_CHANGE, BG_DOWN, COOL_FALL, NEW_AREA, bgOf, BLAZE_DRIFT, BLAZE_MAX, BLAZE_REACH, BLAZE_SHOOT,
+    baseOf, bestKey, worldDone, worldEnding, BG_CHANGE, BG_DOWN, COOL_FALL, NEW_AREA, bgOf, BLAZE_DRIFT, BLAZE_MAX, BLAZE_REACH, BLAZE_SHOOT,
     BLINK_TIME, blinkOn, BLOCK_STEP, BOSS_BODY, BOSS_HP, BOSS_PX, BOSS_SHOT_SPEED,
     BOSS_STAGE, BOSS_TOP, BOSS_X, BOUNCE_V, BOX, BOX_OPEN, boxArenaGrid, builtinLevels,
     BULLET_LIFE, BULLET_SPEED, BULLET_TURN, BUTTON, BUTTON_ON, CARDBOARD, CASTLE_WALL,
