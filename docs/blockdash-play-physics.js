@@ -729,7 +729,11 @@ window.BDPlayPhysics = (S, P, BD) => {
           // has to earn its own pair.
           S.flying = false;
           setBoost(false);
-          setFree(false); // like wings, free moving ends at a save point
+          // like wings, free moving ends at a save point. Not while you're fighting a boss that's in
+          // the level, though: then it ends once the boss is beaten
+          const fight = S.critters.filter((c) => c.boss && !c.gone);
+          for (const c of fight) c.boss.free = false;
+          if (!fight.length) setFree(false);
           S.grid[y][x] = "checkpointOn";
           S.checkpoint = { x, y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.grid.map((r) => r.slice()), looks: { ...S.looks }, notes: { ...S.notes }, bg: S.bgNow, bgLeft: S.bgLeft, bgSplit: S.bgSplit, coolFall: S.coolFall, yarn: S.yarnGot };
           // glitchy iron still falling goes back where it is, to fall again after a respawn

@@ -758,3 +758,44 @@ test('Levels 11 to 15: locked until 6 to 10 are beaten, and all five open and pl
     await page.locator('#play-canvas').screenshot({ path: info.outputPath('level' + (i + 1) + '.png') })
   }
 })
+
+test('A save point in a boss fight still saves, and Free move stays on until the boss is beaten', async ({ page }) => {
+  test.setTimeout(60000)
+  await page.goto(home)
+  await playCreative(page)
+  await page.evaluate(() => BDGame.showMenu())
+  const got = await page.evaluate(async () => {
+    localStorage.blockdash_creative_v1 = JSON.stringify({ on: false, unlocked: true })
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+    const until = async (ok, ms = 9000) => { const end = performance.now() + ms; while (!ok() && performance.now() < end) await wait(8); return !!ok() }
+    const out = {}
+    for (const [name, ch, at, near] of [['vacuum', '\u01c0', 45, 32], ['cat', '\u0236', 20, 14], ['robot', '\u0235', 20, 13]]) {
+      const rows = Array.from({ length: 16 }, (_, y) => (y === 15 ? 'g' : '.').repeat(60))
+      rows[14] = '..P' + '.'.repeat(at - 3) + ch + '.'.repeat(59 - at) // (the vacuum comes for you from 30 blocks away)
+      BDGame.showPlay({ name: 'Tap check', rows }, BDGame.showMenu, false)
+      const s = window.testGame.s, p = window.testGame.p, boss = () => s.critters.find((c) => c.boss && !c.gone)
+      await until(() => s.state === 'run')
+      const save = async () => { // up in the air, out of the way
+        const x = Math.floor(s.player.x), y = 6
+        s.checkpoint = null
+        s.grid[y][x] = 'C'
+        await until(() => { Object.assign(s.player, { y, vy: 0 }); return !!s.checkpoint })
+      }
+      const r = out[name] = {}
+      p.setFree(true)
+      await save()
+      r.before = s.free // no boss awake: it ends, like always
+      await until(() => { s.player.x = Math.max(s.player.x, near); return !!boss() })
+      await save()
+      const c = boss()
+      r.fight = [!!s.checkpoint, !!c, s.free]
+      r.after = c && c.boss.free // what it goes back to once you win
+      p.reset(false)
+      await until(() => s.state === 'run')
+      r.back = s.critters.some((k) => k.kind === c.kind && !k.gone) // the boss is there again if you lose
+    }
+    return out
+  })
+  const want = { before: false, fight: [true, true, true], after: false, back: true }
+  expect(got).toEqual({ vacuum: want, cat: want, robot: want })
+})
