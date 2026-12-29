@@ -3,8 +3,8 @@
 // three with your first world, and pick one on the Me page.
 //
 //   Light Year cape:  a shooting star
-//   Dash World cape:  the world in 3D, turning
-//   Explorer cape:    a fancy compass and map pattern
+//   Dash World cape:  the world in 3D, turning: a cube, as this is a block game (his fix)
+//   Explorer cape:    a fancy compass and map pattern, all in squares
 //
 // (Drawn by code until he draws them in the Art Studio.)
 window.BDCapes = (() => {
@@ -76,7 +76,7 @@ window.BDCapes = (() => {
     dashworld(px, t) {
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) px(x, y, "#0d1330");
       for (let i = 0; i < 20; i++) px(2 + Math.floor(rnd(i + 9) * (W - 4)), 2 + Math.floor(rnd(i + 90) * (H - 4)), "#7f8cc8");
-      globe(px, W / 2 - 0.5, H / 2 - 0.5, 10.5, t * 0.5, [-0.55, -0.45, 0.7]);
+      cube(px, W / 2 - 0.5, H / 2 - 0.5, 7.5, t * 0.5, [-0.62, -0.62, 0.48], (side, u, v) => LAND(side, Math.floor(u * 7), Math.floor(v * 7)));
       edge(px, "#7fe08a", "#2c62bd");
     },
     explorer(px) {
@@ -86,10 +86,10 @@ window.BDCapes = (() => {
         const v = (Math.abs((x % 6) - 2.5) + Math.abs((y % 6) - 2.5));
         px(x, y, v < 1.5 ? "#2f8a75" : v < 3 ? "#1f6a5c" : "#1a5a4f");
       }
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { // map rings, one of them dashed
-        const d = Math.hypot(x - cx, y - cy), a = Math.atan2(y - cy, x - cx);
-        if (Math.abs(d - 10) < 0.55) px(x, y, GOLD);
-        else if (d < 9.5) px(x, y, d > 8.2 && Math.floor((a + Math.PI) * 5.1) % 2 ? "#c79a2e" : DEEP);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { // square map frames, one of them dashed
+        const d = Math.max(Math.abs(x - cx), Math.abs(y - cy)), a = x + y;
+        if (d === 9.5 || (d === 10.5 && Math.abs(Math.abs(x - cx) - Math.abs(y - cy)) < 2)) px(x, y, GOLD); // (with a stud on each corner)
+        else if (d < 9.5) px(x, y, d === 7.5 && a % 4 < 2 ? "#c79a2e" : DEEP);
       }
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { // the compass: four long points and four short, each half light and half dark
         const dx = x - cx, dy = y - cy, ax = Math.abs(dx), ay = Math.abs(dy);
@@ -112,24 +112,44 @@ window.BDCapes = (() => {
       for (let y = 1; y < H - 1; y += 3) { px(1, y, GOLD); px(W - 2, y, GOLD); }
     },
   };
-  // A ball with the world on it. light: which way the sun is, [x, y, toward you].
-  // ground(u, v): what's at u (once round, 0 to 1) and v (top to bottom); without one, a little made-up world
-  const LAND = (u, v) => {
-    if (v < 0.09 || v > 0.92) return "#ffffff";
-    const s = Math.sin(u * 12.57 + 1) * 0.5 + Math.sin(u * 25.13 + v * 9) * 0.32 + Math.sin(v * 14 + 2 - u * 6.283) * 0.42;
-    return s > 0.62 ? "#c9b26a" : s > 0.16 ? "#4fae4a" : s > 0.04 ? "#3f86dc" : "#2c62bd";
+  // a little made-up world, a square at a time: sea, land and sand on its sides, ice on top
+  const LAND = (side, i, j) => {
+    if (side > 3) return (i + j) % 3 ? "#f4f8ff" : "#cfe2ff";
+    const n = Math.sin((side * 7 + i) * 0.9 + 1) + Math.sin(j * 1.1 + side * 2) * 0.8 + rnd(side * 90 + i * 9 + j) * 0.5;
+    return n > 1.35 ? "#e0c878" : n > 0.35 ? "#4fae4a" : "#2f6fd0";
   };
   const shade = (hex, k) => `rgb(${[1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k))).join()})`;
-  const globe = (px, cx, cy, r, turn, light, ground = LAND, night = null) => {
-    for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
-      const nx = (x - cx) / r, ny = (y - cy) / r, q = nx * nx + ny * ny;
-      if (q > 1) continue;
-      const nz = Math.sqrt(1 - q), lon = Math.atan2(nx, nz) - turn;
-      const u = (((lon / (2 * Math.PI)) % 1) + 1) % 1, v = Math.asin(ny) / Math.PI + 0.5;
-      const sun = nx * light[0] + ny * light[1] + nz * light[2], c = ground(u, v);
-      const lamp = night && sun < -0.05 ? night(u, v, x, y) : null;
-      px(x, y, lamp || shade(c, sun > 0.45 ? 1.12 : sun > 0.15 ? 0.95 : sun > 0 ? 0.68 : sun > -0.12 ? 0.42 : 0.2));
+  // A cube, seen a little from above. half: half its side. light: which way the sun is, [x, y, toward you].
+  // ground(side, u, v, night): the colour there. side: 0 to 3 round it, 4 the top, 5 underneath
+  const TIP = -0.42;
+  const cube = (px, cx, cy, half, turn, light, ground) => {
+    const ca = Math.cos(turn), sa = Math.sin(turn), cb = Math.cos(TIP), sb = Math.sin(TIP), far = Math.ceil(half * 1.8);
+    // from the screen's directions to the cube's own
+    const into = ([x, y, z]) => { const y1 = y * cb + z * sb, z1 = z * cb - y * sb; return [x * ca - z1 * sa, y1, x * sa + z1 * ca]; };
+    const ray = into([0, 0, -1]), sun = into(light);
+    for (let y = -far; y <= far; y++) for (let x = -far; x <= far; x++) {
+      const from = into([x / half, y / half, 9]);
+      let near = -Infinity, off = Infinity, axis = 0;
+      for (let k = 0; k < 3; k++) {
+        if (Math.abs(ray[k]) < 1e-6) { if (Math.abs(from[k]) > 1) off = -Infinity; continue; }
+        const a = (-1 - from[k]) / ray[k], b = (1 - from[k]) / ray[k];
+        if (Math.min(a, b) > near) { near = Math.min(a, b); axis = k; }
+        off = Math.min(off, Math.max(a, b));
+      }
+      if (near > off) continue;
+      const at = from.map((f, k) => f + ray[k] * near), way = -Math.sign(ray[axis]), bright = way * sun[axis];
+      const side = axis === 1 ? (way < 0 ? 4 : 5) : axis === 2 ? (way > 0 ? 0 : 2) : way > 0 ? 1 : 3;
+      const across = side === 0 ? at[0] : side === 2 ? -at[0] : side === 1 ? -at[2] : side === 3 ? at[2] : at[0];
+      const u = Math.min(0.999, Math.max(0, (across + 1) / 2)), v = Math.min(0.999, Math.max(0, ((axis === 1 ? at[2] : at[1]) + 1) / 2));
+      const c = ground(side, u, v, bright < 0);
+      px(Math.round(cx + x), Math.round(cy + y), c.lamp || shade(c, bright < 0 ? 0.28 : 0.55 + 0.6 * bright));
     }
+  };
+  // where a spot on one of its four sides is on the screen, for a cube at 0, 0
+  const spotOn = (half, turn, side, u, v) => {
+    const a = 2 * u - 1, [x, z] = [[a, 1], [1, -a], [-a, -1], [-1, a]][side], y = 2 * v - 1;
+    const x1 = x * Math.cos(turn) + z * Math.sin(turn), z1 = z * Math.cos(turn) - x * Math.sin(turn);
+    return [x1 * half, (y * Math.cos(TIP) - z1 * Math.sin(TIP)) * half];
   };
 
   // a cape hanging flat, redrawn a few times a second
@@ -154,10 +174,10 @@ window.BDCapes = (() => {
   };
   // Worn on someone facing us, in the box x, y, w, h: from the shoulders, blown out behind. dir: 1 running right
   const blown = (ctx, key, x, y, w, h, dir, t) => {
-    const cv = flat(key, t), top = y + h * 0.3, tall = h * 0.62, wide = w * 0.9, n = 18, still = window.BDEffects?.calm();
+    const cv = flat(key, t), top = y + h * 0.3, tall = h * 0.5, wide = w * 0.68, n = 18, still = window.BDEffects?.calm();
     for (let r = 0; r < n; r++) {
       const k = r / n, wave = still ? 0 : Math.sin(t * 9 - k * 5) * k * w * 0.1;
-      ctx.drawImage(cv, 0, r * 2, W, 2, x + w / 2 - wide / 2 - dir * (w * (0.3 + 0.62 * Math.sqrt(k)) + wave), top + (r * tall) / n, wide, tall / n + 0.6);
+      ctx.drawImage(cv, 0, r * 2, W, 2, x + w / 2 - wide / 2 - dir * (w * (0.38 + 0.42 * Math.sqrt(k)) + wave), top + (r * tall) / n, wide, tall / n + 0.6);
     }
   };
 
@@ -187,5 +207,5 @@ window.BDCapes = (() => {
     return box;
   };
 
-  return { KINDS, worn, win, hang, blown, flat, globe, picker };
+  return { KINDS, worn, win, hang, blown, flat, cube, spotOn, picker };
 })();

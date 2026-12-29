@@ -4,8 +4,9 @@
 // WORLD COMPLETE!!!!! and the prizes: three capes (blockdash-capes.js).
 //
 // He wants it to follow the science:
-//   - the sun comes up in the east. From space, the player is right on the line
-//     between night and day, and the sun is off to the east (the right)
+//   - the sun comes up in the east. From space, the sun lights the side of the
+//     world that faces it (the right), and the other side has night
+//   - but it's a block game: the sun is square and the world is a cube
 //   - the sky goes from blue to black, and only then are there stars
 //   - the Milky Way is a barred spiral, and we're about halfway out from its
 //     middle. It turns with its arms trailing behind
@@ -23,7 +24,7 @@ window.BDWorldEnd = (() => {
 
   const WORDS = [
     [0.6, 5, "The sun comes up in the east. (In real life, never look right at the sun!)"],
-    [T.world + 0.8, T.galaxy - 0.4, "You're on the line between night and day."],
+    [T.world + 0.8, T.galaxy - 0.4, "The sun is on your side now. On the other side of the world, it's night."],
     [T.galaxy + 0.8, T.universe - 0.4, "Your sun is one of more than 100 billion stars in the Milky Way."],
     [T.universe + 0.8, T.title - 0.4, "And there are billions and billions of galaxies in the universe."],
   ];
@@ -46,9 +47,9 @@ window.BDWorldEnd = (() => {
       g.fillRect(-900, i ? -100 + i * 18 : -900, 1800, i ? 20 : 820);
     });
     const sy = 2 - up * 34; // the sun, coming up out of the sea
-    for (const [r, c] of [[46, "rgba(255,190,90,0.16)"], [37, "rgba(255,205,110,0.24)"], [28, "#ffd25a"], [23, "#ffe98a"], [17, "#fff8d8"]]) {
-      g.fillStyle = c;
-      for (let y = -r; y <= r; y++) { const w = Math.round(Math.sqrt(r * r - y * y)); g.fillRect(-w, Math.round(sy + y), 2 * w, 1); }
+    for (const [r, c] of [[44, "rgba(255,190,90,0.16)"], [36, "rgba(255,205,110,0.26)"], [28, "#ffd25a"], [23, "#ffe98a"], [17, "#fff8d8"]]) {
+      g.fillStyle = c; // a square sun: it's a block game (his fix)
+      g.fillRect(-r, Math.round(sy) - r, 2 * r, 2 * r);
     }
     g.fillStyle = mix("#16264f", "#2c62bd", up); // the sea, with the sun's path on it
     g.fillRect(-900, -9, 1800, 40);
@@ -65,54 +66,86 @@ window.BDWorldEnd = (() => {
       g.fillStyle = `rgba(10, 10, 34, ${0.72 - up * 0.3})`; // still in shadow: the light comes from behind it
       g.fillRect(x * 16 - 8, y, 16, 1000);
     }
-    // you, from behind: dark against the sun, so there's no face
-    const you = o.you || (o.you = canvas(32, 42)), y2 = you.getContext("2d");
-    y2.globalCompositeOperation = "source-over";
-    y2.clearRect(0, 0, 32, 42);
-    y2.imageSmoothingEnabled = false;
-    o.Art.drawPlayer(y2, 0, 0, 32, 42, 0, o.look);
-    y2.globalCompositeOperation = "source-atop";
-    y2.fillStyle = "rgba(14, 12, 34, 0.86)";
-    y2.fillRect(0, 0, 32, 42);
-    g.fillStyle = "rgba(255, 224, 140, 0.8)";
-    g.drawImage(you, -16, -42);
-    if (o.cape) window.BDCapes.hang(g, o.cape, 0, -27, 22, t);
+    const you = o.you || (o.you = fromBehind(o));
+    for (const [x, y] of [[-1, 0], [1, 0], [0, -1]]) g.drawImage(you.edge, x - 16, y - 42); // the sun, all round your edge
+    g.drawImage(you.back, -16, -42);
+    if (o.cape) window.BDCapes.hang(g, o.cape, 0, -26, 13, t); // (smaller than you, so you can see who's wearing it)
+  };
+  // The player's back, from the picture of their front: the back of the head has no
+  // face, and it's all in shadow, as the sun's on the other side
+  const fromBehind = (o) => {
+    const w = 32, h = 42, back = canvas(w, h), g = back.getContext("2d");
+    const sp = o.Art.SPRITES[o.look] || o.Art.SPRITES.player, sw = sp.width, sh = sp.height, own = canvas(sw, sh), c = own.getContext("2d");
+    c.drawImage(sp, 0, 0);
+    try {
+      const pic = c.getImageData(0, 0, sw, sh), d = pic.data, solid = (x, y) => x >= 0 && y >= 0 && x < sw && y < sh && d[(y * sw + x) * 4 + 3] > 40;
+      const dark = (x, y) => { const i = (y * sw + x) * 4; return d[i] + d[i + 1] + d[i + 2] < 110; };
+      let top = 0;
+      while (top < sh && !Array.from({ length: sw }, (_, x) => x).some((x) => solid(x, top))) top++;
+      if (top < sh * 0.35) { // (not a cat, or anyone else low down on four legs)
+        const neck = top + Math.round((sh - top) * 0.36), count = {};
+        for (let y = top; y < top + Math.ceil((neck - top) * 0.45); y++) for (let x = 0; x < sw; x++) {
+          if (solid(x, y) && !dark(x, y)) { const i = (y * sw + x) * 4, k = [d[i], d[i + 1], d[i + 2]].join(); count[k] = (count[k] || 0) + 1; }
+        }
+        const hair = Object.keys(count).sort((a, b) => count[b] - count[a])[0]; // the top of the head goes all the way down the back of it
+        if (hair) for (let y = top; y < neck; y++) {
+          const row = Array.from({ length: sw }, (_, x) => x).filter((x) => solid(x, y));
+          for (const x of row) if (x > row[0] && x < row[row.length - 1] && !(dark(x, y) && (y === top || y === neck - 1))) {
+            const i = (y * sw + x) * 4;
+            hair.split(",").forEach((v, k) => { d[i + k] = +v; });
+            d[i + 3] = 255;
+          }
+        }
+        c.putImageData(pic, 0, 0);
+      }
+    } catch (e) { /* can't read the picture: just in shadow */ }
+    g.imageSmoothingEnabled = false;
+    g.drawImage(own, 0, 0, w, h);
+    const edge = canvas(w, h), e = edge.getContext("2d");
+    e.drawImage(back, 0, 0);
+    e.globalCompositeOperation = "source-in";
+    e.fillStyle = "#ffe98a";
+    e.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = "source-atop";
+    g.fillStyle = "rgba(14, 12, 34, 0.58)";
+    g.fillRect(0, 0, w, h);
+    return { back, edge };
   };
 
-  // ---- 2: the world, with his World map on it ----
+  // ---- 2: the world: a cube, as everything's made of blocks (his fix), with his World map on each side ----
   const COLOR = { "": "#2c62bd", main: "#5da83a", cat: "#ff9800", techno: "#97a3b8", glitch: "#b06ad0" };
-  // the middle of the land you finished, on the ball: once round (0 to 1), and top to bottom
-  const TOP = 0.2, DEEP = 0.6; // how much of the ball, top to bottom, the map goes over
+  const HALF = 27, SEA_ICE = 0.07;
+  const turnAt = (t) => -Math.PI / 4 - 0.1 + (t - T.world) * 0.05; // a corner toward us: a day side and a night side. It turns west to east
+  // the middle of the land you finished, on the day side
   const spotOf = (o) => {
-    if (o.spot) return o.spot;
-    let n = 0, sx = 0, sy = 0;
-    o.ground.forEach((row, y) => row.forEach((c, x) => { if (c === o.land) { n++; sx += (x + 0.5) / row.length; sy += (y + 0.5) / o.ground.length; } }));
-    return (o.spot = n ? [sx / n / 2, TOP + (sy / n) * DEEP] : [0.25, 0.5]);
-  };
-  const BALL = 40;
-  const world = (g, t, o) => {
-    // you're in the middle, right where the sun is coming up (it turns west to east, like the real one)
-    const r = BALL, turn = -2 * Math.PI * spotOf(o)[0] + (t - T.world) * 0.05;
-    const cell = (u, v) => { // the map goes round it twice
-      const row = o.ground[Math.floor(clamp((v - TOP) / DEEP, 0, 0.999) * o.ground.length)], x = Math.floor(((u * 2) % 1) * row.length);
-      return v < 0.12 || v > 0.89 ? "ice" : v < TOP || v > TOP + DEEP ? "" : row[x];
-    };
-    const color = (u, v) => { const c = cell(u, v); return c === "ice" ? "#f4f8ff" : COLOR[c] || "#6d7a58"; };
-    const lamps = (u, v, x, y) => (cell(u, v) === "techno" && (x * 7 + y * 13) % 5 < 2 ? "#ffd86a" : null); // Techno City at night
-    for (const [d, a] of [[3, 0.1], [2, 0.2], [1, 0.4]]) { // the thin blue air around it, on the day side
-      g.fillStyle = `rgba(120, 190, 255, ${a})`;
-      for (let y = -r - d; y <= r + d; y++) { const w = Math.round(Math.sqrt((r + d) ** 2 - y * y)); g.fillRect(0, y, w, 1); }
+    if (!o.spot) {
+      let n = 0, sx = 0, sy = 0;
+      o.ground.forEach((row, y) => row.forEach((c, x) => { if (c === o.land) { n++; sx += (x + 0.5) / row.length; sy += (y + 0.5) / o.ground.length; } }));
+      o.spot = n ? [sx / n, SEA_ICE + (sy / n) * (1 - 2 * SEA_ICE)] : [0.5, 0.5];
     }
-    // (drawn on its own first, so there are no thin lines between its squares when it's close)
-    const ball = o.ball || (o.ball = canvas(2 * r + 2, 2 * r + 2)), b = ball.getContext("2d");
-    b.clearRect(0, 0, ball.width, ball.height);
-    window.BDCapes.globe((x, y, c) => { b.fillStyle = c; b.fillRect(x + r, y + r, 1, 1); }, 0, 0, r, turn, [0.99, -0.1, 0.02], color, lamps);
-    g.drawImage(ball, -r, -r);
+    return window.BDCapes.spotOn(HALF, turnAt(T.world), 1, ...o.spot);
   };
-  const sunFar = (g, x, y) => { // the sun from space: white, and very bright
-    for (const [r, a] of [[16, 0.12], [11, 0.22], [7, 0.6], [5, 1]]) {
+  const world = (g, t, o) => {
+    const cell = (u, v) => {
+      const row = o.ground[Math.floor(((v - SEA_ICE) / (1 - 2 * SEA_ICE)) * o.ground.length)];
+      return row ? row[Math.floor(u * row.length)] : "ice";
+    };
+    const color = (side, u, v, night) => {
+      const c = side > 3 ? "ice" : cell(u, v);
+      if (c === "ice") return side > 3 && (Math.floor(u * 9) + Math.floor(v * 9)) % 2 ? "#dcebff" : "#f4f8ff";
+      if (night && c === "techno" && (Math.floor(u * 40) + Math.floor(v * 40)) % 2) return { lamp: "#ffd86a" }; // Techno City at night
+      return COLOR[c] || "#6d7a58";
+    };
+    // (drawn on its own first, so there are no thin lines between its squares when it's close)
+    const n = HALF * 2, box = o.box || (o.box = canvas(2 * n, 2 * n)), b = box.getContext("2d");
+    b.clearRect(0, 0, 2 * n, 2 * n);
+    window.BDCapes.cube((x, y, c) => { b.fillStyle = c; b.fillRect(x + n, y + n, 1, 1); }, 0, 0, HALF, turnAt(t), [0.9, -0.3, 0.32], color);
+    g.drawImage(box, -n, -n);
+  };
+  const sunFar = (g, x, y) => { // the sun from space: white, very bright, and square
+    for (const [r, a] of [[15, 0.12], [11, 0.22], [8, 0.6], [6, 1]]) {
       g.fillStyle = `rgba(255, 250, 225, ${a})`;
-      for (let j = -r; j <= r; j++) { const w = Math.round(Math.sqrt(r * r - j * j)); g.fillRect(x - w, y + j, 2 * w, 1); }
+      g.fillRect(x - r, y - r, 2 * r, 2 * r);
     }
   };
 
@@ -215,7 +248,8 @@ window.BDWorldEnd = (() => {
       layer(inK(T.world) * gone(T.galaxy), 0, H / 2, (c) => {
         sunFar(c, Math.round(100 * Math.min(z, 3)), Math.round(-9 * z));
         c.scale(z, z);
-        c.translate(0, -Math.sin((spotOf(o)[1] - 0.5) * Math.PI) * BALL * (1 - smooth(part(t, T.world, T.world + 2.2))));
+        const near = 1 - smooth(part(t, T.world, T.world + 2.2)), [sx, sy] = spotOf(o);
+        c.translate(-sx * near, -sy * near);
         world(c, t, o);
       });
     }
