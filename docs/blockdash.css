@@ -163,6 +163,26 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .menu-more[hidden] { display: none; }
 .menu-more button { flex: 0 1 170px; }
 @media (max-width: 760px) { .menu-more { flex-wrap: nowrap; } .menu-more button { flex: 1 1 0; } }
+/* the World button, in his chalk look, on the menu bar */
+.menu-tabs button.chalk { margin: 0 12px; background: none; border-color: transparent; color: #f6dcc4; }
+.menu-tabs button.chalk.on::before { border-image-source: url(blockdash-chalk-lit.png); }
+/* the World map (blockdash-world.js): his pencil drawing, on paper */
+.world-top { align-items: center; margin-bottom: 10px; }
+.world-top h2 { margin: 0 0 0 8px; }
+.world-scroll { overflow-x: auto; }
+.world-map { position: relative; min-width: 620px; aspect-ratio: 1000 / 700; background: #efe6cf; }
+.world-map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.world-map path { fill: none; stroke: #3d3a38; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.world-map path.faint { stroke: #aaa08c; stroke-width: 3; }
+.world-map path.world-fill { stroke: none; }
+.world-map path[data-land="main"] { fill: #9fd08a; }
+.world-map path[data-land="cat"] { fill: #ffc27a; }
+.world-map path.world-fill.lit { filter: brightness(1.1) drop-shadow(0 0 12px #e07a3c); }
+.world-land.world-land { position: absolute; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: none; border-color: transparent; color: #2a2624; font-weight: 700; text-shadow: none; }
+.world-land canvas { image-rendering: pixelated; }
+.world-picks { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.world-picks button { margin: 0; }
 /* the Mystery Box / Cat Box tab: a gold square when there's one to open */
 .box-ready { display: inline-block; width: 10px; height: 10px; margin-left: 8px; background: var(--gold); border: 2px solid #000; }
 .cat-box { text-align: center; }
@@ -907,3 +927,5 @@ html.weird :is(.mode-label, .play-hud .att) { color: #e6e6f0; }
 
 /* The Weird Update: what you click falls off (blockdash-weirdfall.js) */
 .weird-gone, .weird-gone * { visibility: hidden !important; }
+/* the lands on the World map keep the shapes he drew */
+.weird.weird.weird .world-map .world-land { background: none; border-color: transparent; box-shadow: none; animation: none; color: #2a2624; text-shadow: none; border-radius: 0; }

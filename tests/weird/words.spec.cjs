@@ -47,6 +47,7 @@ test('words: weird everywhere, put through only once, and back to normal after',
 test('words: normal without The Weird Update, and other languages are left alone', async ({ browser }) => {
   for (const [weird, lang, sees] of [[false, 'en', 'Mystery Box'], [true, 'es', 'Caja misteriosa']]) {
     const page = await browser.newPage(); await open(page, weird, lang)
+    await page.evaluate(() => document.querySelector('.menu-tabs').lastElementChild.click()) // (the box is under More)
     await expect(page.getByText(sees).first()).toBeVisible(); expect(await page.evaluate(() => document.body.innerText)).not.toMatch(/Suspicious cardboard|floor/i)
     await page.close()
   }
