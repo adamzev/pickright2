@@ -1011,7 +1011,7 @@ test('Phone: ◀ and ▶ are big, on opposite sides, and the boss arena is betwe
   await page.context().close()
 })
 
-test('Phone: jumping while you steer: tap the other arrow, or slide up on the one you hold', async ({ browser }) => {
+test('Phone: jumping while you steer: slide up on the arrow or tap the pad above one, and turning round is instant', async ({ browser }) => {
   const page = await phone(browser)
   await page.evaluate(async () => {
     await start(4); testGame.s.introSeen = true; testGame.p.enterBoss(0, 0)
@@ -1023,25 +1023,21 @@ test('Phone: jumping while you steer: tap the other arrow, or slide up on the on
   const touch = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([id, x, y = 345]) => ({ id, x, y })) })
   const now = () => page.evaluate(() => [testGame.s.moveL, testGame.s.moveR, window.jumps, testGame.s.holding])
   await page.waitForTimeout(400)
-  // two thumbs: hold ▶, tap ◀
+  // a thumb on each: the newest wins at once, with no jump
   await page.evaluate(() => calm())
-  const labels = page.locator('.move-btn')
-  await expect(labels).toHaveText(['◀', '▶'])
   await touch('touchStart', [1, 800])
-  await expect(labels).toHaveText(['JUMP', '▶']) // the free one says what it does
-  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT })
+  expect(await now()).toEqual([false, true, 0, false])
   await touch('touchStart', [1, 800], [2, 40])
-  await expect.poll(now).toEqual([false, true, 1, true])
+  expect(await now()).toEqual([true, false, 0, false])
   await touch('touchEnd', [2, 40])
-  expect(await now()).toEqual([false, true, 1, false])
-  // tap it again but let go of ▶ first: now you go left
-  await touch('touchStart', [1, 800], [2, 40])
-  await touch('touchEnd', [1, 800])
-  expect((await now()).filter((v) => typeof v === 'boolean')).toEqual([true, false, false])
-  await expect(labels).toHaveText(['◀', 'JUMP'])
+  expect(await now()).toEqual([false, true, 0, false])
+  // still going right: tap the pad above ◀
+  const pad = await page.locator('.jump-pad').first().boundingBox()
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT })
+  await touch('touchStart', [1, 800], [2, pad.x + 40, pad.y + 20])
+  await expect.poll(now).toEqual([false, true, 1, true])
   await touch('touchEnd')
   expect((await now()).slice(0, 2)).toEqual([false, false])
-  await expect(labels).toHaveText(['◀', '▶'])
   // one thumb: hold ◀, slide up
   await page.waitForTimeout(900)
   await page.evaluate(() => calm())

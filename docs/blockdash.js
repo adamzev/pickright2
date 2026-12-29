@@ -8030,39 +8030,26 @@
     P.controls = offPage || S.creative ? null : window.BDControls.forPlay(S, { canvas, padRow, stage, toast,
       jump: hop,
       atX: (e) => { const at = P.tapAt(e); return at ? S.camX + at.x / TS / S.zoom - S.player.x - PLAYER_W / 2 : 0; } });
-    // ◀ ▶: a finger can slide from one to the other without letting go. Two ways to jump while
-    // you go: tap the other arrow, as that's where your free thumb is (it says JUMP while you
-    // hold this one: his dad's idea), or slide up on the one you're holding
+    // ◀ ▶: a finger can slide from one to the other without letting go. With a thumb on each, the
+    // newest one wins, so turning round is quick (tapping the other one mustn't jump: he tried it).
+    // Sliding up on the one you're holding jumps that way; on a phone a JUMP pad above it shows where.
     const SLIDE_UP = 26; // how far up that is, in pixels
-    const steering = new Map(); // each finger: the button it's on, the lowest it's been, and if it's jumping
+    const steering = new Map(); // each finger, oldest first: the button it's on, and the lowest it's been
     const steer = () => {
-      const all = [...steering];
-      if (all.length && all.every(([, f]) => f.jumps)) { // the thumb that was steering let go: this one steers now
-        const [id, f] = all[0];
-        f.jumps = false;
-        if (jumpPointer === id) { jumpPointer = null; S.holding = false; }
-      }
-      const on = (btn) => all.some(([, f]) => f.btn === btn && !f.jumps);
-      S.moveL = on(leftBtn);
-      S.moveR = on(rightBtn);
-      for (const [btn, arrow, other] of [[leftBtn, "◀", rightBtn], [rightBtn, "▶", leftBtn]]) {
-        const jump = on(other) && !on(btn), says = jump ? "JUMP" : arrow;
-        if (btn.dataset.says === says) continue;
-        btn.dataset.says = btn.textContent = says;
-        btn.classList.toggle("says-jump", jump);
-      }
+      const last = [...steering.values()].pop();
+      S.moveL = !!last && last.btn === leftBtn;
+      S.moveR = !!last && last.btn === rightBtn;
     };
     for (const btn of [leftBtn, rightBtn]) {
-      btn.addEventListener("pointerdown", (e) => {
-        e.preventDefault();
-        const jumps = !titleOn() && [...steering.values()].some((f) => f.btn !== btn && !f.jumps);
-        steering.set(e.pointerId, { btn, y: e.clientY, jumps });
-        steer();
-        if (jumps) { jumpPointer = e.pointerId; if (!pressJump()) S.holding = true; }
-      });
+      if (!S.creative && window.BDPhone?.viewWidth()) { // only phones, and Creative has a Fly button
+        const pad = el("span", "jump-pad", "JUMP");
+        pad.setAttribute("aria-hidden", "true");
+        btn.append(pad);
+      }
+      btn.addEventListener("pointerdown", (e) => { e.preventDefault(); steering.set(e.pointerId, { btn, y: e.clientY }); steer(); });
       btn.addEventListener("pointermove", (e) => {
         const f = steering.get(e.pointerId);
-        if (!f || f.jumps) return;
+        if (!f) return;
         f.y = Math.max(f.y, e.clientY);
         if (f.y - e.clientY > SLIDE_UP) { f.y = e.clientY; hop(); }
         const under = document.elementFromPoint(e.clientX, e.clientY);
