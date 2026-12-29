@@ -205,3 +205,522 @@ test('Movie editor: no gaps, and one Undo takes back the drag', async ({ page })
   await page.locator('.story-edit button', { hasText: 'Undo' }).click()
   expect(await drawn()).toEqual([])
 })
+
+// ---- backgrounds ----
+test('A Background change block splits the background where it is, both ways', async ({ page }, info) => {
+  await page.goto(home)
+  const kinds = await page.evaluate(async () => {
+    const rows = Array.from({ length: 12 }, (_, y) => (y === 11 ? 'g' : '.').repeat(60))
+    rows[10] = '..P' + '.'.repeat(57)
+    rows[10] = rows[10].slice(0, 12) + '\u01ad' + rows[10].slice(13)
+    localStorage.blockdash_creative_v1 = JSON.stringify({ on: true, unlocked: true })
+    const original = window.BDPlayPhysics
+    window.BDPlayPhysics = (s, p, b) => { if (p.level.name === 'Split') window.testGame = { s, p }; return original(s, p, b) }
+    const drawn = [], art = window.BDArt, was = art.drawBackground
+    art.drawBackground = (...a) => { drawn.push(a[1]); return was(...a) }
+    BDGame.showPlay({ name: 'Split', bg: 'overworld', rows, notes: { '12,10': 'factory' } }, BDGame.showMenu, false)
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+    const at = async (x) => {
+      window.testGame.s.player.x = x
+      window.testGame.s.camX = Math.max(0, x - 6)
+      await wait(60)
+      drawn.length = 0
+      await wait(120)
+      return { drawn: [...new Set(drawn)].sort(), here: window.testGame.s.bgNow }
+    }
+    await wait(300)
+    return [await at(3), await at(14), await at(35), await at(3)]
+  })
+  await page.screenshot({ path: info.outputPath('split.png') })
+  expect(kinds[0]).toEqual({ drawn: ['factory', 'overworld'], here: null })
+  expect(kinds[1]).toEqual({ drawn: ['factory', 'overworld'], here: 'factory' })
+  expect(kinds[2]).toEqual({ drawn: ['factory'], here: 'factory' })
+  expect(kinds[3]).toEqual({ drawn: ['factory', 'overworld'], here: null })
+})
+
+test('A Background change (down) block changes the background from it down', async ({ page }, info) => {
+  await page.goto(home)
+  const got = await page.evaluate(async () => {
+    // his level: ground with a hole in it, a tunnel at the bottom, and the factory at its end
+    const rows = Array.from({ length: 24 }, (_, y) => Array.from({ length: 60 }, (_, x) =>
+      y < 7 || (x > 13 && x < 19) || (y > 18 && y < 22 && x > 13) ? '.' : 'g'))
+    for (const y of [22, 23]) rows[y].fill('g')
+    rows[6][2] = 'P'
+    rows[7][15] = '\u0227'
+    rows[21][30] = '\u01ad'
+    localStorage.blockdash_creative_v1 = JSON.stringify({ on: true, unlocked: true })
+    const original = window.BDPlayPhysics
+    window.BDPlayPhysics = (s, p, b) => { if (p.level.name === 'Down') window.testGame = { s, p }; return original(s, p, b) }
+    const drawn = [], art = window.BDArt, was = art.drawBackground
+    art.drawBackground = (...a) => { drawn.push(a[1]); return was(...a) }
+    BDGame.showPlay({ name: 'Down', bg: 'overworld', rows: rows.map((r) => r.join('')), notes: { '15,7': 'castle', '30,21': 'factory' } }, BDGame.showMenu, false)
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+    const at = async (x, y) => {
+      Object.assign(window.testGame.s.player, { x, y, vy: 0 })
+      await wait(150)
+      drawn.length = 0
+      await wait(100)
+      return { drawn: [...new Set(drawn)].sort(), here: window.testGame.s.bgNow }
+    }
+    await wait(300)
+    const out = [await at(16, 21), await at(28, 21), await at(33, 21), await at(17, 21), await at(11, 6)]
+    return out
+  })
+  await page.screenshot({ path: info.outputPath('down.png') })
+  expect(got.map((g) => g.here)).toEqual(['castle', 'castle', 'factory', 'castle', null])
+  expect(got[1].drawn).toEqual(['castle', 'factory'])
+  expect(got[4].drawn).toEqual(['castle', 'overworld'])
+})
+
+test('Factory blocks go in a level from the Level Maker, and you can stand on them', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1300, height: 1300 })
+  await page.goto(home)
+  await page.evaluate(() => localStorage.setItem('blockdash_packs', '["tech"]'))
+  await page.goto(home + '?edit')
+  await page.evaluate((rows) => { BDGame.saveLevels([{ name: 'Tap check', rows }]); BDGame.showMenu() }, flat())
+  await page.locator('.my-level button', { hasText: '✏ Edit' }).first().click()
+  await page.getByPlaceholder(/Search blocks/).fill('factory')
+  for (const [name, x] of [['Factory block (out)', 3], ['Factory block (in)', 4]]) {
+    await page.getByText(name, { exact: true }).filter({ visible: true }).first().click()
+    await page.locator('#editor-canvas').evaluate((c, x) => {
+      const r = c.getBoundingClientRect()
+      c.setPointerCapture = () => {}
+      for (const type of ['pointerdown', 'pointerup']) c.dispatchEvent(new PointerEvent(type, {
+        bubbles: true, pointerId: 1, pointerType: 'mouse', clientX: r.left + (x + 0.5) * r.width / 40, clientY: r.top + 8.5 * r.height / 12
+      }))
+    }, x)
+  }
+  await expect.poll(() => page.evaluate(() => BDGame.loadLevels()[0].rows[8].slice(3, 5))).toBe('\u0228\u0229')
+  await page.screenshot({ path: info.outputPath('factory.png') })
+  await playCreative(page)
+  await page.waitForTimeout(300)
+  const feet = await page.evaluate(async () => {
+    const { s } = window.testGame
+    s.grid[8][3] = '\u0228'
+    s.grid[8][4] = '\u0229'
+    Object.assign(s.player, { x: 3.5, y: 5, vy: 0 })
+    await new Promise((r) => setTimeout(r, 1200))
+    return s.player.y
+  })
+  expect(feet).toBeGreaterThan(6)
+  expect(feet).toBeLessThan(8)
+})
+
+test('The outside of a factory: wall, window, roof and chimney are kept, listed and solid', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1300, height: 1300 })
+  await page.goto(home)
+  await page.evaluate(() => localStorage.setItem('blockdash_packs', '["tech"]'))
+  await page.goto(home + '?edit')
+  const W = '\u022a', N = '\u022b', R = '\u022c', C = '\u022d'
+  const rows = flat()
+  const put = (y, s) => { rows[y] = rows[y].slice(0, 5) + s + rows[y].slice(5 + s.length) }
+  put(4, '.....' + C + '..'); put(5, '.....' + C + '..'); put(6, R.repeat(8))
+  put(7, W.repeat(8)); put(8, W + N + W + N + W + N + W + W); put(9, W.repeat(8)); put(10, W.repeat(8))
+  await page.evaluate((rows) => { BDGame.saveLevels([{ name: 'Outside', rows }]); BDGame.showMenu() }, rows)
+  await page.locator('.my-level button', { hasText: '✏ Edit' }).first().click()
+  await page.getByPlaceholder(/Search blocks/).fill('factory')
+  for (const name of ['Factory wall', 'Factory window', 'Factory roof', 'Factory chimney']) {
+    await expect(page.getByText(name, { exact: true }).filter({ visible: true }).first()).toBeVisible()
+  }
+  expect(await page.evaluate(() => BDGame.loadLevels()[0].rows)).toEqual(rows)
+  await page.screenshot({ path: info.outputPath('outside.png') })
+  await playCreative(page)
+  await page.waitForTimeout(300)
+  const feet = await page.evaluate(async (kinds) => {
+    const { s } = window.testGame, out = []
+    for (const k of kinds) {
+      for (const x of [3, 4]) s.grid[8][x] = k
+      Object.assign(s.player, { x: 3.5, y: 5.5, vy: 0 })
+      await new Promise((r) => setTimeout(r, 900))
+      out.push(s.player.y > 6 && s.player.y < 8)
+    }
+    return out
+  }, [W, N, R, C])
+  expect(feet).toEqual([true, true, true, true])
+})
+
+test('A Mini bot rolls about, turns round at walls, beeps when bumped and never hurts', async ({ page }, info) => {
+  await page.goto(home)
+  await playCreative(page)
+  await page.evaluate(() => BDGame.showMenu())
+  const got = await page.evaluate(async () => {
+    localStorage.blockdash_creative_v1 = JSON.stringify({ on: false, unlocked: true })
+    const rows = Array.from({ length: 12 }, (_, y) => (y === 11 ? 'g' : '.').repeat(40))
+    rows[10] = '..P...s..\u022e..s' + '.'.repeat(27)
+    const sounds = [], was = window.BDMusic.sfx
+    window.BDMusic.sfx = (k, ...a) => { sounds.push(k); return was(k, ...a) }
+    BDGame.showPlay({ name: 'Tap check', rows }, BDGame.showMenu, false)
+    const { s } = window.testGame, bot = s.critters[0], faces = new Set(), xs = []
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+    const hold = () => Object.assign(s.player, { x: 3, y: 10 - 0.9 + 0, vy: 0 })
+    for (let i = 0; i < 160; i++) { hold(); s.state = 'run'; await wait(30); faces.add(bot.face); xs.push(bot.x) }
+    const hp = s.hp
+    for (const x of [6, 12]) s.grid[10][x] = '.' // (no walls to run into: only the bot could hurt you)
+    Object.assign(s.player, { x: bot.x, y: bot.y - 0.2, vy: 0 })
+    await wait(400)
+    return { faces: [...faces].sort(), min: Math.min(...xs), max: Math.max(...xs), beeped: sounds.includes('bot'), gone: bot.gone, hurt: s.hp < hp, state: s.state }
+  })
+  await page.screenshot({ path: info.outputPath('bot.png') })
+  expect(got.faces).toEqual([-1, 1])
+  expect(got.min).toBeGreaterThanOrEqual(6.9)
+  expect(got.max).toBeLessThanOrEqual(11.3)
+  expect(got).toMatchObject({ beeped: true, gone: false, hurt: false, state: 'run' })
+})
+
+test('More bots: they all attack, the advanced one jumps a hole and shoots, and each can be stomped', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1300, height: 1300 })
+  await page.goto(home)
+  await page.evaluate(() => localStorage.setItem('blockdash_packs', '["tech"]'))
+  await page.goto(home + '?edit')
+  const rows = flat()
+  rows[10] = '..P..\u022e.\u022f.\u0230.\u0231' + '.'.repeat(28)
+  rows[7] = '.'.repeat(13) + '\u0232' + '.'.repeat(26)
+  await page.evaluate((rows) => { BDGame.saveLevels([{ name: 'Bots', rows }]); BDGame.showMenu() }, rows)
+  await page.locator('.my-level button', { hasText: '✏ Edit' }).first().click()
+  await page.getByPlaceholder(/Search blocks/).fill('bot')
+  for (const name of ['Mini bot', 'Mini hostile bot', 'Normal bot', 'Advanced bot', 'Drone bot']) {
+    await expect(page.getByText(name, { exact: true }).filter({ visible: true }).first()).toBeVisible()
+  }
+  expect(await page.evaluate(() => BDGame.loadLevels()[0].rows)).toEqual(rows)
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: info.outputPath('bots.png') })
+  await playCreative(page)
+  await page.evaluate(() => BDGame.showMenu())
+  const got = await page.evaluate(async () => {
+    localStorage.blockdash_creative_v1 = JSON.stringify({ on: false, unlocked: true })
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+    const play = (row, high) => {
+      const rows = Array.from({ length: 12 }, (_, y) => (y === 11 ? 'g' : '.').repeat(40))
+      rows[10] = row.padEnd(40, '.')
+      if (high) rows[7] = high.padEnd(40, '.')
+      BDGame.showPlay({ name: 'Tap check', rows }, BDGame.showMenu, false)
+      return window.testGame.s
+    }
+    const watch = async (s, ms, x, look) => {
+      for (const end = performance.now() + ms; performance.now() < end;) { Object.assign(s.player, { x, y: 10.1, vy: 0 }); s.state = 'run'; look && look(); await wait(16) }
+    }
+    const out = { hurts: {}, stomps: {}, lasers: {} }
+    // left alone with you standing still, each one gets you
+    for (const [name, row, high] of [['bad', '..P....\u022f'], ['normal', '..P....\u0230'], ['advanced', '..P.......\u0231'], ['drone', '..P', '........\u0232']]) {
+      const s = play(row, high), hp = s.hp
+      let shot = false
+      await watch(s, 3300, 3, () => { shot = shot || s.arrows.some((a) => a.laser) })
+      out.hurts[name] = s.hp < hp
+      out.lasers[name] = shot
+    }
+    // how many stomps each takes
+    for (const [name, k] of [['bad', '\u022f'], ['normal', '\u0230'], ['advanced', '\u0231'], ['drone', '\u0232']]) {
+      const s = play('..P....' + k), c = s.critters[0]
+      await wait(100)
+      let n = 0
+      while (!c.gone && n < 5) {
+        s.state = 'run'; s.hp = 4; s.arrows = []; c.hurtT = 0
+        Object.assign(s.player, { x: c.x, y: c.y - 1, vy: 6 })
+        n++
+        await wait(120)
+      }
+      out.stomps[name] = n
+    }
+    const s = play('..P\u0231')
+    s.grid[11][7] = s.grid[11][8] = '.' // a hole
+    s.grid[10][12] = 's'
+    s.hurtT = 99
+    await watch(s, 4000, 16)
+    out.advanced = { x: s.critters[0].x, gone: s.critters[0].gone }
+    BDGame.showMenu()
+    return out
+  })
+  expect(got.hurts).toEqual({ bad: true, normal: true, advanced: true, drone: true })
+  expect(got.lasers).toEqual({ bad: false, normal: false, advanced: true, drone: true })
+  expect(got.stomps).toEqual({ bad: 1, normal: 2, advanced: 3, drone: 1 })
+  expect(got.advanced.gone).toBe(false)
+  expect(got.advanced.x).toBeGreaterThan(12.9)
+})
+
+test('The Stamper squashes you and bad bots, you can wait and get by, and the belt carries you', async ({ page }, info) => {
+  await page.goto(home)
+  await playCreative(page)
+  await page.evaluate(() => BDGame.showMenu())
+  const got = await page.evaluate(async () => {
+    localStorage.blockdash_creative_v1 = JSON.stringify({ on: false, unlocked: true })
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+    const play = (extra = '') => {
+      const rows = Array.from({ length: 12 }, () => '.'.repeat(40))
+      rows[11] = 'gggg' + '\u0234'.repeat(16) + 'g'.repeat(20)
+      rows[10] = ('..P' + extra).padEnd(40, '.')
+      rows[6] = '.'.repeat(10) + '\u0233\u0233' + '.'.repeat(28)
+      BDGame.showPlay({ name: 'Tap check', rows }, BDGame.showMenu, false)
+      window.testGame.p.setFree(true)
+      return window.testGame.s
+    }
+    const until = async (ok, ms = 7000) => { const end = performance.now() + ms; while (!ok() && performance.now() < end) await wait(8); return ok() }
+    const part = (s) => s.time % 3.1
+    const out = {}
+    let s = play()
+    await until(() => s.state === 'run' && s.player.onGround)
+    s.player.x = 5
+    const x0 = s.player.x
+    await wait(600)
+    out.carried = s.player.x - x0
+    // under it as it slams
+    await until(() => part(s) > 0.2 && part(s) < 0.5)
+    await until(() => { if (part(s) < 1.95 && s.state === 'run') s.player.x = 10.3; return s.state === 'dead' }, 3000)
+    out.squashed = s.deathKind
+    // waiting for it to go up, then through
+    s = play()
+    await until(() => s.state === 'run' && s.player.onGround)
+    await until(() => { if (part(s) > 0.15 && part(s) < 0.4) return true; s.player.x = 8.5; return false })
+    await until(() => { s.player.x += 0.05; return s.player.x > 13 })
+    out.through = s.state
+    // a bad bot under it
+    s = play('......\u022f\u022e')
+    await until(() => s.state === 'run')
+    const [bad, nice] = s.critters
+    await until(() => { s.player.x = 5; s.hurtT = 9; for (const c of [bad, nice]) { c.awake = true; if (!c.gone) c.x = 10.1 } return bad.gone })
+    out.bots = [bad.gone, nice.gone]
+    BDGame.showMenu()
+    return out
+  })
+  expect(got.carried).toBeGreaterThan(0.8)
+  expect(got).toMatchObject({ squashed: 'squash', through: 'run', bots: [true, false] })
+})
+
+test('The Giant robot: wakes, stays put, shoots, punches, shuts the way on, and S or the Sword button hurts it only when it is down', async ({ page }, info) => {
+  test.setTimeout(60000)
+  await page.goto(home)
+  await playCreative(page)
+  await page.evaluate(() => BDGame.showMenu())
+  const got = await page.evaluate(async () => {
+    localStorage.blockdash_creative_v1 = JSON.stringify({ on: false, unlocked: true })
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+    const until = async (ok, ms = 9000) => { const end = performance.now() + ms; while (!ok() && performance.now() < end) await wait(8); return !!ok() }
+    const rows = Array.from({ length: 12 }, (_, y) => (y === 11 ? 'g' : '.').repeat(60))
+    rows[10] = '..P' + '.'.repeat(17) + '\u0235' + '.'.repeat(39)
+    const play = () => { BDGame.showPlay({ name: 'Tap check', rows }, BDGame.showMenu, false); return window.testGame.s }
+    const out = {}
+    let s = play(), c = s.critters[0]
+    await until(() => s.state === 'run')
+    s.player.x = 5
+    await wait(200)
+    out.asleep = !c.boss
+    // standing still, it gets you
+    await until(() => { if (s.state === 'run') s.player.x = Math.max(s.player.x, 13); return !!c.boss })
+    out.free = s.free
+    const seen = new Set()
+    let waves = 0, low = 0, high = 0
+    await until(() => {
+      Object.assign(s.player, { x: 13, y: 3, vy: 0 }) // (up out of the way, to watch it)
+      seen.add(c.boss.stage)
+      waves = Math.max(waves, c.boss.waves.length)
+      for (const a of s.arrows) if (a.y > 10) low++; else high++
+      return c.boss.stage === 'punch' && c.boss.waves.length
+    }, 14000)
+    out.seen = [...seen]
+    out.stays = Math.abs(c.x - 18.5) < 0.01
+    out.attacks = [waves > 0, low > 0, high > 0]
+    out.low = c.h
+    s.player.x = 45
+    await wait(60)
+    out.shut = s.player.x < 32
+    const btn = document.querySelector('.sword-btn')
+    const click = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', bubbles: true, cancelable: true }))
+    const tap = () => btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 1 }))
+    const by = () => { Object.assign(s.player, { x: c.x - 1.4, y: 10.1, vy: 0 }); s.hurtT = 9; s.hp = 4 }
+    // standing up: clang, it takes nothing off
+    c.boss.t = 0
+    await until(() => c.boss.stage === 'shoot')
+    by(); click(); await wait(100)
+    out.standing = c.boss.hp
+    out.button = [btn.style.display !== 'none', btn.classList.contains('green')]
+    await wait(350)
+    c.boss.stage = 'shoot'; c.boss.t = 0
+    await until(() => c.boss.stage === 'punch')
+    // down, but too far away: a miss
+    Object.assign(s.player, { x: c.x - 5, y: 10.1, vy: 0 }); s.hurtT = 9; click(); await wait(50)
+    out.far = c.boss.hp
+    await wait(350)
+    by(); click(); await wait(50)
+    out.hit = c.boss.hp
+    click(); await wait(20)
+    out.tooSoon = c.boss.hp
+    await wait(350)
+    by(); tap(); await wait(50)
+    out.tapped = c.boss.hp
+    out.green = btn.classList.contains('green')
+    await until(() => { if (c.gone) return true; if (c.boss.stage !== 'punch') { c.boss.stage = 'shoot'; c.boss.t = 0 } c.boss.t = Math.min(c.boss.t, 3); by(); click(); return c.gone }, 25000)
+    out.beaten = c.gone
+    await wait(80)
+    out.hidden = btn.style.display === 'none'
+    out.state = s.state
+    s.player.x = 40
+    await wait(60)
+    out.open = s.player.x > 35
+    // and it really can hurt you
+    s = play(); c = s.critters[0]
+    await until(() => s.state === 'run')
+    s.player.x = 13
+    await until(() => !!c.boss)
+    const hp = s.hp
+    out.hurts = await until(() => { if (s.state === 'run') s.player.x = 13; return s.hp < hp }, 6000)
+    BDGame.showMenu()
+    return out
+  })
+  expect(got).toEqual({ asleep: true, free: true, seen: ['shoot', 'punch'], stays: true, attacks: [true, true, true], low: 1.9, shut: true,
+    standing: 100, far: 100, hit: 96, tooSoon: 96, tapped: 92, button: [true, false], green: true, hidden: true, beaten: true, state: 'run', open: true, hurts: true })
+})
+
+test('The Mega cat boss: wakes, throws yarn, rains fish, naps, only the nap hurts it, and at 0 health you tame it', async ({ page }) => {
+  test.setTimeout(90000)
+  await page.goto(home)
+  await playCreative(page)
+  await page.evaluate(() => BDGame.showMenu())
+  const got = await page.evaluate(async () => {
+    localStorage.blockdash_creative_v1 = JSON.stringify({ on: false, unlocked: true })
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+    const until = async (ok, ms = 9000) => { const end = performance.now() + ms; while (!ok() && performance.now() < end) await wait(8); return !!ok() }
+    const rows = Array.from({ length: 12 }, (_, y) => (y === 11 ? 'g' : '.').repeat(60))
+    rows[10] = '..P' + '.'.repeat(17) + '\u0236' + '.'.repeat(39)
+    const play = () => { BDGame.showPlay({ name: 'Tap check', rows }, BDGame.showMenu, false); return window.testGame.s }
+    const swing = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', bubbles: true, cancelable: true }))
+    const out = {}
+    let s = play(), c = s.critters[0]
+    await until(() => s.state === 'run')
+    s.player.x = 5
+    await wait(200)
+    out.asleep = !c.boss
+    await until(() => { s.player.x = Math.max(s.player.x, 14); return !!c.boss })
+    const seen = new Set(), at = c.x
+    let rolls = 0, hops = 0, marks = 0
+    await until(() => {
+      Object.assign(s.player, { x: 14, y: 3, vy: 0 })
+      seen.add(c.boss.stage)
+      for (const y of c.boss.yarn) if (y.hops) hops++; else rolls++
+      marks += c.boss.fish.length
+      return c.boss.stage === 'nap'
+    }, 14000)
+    out.seen = [...seen]
+    out.attacks = [rolls > 0, hops > 0, marks > 0]
+    out.stays = c.x === at
+    s.player.x = 45
+    await wait(60)
+    out.shut = s.player.x < 32
+    const by = () => { Object.assign(s.player, { x: c.x - 1.4, y: 10.1, vy: 0 }); s.hurtT = 9; s.hp = 4 }
+    c.boss.stage = 'yarn'; c.boss.open = false; c.boss.t = 3
+    by(); swing(); await wait(60)
+    out.awake = c.boss.hp
+    await wait(350)
+    c.boss.stage = 'fish'; c.boss.t = 0
+    await until(() => c.boss.stage === 'nap')
+    by(); swing(); await wait(60)
+    out.nap = c.boss.hp
+    await until(() => { if (c.tame) return true; if (!c.boss.open) { c.boss.stage = 'fish'; c.boss.t = 0 } by(); swing(); return !!c.tame }, 30000)
+    out.tamed = !!c.tame && !c.gone && !c.boss
+    out.pet = JSON.parse(localStorage.blockdash_pets_v1).owned
+    s.player.x = 40
+    await wait(60)
+    out.open = s.player.x > 35
+    out.follows = await until(() => { s.player.x = 40; return Math.abs(c.x - 40) < 2.5 && c.w < 1.2 }, 5000)
+    const well = s.hp
+    s.hurtT = 0
+    await wait(500)
+    out.gentle = s.hp === well
+    s = play(); c = s.critters[0]
+    await until(() => s.state === 'run')
+    s.player.x = 14
+    await until(() => !!c.boss)
+    const hp = s.hp
+    out.hurts = await until(() => { if (s.state === 'run') s.player.x = 14; return s.hp < hp }, 8000)
+    BDGame.showMenu()
+    return out
+  })
+  expect(got).toEqual({ asleep: true, seen: ['yarn', 'fish', 'nap'], attacks: [true, true, true], stays: true, shut: true,
+    awake: 100, nap: 96, tamed: true, pet: ['petMegaCat'], open: true, follows: true, gentle: true, hurts: true })
+})
+
+test('The Mega cat block is a mega block like the others: in the Mega tab, solid, and purple', async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 1000 })
+  await page.goto(home)
+  await page.evaluate(() => { const m = BDArt.MEGA['\u01b7']; localStorage.setItem('blockdash_packs', '["cats"]'); if (m !== '\u011c') throw new Error('wrong letter') })
+  await page.goto(home + '?edit')
+  await page.evaluate((rows) => { BDGame.saveLevels([{ name: 'Tap check', rows }]); BDGame.showMenu() }, flat())
+  await page.locator('.my-level button', { hasText: '✏ Edit' }).first().click()
+  await page.getByPlaceholder(/Search blocks/).fill('mega cat')
+  await expect(page.getByText(/^(🔒 )?Mega cat block$/).filter({ visible: true }).first()).toBeVisible()
+  await expect(page.getByText('Mega cat boss', { exact: true }).filter({ visible: true }).first()).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('megacats.png') })
+  const px = await page.evaluate(() => BDArt.getPixels('\u011c').px)
+  expect(px).toContain('#7b2fbe')
+  expect(px).not.toContain('#ff9800')
+})
+
+test('Far Away blocks: nine signs in the Level Maker, all different and solid, and their names keep the secret', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1300, height: 1300 })
+  await page.goto(home)
+  await page.goto(home + '?edit')
+  await page.evaluate((rows) => { BDGame.saveLevels([{ name: 'Tap check', rows }]); BDGame.showMenu() }, flat())
+  await page.locator('.my-level button', { hasText: '✏ Edit' }).first().click()
+  await page.getByPlaceholder(/Search blocks/).fill('far away')
+  const names = page.getByText(/^Far Away \w+$/).filter({ visible: true })
+  await expect(names).toHaveCount(9)
+  for (const n of await names.allTextContents()) expect(n).not.toMatch(/ [A-I]$/i)
+  await names.first().click()
+  await page.locator('#editor-canvas').evaluate((c) => {
+    const r = c.getBoundingClientRect()
+    c.setPointerCapture = () => {}
+    for (const type of ['pointerdown', 'pointerup']) c.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, pointerId: 1, pointerType: 'mouse', clientX: r.left + 3.5 * r.width / 40, clientY: r.top + 8.5 * r.height / 12
+    }))
+  })
+  await expect.poll(() => page.evaluate(() => BDGame.loadLevels()[0].rows[8][3])).toBe('\u0237')
+  await page.screenshot({ path: info.outputPath('faraway.png') })
+  await playCreative(page)
+  const got = await page.evaluate(() => {
+    const { s, p } = window.testGame, keys = Array.from({ length: 9 }, (_, i) => String.fromCharCode(0x237 + i))
+    keys.forEach((k, i) => { s.grid[8][5 + i] = k })
+    return { solid: keys.every((_, i) => p.solidAt(5 + i, 8)), looks: new Set(keys.map((k) => JSON.stringify(BDArt.getPixels(k).px))).size }
+  })
+  expect(got).toEqual({ solid: true, looks: 9 })
+  await page.waitForTimeout(200)
+  await page.locator('#play-canvas').screenshot({ path: info.outputPath('faraway-play.png') })
+})
+
+test('World map: the box moves into More, a land opens, you pick its levels, and Back and Main Island go back', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1200, height: 1000 })
+  await page.goto(home)
+  await page.evaluate((rows) => { BDGame.saveLevels([{ name: 'Cat one', rows }, { name: 'Not a cat', rows }]); BDGame.showMenu() }, flat())
+  const bar = page.locator('.menu-tabs').first(), more = page.locator('.menu-more')
+  await expect(bar).not.toContainText(/Mystery Box/i)
+  await bar.getByRole('button', { name: 'More' }).click()
+  await expect(more).toContainText(/Mystery Box/i)
+  await bar.getByRole('button', { name: 'World' }).click()
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: info.outputPath('world.png') })
+  await page.getByRole('button', { name: 'Happy Cat Land' }).click()
+  await expect(page.getByText('No levels here yet.')).toBeVisible()
+  await page.getByRole('button', { name: 'Pick levels' }).click()
+  await page.getByRole('button', { name: '+ Cat one' }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(page.locator('.level-card')).toHaveCount(1)
+  await expect(page.locator('.level-card')).toContainText('Cat one')
+  await page.waitForTimeout(400)
+  await page.screenshot({ path: info.outputPath('land.png') })
+  expect(await page.evaluate(() => BDGame.loadLevels().map((l) => l.name))).toEqual(['Cat one', 'Not a cat'])
+  await page.locator('.level-card button').first().click()
+  await expect(page.locator('#play-canvas')).toBeVisible()
+  await page.evaluate(() => BDGame.showMenu())
+  await expect(page.locator('.world-top')).toContainText('Happy Cat Land')
+  await page.getByRole('button', { name: '← Back' }).click()
+  await expect(page.locator('.world-map')).toBeVisible()
+  // Techno City keeps its own picks
+  await page.getByRole('button', { name: 'Techno City' }).click()
+  await expect(page.getByText('No levels here yet.')).toBeVisible()
+  await page.getByRole('button', { name: 'Pick levels' }).click()
+  await page.getByRole('button', { name: '+ Not a cat' }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(page.locator('.level-card')).toHaveCount(1)
+  await expect(page.locator('.level-card')).toContainText('Not a cat')
+  await page.getByRole('button', { name: '← Back' }).click()
+  await page.getByRole('button', { name: 'Main Island' }).click()
+  await expect(page.locator('.world-map')).toHaveCount(0)
+  await expect(page.locator('.menu-cols')).toBeVisible()
+})

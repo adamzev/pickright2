@@ -1608,6 +1608,182 @@ window.BDArt = (() => {
     "................",
   ], { k: "#3a2a1a", y: "#c9a04a", b: "#4c9fe0", w: "#ffffff", g: "#5fb53a", m: "#ffd54a" });
 
+  // the Background change (down) block's look there: sky on top, the new background under it, and an arrow down
+  const bgChangeDown = paintMap([
+    "kkkkkkkkkkkkkkkk",
+    "kyyyyyyyyyyyyyyk",
+    "kybbbbbbbbbbbbyk",
+    "kybbwwbbbbbbbbyk",
+    "kybwwwwbbbbwwbyk",
+    "kybbbbbbbbbbbbyk",
+    "kyyyyyyyyyyyyyyk",
+    "kyddddwwwwddddyk",
+    "kyddddwwwwddddyk",
+    "kyddwwwwwwwwddyk",
+    "kydddwwwwwwdddyk",
+    "kyddddwwwwddddyk",
+    "kydddddwwdddddyk",
+    "kyddddddddddddyk",
+    "kyyyyyyyyyyyyyyk",
+    "kkkkkkkkkkkkkkkk",
+  ], { k: "#3a2a1a", y: "#c9a04a", b: "#4c9fe0", w: "#ffffff", d: "#4a4a62" });
+
+  // Factory blocks (his idea), like the two in the Block factory background: one with
+  // hot metal in its window, that blocks come out of, and one with a finished block
+  const FACTORY = { d: "#221c30", L: "#a396b8", M: "#74678e", D: "#4f476d", b: "#2a2338", k: "#1c182e", a: "#ffb65f",
+    r: "#7c3040", o: "#e8743c", y: "#ffe08a", n: "#383257", I: "#c9c0cc", i: "#857c92" };
+  const factoryHot = paintMap([
+    "dddddddddddddddd",
+    "dLLLLLLLLLLLLLLd",
+    "dLbMMMMMMMMMMbDd",
+    "dLMkkkkkkkkkkMDd",
+    "dLMkrrrrrrrrkMDd",
+    "dLMkrrorrorrkMDd",
+    "dLMkrooroyookMDd",
+    "dLMkoyyooyyokMDd",
+    "dLMkyyyyyyyykMDd",
+    "dLMkkkkkkkkkkMDd",
+    "dLMMMMMMMMMMMMDd",
+    "dLMaMMaMMaMMMMDd",
+    "dLbaaMaaMaaMMbDd",
+    "dLMaMMaMMaMMMMDd",
+    "dDDDDDDDDDDDDDDd",
+    "dddddddddddddddd",
+  ], FACTORY);
+  const factoryDone = paintMap([
+    "dddddddddddddddd",
+    "dLLLLLLLLLLLLLLd",
+    "dLbMMMMMMMMMMbDd",
+    "dLMkkkkkkkkkkMDd",
+    "dLMknIIIIIInkMDd",
+    "dLMknIiiiiInkMDd",
+    "dLMknIiIIiInkMDd",
+    "dLMknIiiiiInkMDd",
+    "dLMknIIIIIInkMDd",
+    "dLMkkkkkkkkkkMDd",
+    "dLMMMMMMMMMMMMDd",
+    "dLMaMMaMMaMMMMDd",
+    "dLbaaMaaMaaMMbDd",
+    "dLMaMMaMMaMMMMDd",
+    "dDDDDDDDDDDDDDDd",
+    "dddddddddddddddd",
+  ], FACTORY);
+
+  // The outside of a factory (his idea): four blocks to build one out of. The wall joins
+  // up on every side, the roof sideways, and the chimney up and down.
+  const OUTSIDE = { d: "#2b2f3a", L: "#a9b4c0", M: "#8794a3", D: "#66717f", b: "#444c58", k: "#343a46",
+    y: "#ffe08a", o: "#f0b850", w: "#f4f1e8", s: "#c9c4b8", a: "#ffc22e", R: "#b5523c", r: "#8f3d2e", m: "#74392d" };
+  const factoryWall = paintMap([ // wavy metal with bolts
+    "LMMDLMMDLMMDLMMD",
+    "LMMDLMMDLMMDLMMD",
+    "LMMDLMMDLMMDLMMD",
+    "LMMDLMMDLMMDLMMD",
+    "LMMDLMMDLMMDLMMD",
+    "LMMDLMMDLMMDLMMD",
+    "LbMDLMMDLbMDLMMD",
+    "dddddddddddddddd",
+    "LLLLLLLLLLLLLLLL",
+    "LbMDLMMDLbMDLMMD",
+    "LMMDLMMDLMMDLMMD",
+    "LMMDLMMDLMMDLMMD",
+    "LMMDLMMDLMMDLMMD",
+    "LMMDLMMDLMMDLMMD",
+    "LMMDLMMDLMMDLMMD",
+    "LMMDLMMDLMMDLMMD",
+  ], OUTSIDE);
+  const factoryWindow = paintMap([ // lights on inside
+    "dddddddddddddddd",
+    "dLLLLLLLLLLLLLLd",
+    "dLkkkkkkkkkkkkDd",
+    "dLkwyyykyyyyykDd",
+    "dLkyyyykyyyyokDd",
+    "dLkyyyykyyyookDd",
+    "dLkyyyokyyoookDd",
+    "dLkyyookyooookDd",
+    "dLkkkkkkkkkkkkDd",
+    "dLkwyyykyyyyykDd",
+    "dLkyyyykyyyyokDd",
+    "dLkyyyykyyyookDd",
+    "dLkyyyokyyoookDd",
+    "dLkkkkkkkkkkkkDd",
+    "dDDDDDDDDDDDDDDd",
+    "dddddddddddddddd",
+  ], OUTSIDE);
+  const factoryRoof = paintMap([ // an edge with warning stripes
+    "dddddddddddddddd",
+    "LLLLLLLLLLLLLLLL",
+    "MMMMMMMMMMMMMMMM",
+    "DDDDDDDDDDDDDDDD",
+    "dddddddddddddddd",
+    "aaaakkkkaaaakkkk",
+    "aaakkkkaaaakkkka",
+    "aakkkkaaaakkkkaa",
+    "akkkkaaaakkkkaaa",
+    "dddddddddddddddd",
+    "LMMDLMMDLMMDLMMD",
+    "LMMDLMMDLMMDLMMD",
+    "LMMDLMMDLMMDLMMD",
+    "LMMDLMMDLMMDLMMD",
+    "LMMDLMMDLMMDLMMD",
+    "LMMDLMMDLMMDLMMD",
+  ], OUTSIDE);
+  const factoryChimney = paintMap([ // bricks with white bands
+    ".dwwwwwwwwwwwsd.",
+    ".dwwwwwwwwwwwsd.",
+    ".dwwwwwwwwwwwsd.",
+    ".dwwwwwwwwwwwsd.",
+    ".dRRRmRRRRRmRrd.",
+    ".dRRRmRRRRRmRrd.",
+    ".dRRRmRRRRRmRrd.",
+    ".dmmmmmmmmmmmmd.",
+    ".dRRRRRRmRRRRrd.",
+    ".dRRRRRRmRRRRrd.",
+    ".dRRRRRRmRRRRrd.",
+    ".dmmmmmmmmmmmmd.",
+    ".dRRRmRRRRRmRrd.",
+    ".dRRRmRRRRRmRrd.",
+    ".dRRRmRRRRRmRrd.",
+    ".dmmmmmmmmmmmmd.",
+  ], OUTSIDE);
+
+  // The Stamper and the Conveyor belt (blockdash-play-stamper.js draws the parts that move)
+  const stamper = paintMap([
+    "dddddddddddddddd",
+    "dLLLLLLLLLLLLLLd",
+    "dLbMMMMMMMMMMbDd",
+    "dLMMMMMMMMMMMMDd",
+    "dLMddddddddddMDd",
+    "dLMdaakkaakkdMDd",
+    "dLMdakkaakkadMDd",
+    "dLMdkkaakkaadMDd",
+    "dLMddddddddddMDd",
+    "dLMMMMMrrMMMMMDd",
+    "dLbMMMMrrMMMMbDd",
+    "dDDDDDDDDDDDDDDd",
+    "dddddddddddddddd",
+    "....dMMMMMMd....",
+    "dddddddddddddddd",
+    "aakkaakkaakkaakk",
+  ], { ...OUTSIDE, r: "#ff3b3b" });
+  const belt = paintMap([
+    "dddddddddddddddd",
+    "kkkkkkkkkkkkkkkk",
+    "dddddddddddddddd",
+    "MMMMMMMMMMMMMMMM",
+    "MMMaMMMMMMMaMMMM",
+    "MMMaaMMMMMMaaMMM",
+    "MMMaaaMMMMMaaaMM",
+    "MMMaaMMMMMMaaMMM",
+    "MMMaMMMMMMMaMMMM",
+    "DDDDDDDDDDDDDDDD",
+    "dddddddddddddddd",
+    "kkddkkkkkkddkkkk",
+    "kdLMdkkkkdLMdkkk",
+    "kdMDdkkkkdMDdkkk",
+    "kkddkkkkkkddkkkk",
+    "dddddddddddddddd",
+  ], OUTSIDE);
+
   // the New area block's look in the Level Maker (it's invisible in play): a padlock
   const newAreaMark = paintMap([
     "................",
@@ -1714,6 +1890,369 @@ window.BDArt = (() => {
     "...a.a...a.a....",
     "...a.a...a.a....",
   ], { a: "#ff9800", b: "#ffe9c9", c: "#000000", d: "#a855e8" });
+  // Mini bot (his idea): a little robot on tracks, with a screen for a face
+  const MINI_BOT_COLORS = { d: "#2b2f3a", L: "#dfe6ee", M: "#a9b4c0", D: "#66717f", k: "#1a1f2b", c: "#39d8e8", w: "#ffffff", y: "#ffd54a", a: "#f08a2c", o: "#6dff7a" };
+  const miniBot = paintMap([
+    "........yy......",
+    "........dd......",
+    "..dddddddddddd..",
+    ".dLLLLLLLLLLLLd.",
+    ".dLMkkkkkkkkkkd.",
+    ".dLMkkccckkccck.",
+    ".dLMkkcwckkcwck.",
+    ".dLMkkccckkccck.",
+    ".dLMkkkkkkkkkkd.",
+    ".dLMMMMMMMMMMDd.",
+    "..dddddddddddd..",
+    ".aadLMMoMMMMDdaa",
+    "...dDDDDDDDDDd..",
+    ".dddddddddddddd.",
+    "dkLkkDkkLkkDkkLd",
+    ".dddddddddddddd.",
+  ], MINI_BOT_COLORS);
+  const miniBot2 = paintMap([ // its tracks turn, and its lights blink
+    "........aa......",
+    "........dd......",
+    "..dddddddddddd..",
+    ".dLLLLLLLLLLLLd.",
+    ".dLMkkkkkkkkkkd.",
+    ".dLMkkccckkccck.",
+    ".dLMkkcwckkcwck.",
+    ".dLMkkccckkccck.",
+    ".dLMkkkkkkkkkkd.",
+    ".dLMMMMMMMMMMDd.",
+    "..dddddddddddd..",
+    ".aadLMMMMoMMDdaa",
+    "...dDDDDDDDDDd..",
+    ".dddddddddddddd.",
+    "dkkDkkLkkDkkLkkd",
+    ".dddddddddddddd.",
+  ], MINI_BOT_COLORS);
+  // More bots (his idea): normal, advanced, a drone, and a mini one that's gone bad
+  const BOT_COLORS = { d: "#2b2f3a", L: "#dfe6ee", M: "#a9b4c0", D: "#66717f", k: "#1a1f2b", c: "#39d8e8", w: "#ffffff",
+    y: "#ffd54a", a: "#f08a2c", o: "#6dff7a", v: "#a45cff", p: "#6a35b8" };
+  const MEAN_BOT_COLORS = { ...BOT_COLORS, c: "#ff3b3b" }; // red eyes: watch out
+  const BAD_BOT_COLORS = { ...BOT_COLORS, L: "#8a4a52", M: "#6a3440", D: "#43202a", c: "#ff3b3b", a: "#d83a3a", o: "#ff3b3b", y: "#ff3b3b" };
+  const normalBot = paintMap([
+    ".......yy.......",
+    ".......dd.......",
+    ".......dd.......",
+    "..dddddddddddd..",
+    "..dLLLLLLLLLLd..",
+    "..dkkkkkkkkkkd..",
+    "..dkwcckkwcckd..",
+    "..dkccckkccckd..",
+    "..dkccckkccckd..",
+    "..dkkkkkkkkkkd..",
+    "..dDDDDDDDDDDd..",
+    "..dddddddddddd..",
+    "......dddd......",
+    "...dddddddddd...",
+    "ddddLLLLLLLLd...",
+    "dLLdMMMMMMMMdddd",
+    "dMMdMkkkkkkMdLLd",
+    "dMMdMkokykaMdMMd",
+    "dMMdMkokykaMdMMd",
+    "dMMdMkkkkkkMdMMd",
+    "daadMMMMMMMMdMMd",
+    "ddddDDDDDDDDdaad",
+    "...ddddddddddddd",
+    "....dMd..dMd....",
+    "....dMd..dMd....",
+    "....dMd..dMd....",
+    "....dMd..dMd....",
+    "....dMd..dMd....",
+    "....dMd..dMd....",
+    "..ddddd..ddddd..",
+    "..dDDDd..dDDDd..",
+    "..ddddd..ddddd..",
+  ], MEAN_BOT_COLORS);
+  const normalBot2 = paintMap([
+    ".......aa.......",
+    ".......dd.......",
+    ".......dd.......",
+    "..dddddddddddd..",
+    "..dLLLLLLLLLLd..",
+    "..dkkkkkkkkkkd..",
+    "..dkwcckkwcckd..",
+    "..dkccckkccckd..",
+    "..dkccckkccckd..",
+    "..dkkkkkkkkkkd..",
+    "..dDDDDDDDDDDd..",
+    "..dddddddddddd..",
+    "......dddd......",
+    "...dddddddddd...",
+    "...dLLLLLLLLdddd",
+    "ddddMMMMMMMMdLLd",
+    "dLLdMkkkkkkMdMMd",
+    "dMMdMkokykaMdMMd",
+    "dMMdMkokykaMdMMd",
+    "dMMdMkkkkkkMdMMd",
+    "dMMdMMMMMMMMdaad",
+    "daadDDDDDDDDdddd",
+    "ddddddddddddd...",
+    "...dMMd..dMMd...",
+    "...dMMd..dMMd...",
+    "...dMMd..dMMd...",
+    "...dMMd..dMMd...",
+    "...dMMd..dddd...",
+    "...dddd..dddddd.",
+    ".dddddd..dDDDDd.",
+    ".dDDDDd..dddddd.",
+    ".dddddd.........",
+  ], MEAN_BOT_COLORS);
+  const advancedBot = paintMap([
+    "................",
+    ".vv..........vv.",
+    ".vv..........vv.",
+    ".dddddddddddddd.",
+    ".ddwwwwwwwwwwdd.",
+    ".ddLLLLLLLLLLdd.",
+    ".ddkkkkkkkkkkdd.",
+    ".ddkvvvvwwvvkdd.",
+    "..dkkkkkkkkkkd..",
+    "..dLLLLLLLLLLd..",
+    "..dMMMMMMMMMMd..",
+    "..dddddddddddd..",
+    "......vvvv......",
+    "dddddddddddddddd",
+    "dwwdwwwwwwwwdwwd",
+    "dvvdLLLLLLLLdvvd",
+    "dppdLddddddLdppd",
+    "ddddLdvvvvdLdddd",
+    "dLdLLdvwwvdLLdLd",
+    "dLdLLdvwwvdLLdLd",
+    "dLdLLdvvvvdLLdLd",
+    "dLdLLddddddLLdLd",
+    "dLdMMMMMMMMMMdLd",
+    "dddddddddddddddd",
+    "...dddd..dddd...",
+    "...dLLd..dLLd...",
+    "...dDDd..dDDd...",
+    "...dddd..dddd...",
+    "....ww....ww....",
+    "....vv....vv....",
+    "....vv....vv....",
+    "................",
+  ], { ...BOT_COLORS, v: "#ff3b3b", p: "#a01c28" });
+  const advancedBot2 = paintMap([
+    "................",
+    ".vv..........vv.",
+    ".vv..........vv.",
+    ".dddddddddddddd.",
+    ".ddwwwwwwwwwwdd.",
+    ".ddLLLLLLLLLLdd.",
+    ".ddkkkkkkkkkkdd.",
+    ".ddkvvwwvvvvkdd.",
+    "..dkkkkkkkkkkd..",
+    "..dLLLLLLLLLLd..",
+    "..dMMMMMMMMMMd..",
+    "..dddddddddddd..",
+    "......vvvv......",
+    "dddddddddddddddd",
+    "dwwdwwwwwwwwdwwd",
+    "dvvdLLLLLLLLdvvd",
+    "dppdLddddddLdppd",
+    "ddddLdvvvvdLdddd",
+    "dLdLLdvwwvdLLdLd",
+    "dLdLLdvwwvdLLdLd",
+    "dLdLLdvvvvdLLdLd",
+    "dLdLLddddddLLdLd",
+    "dLdMMMMMMMMMMdLd",
+    "dddddddddddddddd",
+    "...dddd..dddd...",
+    "...dLLd..dLLd...",
+    "...dDDd..dDDd...",
+    "...dddd..dddd...",
+    "....ww....ww....",
+    "....vv....vv....",
+    "....vv....vv....",
+    "....vv....vv....",
+  ], { ...BOT_COLORS, v: "#ff3b3b", p: "#a01c28" });
+  const droneBot = paintMap([
+    "................",
+    "..MMM......MMM..",
+    "...d........d...",
+    "...d........d...",
+    "..dDddddddddDd..",
+    "..ddaLLLLLLodd..",
+    "....dkkwckkd....",
+    "....dkkcckkd....",
+    "....dkkcckkd....",
+    "....dddddddd....",
+    "....d......d....",
+    "...ddd....ddd...",
+  ], MEAN_BOT_COLORS);
+  const droneBot2 = paintMap([
+    "................",
+    "MMMMMM....MMMMMM",
+    "...d........d...",
+    "...d........d...",
+    "..dDddddddddDd..",
+    "..ddoLLLLLLadd..",
+    "....dkkwckkd....",
+    "....dkkcckkd....",
+    "....dkkcckkd....",
+    "....dddddddd....",
+    "....d......d....",
+    "...ddd....ddd...",
+  ], MEAN_BOT_COLORS);
+  const badBot = paintMap([
+    "..d...d..d...d..",
+    ".ddd.ddddddd.ddd",
+    "..dddddddddddd..",
+    ".dLLLLLLLLLLLLd.",
+    ".dLMkkkkkkkkkkd.",
+    ".dLMkkckkkkkckd.",
+    ".dLMkkcckkkcckd.",
+    ".dLMkkcwckcwckd.",
+    ".dLMkwkwkwkwkkd.",
+    ".dLMMMMMMMMMMDd.",
+    "..dddddddddddd..",
+    ".aadLMMoMMMMDdaa",
+    "...dDDDDDDDDDd..",
+    ".dddddddddddddd.",
+    "dkLkkDkkLkkDkkLd",
+    ".dddddddddddddd.",
+  ], BAD_BOT_COLORS);
+  const badBot2 = paintMap([
+    "..d...d..d...d..",
+    ".ddd.ddddddd.ddd",
+    "..dddddddddddd..",
+    ".dLLLLLLLLLLLLd.",
+    ".dLMkkkkkkkkkkd.",
+    ".dLMkkckkkkkckd.",
+    ".dLMkkcckkkcckd.",
+    ".dLMkkcwckcwckd.",
+    ".dLMkwkwkwkwkkd.",
+    ".dLMMMMMMMMMMDd.",
+    "..dddddddddddd..",
+    ".aadLMMMMoMMDdaa",
+    "...dDDDDDDDDDd..",
+    ".dddddddddddddd.",
+    "dkkDkkLkkDkkLkkd",
+    ".dddddddddddddd.",
+  ], BAD_BOT_COLORS);
+  // The Giant robot, a boss (his idea): standing, shooting, and bent down to punch the ground
+  const GIANT_COLORS = { ...BOT_COLORS, c: "#ff3b3b", M: "#8794a3", L: "#c3ccd6", D: "#5a6472", r: "#a8541c" };
+  const giantBot = paintMap([
+    "..........y..........y..........",
+    "..........d..........d..........",
+    "..........d..........d..........",
+    "........dddddddddddddddd........",
+    "........dLLLLLLLLLLLLLLd........",
+    "........dLMMMMMMMMMMMMDd........",
+    "........dkkkkkkkkkkkkMDd........",
+    "........dkwwkkkkkwcckMDd........",
+    "........dkcccckkcccckMDd........",
+    "........dkcccckkcccckMDd........",
+    "........dkkkkkkkkkkkkMDd........",
+    "........dDDDDDDDDDDDDDDd........",
+    "........dddddddddddddddd........",
+    "dddddddddddddddddddddddddddddddd",
+    "dLLLLLdLLLLLLLLLLLLLLLLLLdLLLLLd",
+    "dLMMMDdMMMMMMMMMMMMMMMMMMdLMMMDd",
+    "dLMMMDdMMMddddddddddddMMMdLMMMDd",
+    "dLMMMDdMMMdkkkkkkkkkkdMMMdLMMMDd",
+    "dDDDDDdMMMdkkcccccckkdMMMdDDDDDd",
+    "dddddddMMMdkkcyyyyckkdMMMddddddd",
+    ".dMMMdLMMMdkkcywwyckkdMMMDdMMMd.",
+    ".dMDkdLMMMdkkcyyyyckkdMMMDdMDkd.",
+    ".dMDkdLMMMdkkcccccckkdMMMDdMDkd.",
+    ".dMDkdLMMMdkkkkkkkkkkdMMMDdMDkd.",
+    ".dMDkdLMMMddddddddddddMMMDdkkkd.",
+    ".dMDkdLMMMMMMMMMMMMMMMMMMddddddd",
+    ".dkkkdLMMMMMMMMMMMMMMMMMMdyyyyyd",
+    "dddddddaaMMaaMMaaMMaaMMaadyaaard",
+    "dyyyyydDDDDDDDDDDDDDDDDDDdyaaard",
+    "dyaaarddddddddddddddddddddrrrrrd",
+    "dyaaarddMDDDkd....dMMMMMdddddddd",
+    "drrrrrddMDDDkd....dMDDDkd.......",
+    "dddddddddddddddd..dMDDDkd.......",
+    ".....dLLLLLLLLLd..dMDDDkd.......",
+    ".....dLMMMMMMMDd..dMDDDkd.......",
+    ".....dDDDDDDDDDdddddddddddd.....",
+    ".....ddddddddddddLLLLLLLLLd.....",
+    "................dLMMMMMMMDd.....",
+    "................dDDDDDDDDDd.....",
+    "................ddddddddddd.....",
+  ], GIANT_COLORS);
+  const giantBot2 = paintMap([
+    "..........y..........y..........",
+    "..........d..........d..........",
+    "..........d..........d..........",
+    "........dddddddddddddddd........",
+    "........dLLLLLLLLLLLLLLd........",
+    "........dLMMMMMMMMMMMMDd........",
+    "........dkkkkkkkkkkkkMDd........",
+    "........dkwwkkkkkwcckMDd........",
+    "........dkcccckkcccckMDd........",
+    "........dkcccckkcccckMDd........",
+    "........dkkkkkkkkkkkkMDd........",
+    "........dDDDDDDDDDDDDDDd........",
+    "........dddddddddddddddd........",
+    "dddddddddddddddddddddddddddddddd",
+    "dLLLLLdLLLLLLLLLLLLLLLLLLdLLLLLd",
+    "dLMMMDdMMMMMMMMMMMMMMMMMMdLMMMDd",
+    "dLMMMDdMMMddddddddddddMMMdLMMMDd",
+    "dLMMMDdMMMdkkkkkkkkkkdMMMdLMMMDd",
+    "dDDDDDdMMMdkkcccccckkdMMMdDDDDDd",
+    "dddddddMMMdkkcyyyyckkdMMMddddddd",
+    ".dMMMdLMMMdkkcywwyckkdMMMDdMMMd.",
+    ".dMDkdLMMMdkkcyyyyckkdMMMDdMDkd.",
+    ".dMDkdLMMMdkkcccccckkdMMMDdMDkd.",
+    ".dMDkdLMMMdkkkkkkkkkkdMMMDdMDkd.",
+    ".dkkkdLMMMddddddddddddMMMDdMDkd.",
+    "dddddddMMMMMMMMMMMMMMMMMMDdMDkd.",
+    "dyyyyydMMMMMMMMMMMMMMMMMMDdkkkd.",
+    "dyaaardaaMMaaMMaaMMaaMMaaddddddd",
+    "dyaaardDDDDDDDDDDDDDDDDDDdyyyyyd",
+    "drrrrrddddddddddddddddddddyaaard",
+    "ddddddddMMMMMd....dMDDDkddyaaard",
+    ".......dMDDDkd....dMDDDkddrrrrrd",
+    ".......dMDDDkd..dddddddddddddddd",
+    ".......dMDDDkd..dLLLLLLLLLd.....",
+    ".......dMDDDkd..dLMMMMMMMDd.....",
+    ".....ddddddddddddDDDDDDDDDd.....",
+    ".....dLLLLLLLLLdddddddddddd.....",
+    ".....dLMMMMMMMDd................",
+    ".....dDDDDDDDDDd................",
+    ".....ddddddddddd................",
+  ], GIANT_COLORS);
+  const giantBotDown = paintMap([
+    "..........y..........y..........",
+    "..........d..........d..........",
+    "..........d..........d..........",
+    "........dddddddddddddddd........",
+    "........dLLLLLLLLLLLLLLd........",
+    "..ddddd.dLMMMMMMMMMMMMDd.ddddd..",
+    "..dMMMd.dkkkkkkkkkkkkMDd.dMMMd..",
+    "..dMDkd.dkwwkkkkkwcckMDd.dMDkd..",
+    "dddddddddkcccckkcccckMDddddddddd",
+    "dyyyyydLdkcccckkcccckMDdLdyyyyyd",
+    "dyaaardMdkkkkkkkkkkkkMDdMdyaaard",
+    "dyaaardMdDDDDDDDDDDDDDDdMdyaaard",
+    "dyaaardMddddddddddddddddMdyaaard",
+    "drrrrrdaaDDaaDDaaDDaaDDaadrrrrrd",
+    "dddddddddddddddddddddddddddddddd",
+  ], GIANT_COLORS);
+  const giantBotUp = paintMap([ // fists up, about to punch
+    "..........y..........y..........",
+    "ddddddd...d..........d...ddddddd",
+    "dyyyyyd...d..........d...dyyyyyd",
+    "dyaaard.dddddddddddddddd.dyaaard",
+    "dyaaard.dLLLLLLLLLLLLLLd.dyaaard",
+    "dyaaard.dLMMMMMMMMMMMMDd.dyaaard",
+    "drrrrrd.dkkkkkkkkkkkkMDd.drrrrrd",
+    "ddddddd.dkwwkkkkkwcckMDd.ddddddd",
+    ".dMMMddddkcccckkcccckMDddddMMMd.",
+    ".dMDkdLLdkcccckkcccckMDdLLdMDkd.",
+    ".dMDkdLMdkkkkkkkkkkkkMDdMDdMDkd.",
+    ".dkkkdLMdDDDDDDDDDDDDDDdMDdkkkd.",
+    ".dddddLMddddddddddddddddMDddddd.",
+    ".....dDaaDDaaDDaaDDaaDDaaDd.....",
+    ".....dddddddddddddddddddddd.....",
+  ], GIANT_COLORS);
   // Sleepy cat: his cat curled up, eyes shut
   const catSleep = paintMap([
     "................",
@@ -4522,6 +5061,32 @@ window.BDArt = (() => {
     "\u01ab": upLift,
     "\u01ac": upLiftShort,
     "\u01ad": bgChange,
+    "\u0227": bgChangeDown,
+    "\u0228": factoryHot,
+    "\u0229": factoryDone,
+    "\u022e": miniBot,
+    miniBot2,
+    "\u022f": badBot,
+    badBot2,
+    "\u0230": normalBot,
+    normalBot2,
+    "\u0231": advancedBot,
+    advancedBot2,
+    "\u0232": droneBot,
+    droneBot2,
+    "\u0235": giantBot,
+    "\u0236": catFace, // the Mega cat boss: made from the Cat face block (see syncDerived)
+    megaCatNap: catFace,
+    petMegaCat: catFace, // the boss, once you've tamed it
+    giantBot2,
+    giantBotDown,
+    giantBotUp,
+    "\u022a": factoryWall,
+    "\u022b": factoryWindow,
+    "\u022c": factoryRoof,
+    "\u022d": factoryChimney,
+    "\u0233": stamper,
+    "\u0234": belt,
     "\u0211": lagMark,
     "\u0260": softSpike,
     "\u0225": coolFallMark,
@@ -4774,6 +5339,15 @@ window.BDArt = (() => {
     { key: "\u01ac", label: "Up elevator (short)" },
     { key: "\u01ad", label: "Background change" },
     { key: "\u0260", label: "Soft spike" },
+    { key: "\u0227", label: "Background change (down)" },
+    { key: "\u0228", label: "Factory block (out)" },
+    { key: "\u0229", label: "Factory block (in)" },
+    { key: "\u022a", label: "Factory wall" },
+    { key: "\u022b", label: "Factory window" },
+    { key: "\u022c", label: "Factory roof" },
+    { key: "\u022d", label: "Factory chimney" },
+    { key: "\u0233", label: "Stamper" },
+    { key: "\u0234", label: "Conveyor belt" },
     { key: "\u0225", label: "Cool fall" },
     { key: "\u0226", label: "New area" },
     { key: "\u01ae", label: "Mini game" },
@@ -4783,6 +5357,31 @@ window.BDArt = (() => {
     { key: "\u01b2", label: "Cat" },
     { key: "catWalk2", label: "Cat (other step)" },
     { key: "catScared", label: "Cat (scared)" },
+    { key: "\u022e", label: "Mini bot" },
+    { key: "miniBot2", label: "Mini bot (other step)" },
+    { key: "\u022f", label: "Mini hostile bot" },
+    { key: "badBot2", label: "Mini hostile bot (other step)" },
+    { key: "\u0230", label: "Normal bot" },
+    { key: "normalBot2", label: "Normal bot (other step)" },
+    { key: "\u0231", label: "Advanced bot" },
+    { key: "advancedBot2", label: "Advanced bot (other step)" },
+    { key: "\u0232", label: "Drone bot" },
+    { key: "droneBot2", label: "Drone bot (other step)" },
+    { key: "\u0235", label: "Giant robot" },
+    { key: "giantBot2", label: "Giant robot (shooting)" },
+    { key: "giantBotDown", label: "Giant robot (punching)" },
+    { key: "giantBotUp", label: "Giant robot (fists up)" },
+    { key: "\u0236", label: "Mega cat boss" },
+    { key: "\u0237", label: "Far Away eye" },
+    { key: "\u0238", label: "Far Away square" },
+    { key: "\u0239", label: "Far Away triangle" },
+    { key: "\u023a", label: "Far Away fin" },
+    { key: "\u023b", label: "Far Away egg" },
+    { key: "\u023c", label: "Far Away maze" },
+    { key: "\u023d", label: "Far Away sprout" },
+    { key: "\u023e", label: "Far Away circles" },
+    { key: "\u023f", label: "Far Away window" },
+    { key: "megaCatNap", label: "Mega cat boss (asleep)" },
     { key: "\u020b", label: "Flying cat" },
     { key: "flyCat2", label: "Flying cat (wings down)" },
     { key: "\u020c", label: "Mysterious potion" },
@@ -4929,6 +5528,7 @@ window.BDArt = (() => {
     { key: "explosion2", label: "Boom 2" },
     { key: "petCat", label: "Cat pet" },
     { key: "petKitten", label: "Kitten pet" },
+    { key: "petMegaCat", label: "Mega cat pet" },
     { key: "petHorse", label: "Horse pet" },
     { key: "petDog", label: "Dog pet" },
     { key: "petFrog", label: "Frog pet" },
@@ -4952,6 +5552,7 @@ window.BDArt = (() => {
     Y: "\u010c", U: "\u010d", D: "\u010e", d: "\u010f", "+": "\u0110", $: "\u0111",
     "@": "\u0112", r: "\u0113", 9: "\u0114", o: "\u0115", T: "\u0116", b: "\u0117",
     w: "\u0118", L: "\u0119", F: "\u011a", f: "\u011b",
+    "\u01b7": "\u011c",
   };
   const MEGA_BASE = {};
   for (const [b, m] of Object.entries(MEGA)) MEGA_BASE[m] = b;
@@ -4972,10 +5573,84 @@ window.BDArt = (() => {
       rect(c, w - 2, h - 2, 1, 1, "#fff4ff");
     });
   };
+  // The Mega cat block: his Cat face block in the purples he painted his other megas with
+  // (mega lava, mega grass, mega diamond). Whites and blacks stay, and the purple nose goes pink.
+  const megaCatBlock = () => {
+    const base = SPRITES["\u01b7"], w = base.width || base.naturalWidth, h = base.height || base.naturalHeight;
+    return mk(w, h, (c) => {
+      c.drawImage(base, 0, 0, w, h);
+      const px = c.getImageData(0, 0, w, h).data;
+      for (let i = 0; i < w * h; i++) {
+        const [r, g, b, a] = px.slice(i * 4, i * 4 + 4), hi = Math.max(r, g, b), lo = Math.min(r, g, b), light = (hi + lo) / 510;
+        if (a < 128 || hi - lo < 24) continue;
+        c.fillStyle = b > g && b >= r ? "#f08bff" : light > 0.75 ? "#dcb6ff" : light > 0.44 ? "#7b2fbe" : "#5b1f96";
+        c.fillRect(i % w, Math.floor(i / w), 1, 1);
+      }
+    });
+  };
+  // The Far Away language (his secret alphabet, traced from his drawing), carved into old
+  // stone. What each sign means isn't written anywhere in the game: players have to find out
+  // (his rule), so the blocks are named after what they look like.
+  // Each is a list of strokes: [x, y, x, y, ...], or [middle x, middle y, half width, half height] with o: true.
+  const o = (x, y, w, h) => ({ o: true, at: [x, y, w, h] });
+  const FAR_AWAY = {
+    "\u0237": [[148, 325, 80, 260, 45, 190, 60, 120, 120, 65, 195, 43, 265, 62, 305, 115, 315, 185, 300, 245, 235, 290, 150, 292], o(172, 148, 60, 60), o(178, 138, 26, 24)],
+    "\u0238": [[568, 338, 556, 190, 568, 104, 640, 90, 715, 94, 752, 135, 758, 220, 745, 335, 660, 326, 568, 338]],
+    "\u0239": [[840, 350, 930, 155, 1036, 330, 870, 330, 840, 350], [880, 312, 938, 205, 1000, 305, 880, 312], [908, 298, 940, 228, 970, 285, 908, 298]],
+    "\u023a": [[1208, 108, 1200, 190, 1178, 235, 1188, 310, 1240, 345, 1340, 350, 1280, 210, 1208, 108]],
+    "\u023b": [[1490, 340, 1420, 290, 1396, 225, 1420, 160, 1485, 135, 1540, 150, 1560, 200, 1545, 275, 1515, 325, 1490, 340]],
+    "\u023c": [[340, 912, 305, 722, 370, 712, 440, 730, 485, 780, 480, 870, 420, 897, 340, 912], [378, 865, 352, 762, 435, 752, 460, 800, 452, 850, 378, 865], [395, 825, 390, 780, 432, 785, 430, 822, 395, 825]],
+    "\u023d": [o(573, 785, 38, 48), o(720, 771, 26, 34), [580, 834, 638, 884, 702, 800], [638, 884, 655, 988]],
+    "\u023e": [o(952, 815, 58, 66), o(902, 955, 54, 70), o(1098, 918, 68, 90), [890, 990, 975, 790, 1120, 950, 890, 990]],
+    "\u023f": [[1300, 640, 1322, 850, 1420, 872, 1520, 910, 1492, 705, 1400, 660, 1300, 662], [1395, 660, 1412, 800, 1440, 880], [1308, 746, 1400, 745, 1490, 765]],
+  };
+  const farAway = (key) => mk(32, 32, (c) => {
+    c.imageSmoothingEnabled = false;
+    c.drawImage(SPRITES.s, 0, 0, 32, 32);
+    c.fillStyle = "rgba(24, 20, 34, 0.42)"; c.fillRect(0, 0, 32, 32); // old and dark
+    c.fillStyle = "rgba(255, 255, 255, 0.14)"; c.fillRect(0, 0, 32, 1); c.fillRect(0, 0, 1, 32);
+    c.fillStyle = "rgba(0, 0, 0, 0.4)"; c.fillRect(0, 31, 32, 1); c.fillRect(31, 0, 1, 32);
+    const lines = FAR_AWAY[key].map((k) => {
+      if (!k.o) return k;
+      const [x, y, w, h] = k.at;
+      return Array.from({ length: 25 }, (_, i) => [x + w * Math.cos(i * Math.PI / 12), y + h * Math.sin(i * Math.PI / 12)]).flat();
+    });
+    const xs = lines.flatMap((l) => l.filter((_, i) => !(i % 2))), ys = lines.flatMap((l) => l.filter((_, i) => i % 2));
+    const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, k = 23 / Math.max(w, h);
+    const dots = new Set();
+    for (const l of lines) for (let i = 0; i + 3 < l.length; i += 2) for (let t = 0; t <= 1; t += 0.02) {
+      const x = Math.round(16 - w * k / 2 + (l[i] + (l[i + 2] - l[i]) * t - x0) * k - 0.5), y = Math.round(16 - h * k / 2 + (l[i + 1] + (l[i + 3] - l[i + 1]) * t - y0) * k - 0.5);
+      dots.add(x + "," + y);
+    }
+    const all = [...dots].map((s) => s.split(",").map(Number));
+    c.fillStyle = "#0c0a12"; for (const [x, y] of all) c.fillRect(x + 1, y + 1, 1, 1); // the carved edge
+    c.fillStyle = "#e8d9b0"; for (const [x, y] of all) c.fillRect(x, y, 1, 1);
+  });
+  // The Mega cat boss: exactly his Cat face block, just giant (no mega border: it hid
+  // the ears and the bottom of his drawing), and the same with its eyes shut
+  const megaCat = (nap) => {
+    const base = SPRITES["\u01b7"], w = base.width || base.naturalWidth, h = base.height || base.naturalHeight;
+    return mk(w, h, (c) => {
+      c.drawImage(base, 0, 0, w, h);
+      if (!nap || w !== 16 || h !== 16) return;
+      // (only if the eyes are where they were when this was made)
+      const at = (x, y) => c.getImageData(x, y, 1, 1).data;
+      for (const [x, side] of [[3, 2], [10, 13]]) {
+        const eye = at(x + 1, 7), fur = at(side, 7);
+        if (eye[0] + eye[1] + eye[2] > 200 || eye[3] < 200) continue;
+        c.fillStyle = `rgb(${fur[0]}, ${fur[1]}, ${fur[2]})`; c.fillRect(x, 6, 3, 2);
+        c.fillStyle = "#000000"; c.fillRect(x, 8, 3, 1);
+      }
+    });
+  };
+  SPRITES["\u0236"] = megaCat(false);
+  SPRITES.megaCatNap = megaCat(true);
+  SPRITES.petMegaCat = megaCat(false);
+  for (const key of Object.keys(FAR_AWAY)) SPRITES[key] = farAway(key);
   for (const [b, m] of Object.entries(MEGA)) {
-    SPRITES[m] = megaLook(SPRITES[b]);
+    SPRITES[m] = b === "\u01b7" ? megaCatBlock() : megaLook(SPRITES[b]);
     const info = SPRITE_INFO.find((x) => x.key === b);
-    const label = { "%": "fake lightning", w: "wither rose" }[b] || (info ? info.label : b).toLowerCase();
+    const label = { "%": "fake lightning", w: "wither rose", "\u01b7": "cat block" }[b] || (info ? info.label : b).toLowerCase();
     SPRITE_INFO.push({ key: m, label: "Mega " + label });
   }
 
@@ -5246,7 +5921,11 @@ window.BDArt = (() => {
     const own = Object.assign({}, window.BDArtPack || {}, readStore());
     if (!("h" in own)) SPRITES.h = ghostOf(SPRITES.t);
     if (!("playerSide" in own)) SPRITES.playerSide = SPRITES.player; // something to start painting from
-    for (const [b, m] of Object.entries(MEGA)) if (!(m in own)) SPRITES[m] = megaLook(SPRITES[b]);
+    for (const [b, m] of Object.entries(MEGA)) if (!(m in own)) SPRITES[m] = b === "\u01b7" ? megaCatBlock() : megaLook(SPRITES[b]);
+    if (!("\u0236" in own)) SPRITES["\u0236"] = megaCat(false);
+    for (const key of Object.keys(FAR_AWAY)) if (!(key in own)) SPRITES[key] = farAway(key);
+    if (!("petMegaCat" in own)) SPRITES.petMegaCat = megaCat(false);
+    if (!("megaCatNap" in own)) SPRITES.megaCatNap = megaCat(true);
   };
 
   const setPixels = (key, data) => applyPack({ [key]: data }, true).length > 0;
@@ -5611,6 +6290,10 @@ window.BDArt = (() => {
     { key: "sift", label: "🌸 The Sift" },
     { key: "beach", label: "🏖 Beach" },
     { key: "icecaves", label: "🧊 Ice caves" },
+    // technology (blockdash-bg-tech.js; moves: in the Level Maker too)
+    { key: "factory", label: "🏭 Block factory", tech: true, moves: true },
+    { key: "catcomputer", label: "😺 Cat computer", tech: true, moves: true },
+    { key: "powercube", label: "🔋 Power cube", tech: true, moves: true },
     // mega: bought in the shop, then pickable in the Level Maker
     { key: "megaOverworld", label: "✨ Mega Overworld", mega: true, base: "overworld" },
     { key: "megaNether", label: "✨ Mega Nether", mega: true, base: "nether" },
@@ -6350,6 +7033,8 @@ window.BDArt = (() => {
           ctx.fillRect(hx + k * px * 3, groundY - (k + 1) * px * 4, ts * 4 - k * px * 6, px * 4);
         }
       }
+    } else if (BACKGROUNDS.some((b) => b.tech && b.key === kind)) {
+      window.BDTechBG.draw(kind, ctx, W, H, scroll, t);
     } else if (kind === "cathouse") {
       // inside a giant cat house: you're tiny, so the sofa, the yarn and the
       // cat tree are huge. A window shows the cat sky outside.

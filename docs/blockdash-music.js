@@ -61,6 +61,9 @@
 
   const freq = (m) => 440 * Math.pow(2, (m - 69) / 12);
   const MASTER_LEVEL = 0.36; // was 0.5: everything a bit quieter
+  const VOICE_LEVEL = 0.9; // a voice, over the sounds
+  const voices = {}; // recordings that are loaded, or loading
+  let talking = null, voiceTurn = 0;
   const HARSH = ["pulse", "square", "sawtooth"]; // these get their edges filed off (see tone)
 
   const setup = () => {
@@ -822,6 +825,7 @@
     glitch: blips,
     galaxy: (t) => tone(t, 84, 0.3, { wave: "sine", gain: 0.15, slide: 96 }), // a spacey woo-oo
     cat: (t) => meow(t, 77, 0.35, 0.3),
+    bot: (t) => { tone(t, 84, 0.09, { wave: "square", gain: 0.1 }); tone(t + 0.14, 76, 0.14, { wave: "square", gain: 0.1, slide: 72 }); }, // beep boop
     // a horse: a quick wobbly neigh, high then sliding down
     horse: (t) => { for (const [at, m] of [[0, 84], [0.12, 86], [0.24, 81]]) tone(t + at, m, 0.14, { wave: "sawtooth", gain: 0.07, lowpass: 2200, slide: m - 7 }); },
     dog: (t) => bark(t, 64, 0.35),
@@ -1129,6 +1133,28 @@
       const songBus = bus;
       bus = sfxBus;
       try { SFX[kind](ctx.currentTime + 0.01); } finally { bus = songBus; }
+    },
+    // A recorded voice (blockdash-story.js). It doesn't go through master: that
+    // takes the top off everything, which makes talking hard to understand.
+    loadVoice(urls) {
+      for (const u of urls) voices[u] = voices[u] || fetch(u).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)
+        .then((d) => { if (!d) delete voices[u]; return d; }); // (couldn't load: try again next time)
+    },
+    // url: say that one now, instead of any other. null: stop talking
+    async voice(url) {
+      const turn = ++voiceTurn;
+      if (talking) { try { talking.stop(); } catch (e) { /* it had finished */ } talking = null; }
+      if (!url || muted || !ctx) return;
+      this.loadVoice([url]);
+      const data = await voices[url];
+      const sound = data && await ctx.decodeAudioData(data.slice(0)).catch(() => null);
+      if (!sound || turn !== voiceTurn || muted) return; // something else was said, or it was turned off
+      talking = ctx.createBufferSource();
+      talking.buffer = sound;
+      const loud = ctx.createGain();
+      loud.gain.value = VOLUMES[settings.vol] * VOICE_LEVEL;
+      talking.connect(loud).connect(ctx.destination);
+      talking.start();
     },
     // the game calls this every frame; it only acts when the fight starts or
     // ends. on: false, true (the boss song) or which song the fight plays.
