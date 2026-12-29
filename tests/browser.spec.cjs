@@ -724,3 +724,37 @@ test('World map: the box moves into More, a land opens, you pick its levels, and
   await expect(page.locator('.world-map')).toHaveCount(0)
   await expect(page.locator('.menu-cols')).toBeVisible()
 })
+
+test('Levels 11 to 15: locked until 6 to 10 are beaten, and all five open and play', async ({ page }, info) => {
+  test.setTimeout(60000)
+  await page.setViewportSize({ width: 1200, height: 900 })
+  await page.goto(home)
+  const names = await page.evaluate(() => BDGame.builtinLevels().map((l) => l.name))
+  expect(names.length).toBe(15)
+  const beat = (n) => page.evaluate((n) => { const old = { nether: 'in to the nether', glitch: 'glich', 'mooshroom-glitch': 'moshroom glich' } /* renamed levels keep their old score names */; localStorage.blockdash_best_v1 = JSON.stringify(Object.fromEntries(BDGame.builtinLevels().slice(0, n).map((l) => ['b:' + (old[l.statId] || l.name), 1]))); BDGame.showMenu() }, n)
+  await beat(9)
+  await expect(page.getByText(/Beat levels 6 to 10 to open levels 11 to 15/)).toBeVisible()
+  await beat(10)
+  await expect(page.getByText(/to open levels 11 to 15/)).toHaveCount(0)
+  await page.waitForTimeout(1500)
+  await page.locator('.level-card', { hasText: 'secret reveld' }).scrollIntoViewIfNeeded()
+  await page.screenshot({ path: info.outputPath('group.png') })
+  await page.evaluate(() => {
+    const original = window.BDPlayPhysics
+    window.BDPlayPhysics = (s, p, b) => { if (!p.offPage) window.testGame = { s, p }; return original(s, p, b) }
+  })
+  for (let i = 10; i < 15; i++) {
+    const at = await page.evaluate(async (i) => {
+      window.testGame = null
+      const lvl = BDGame.builtinLevels()[i]
+      BDGame.showPlay(lvl, BDGame.showMenu, false)
+      const end = performance.now() + 4000
+      while (!(window.testGame && testGame.p.level.name === lvl.name && testGame.s.state === 'run') && performance.now() < end) await new Promise((r) => setTimeout(r, 20))
+      await new Promise((r) => setTimeout(r, 500))
+      return [testGame.p.level.name, testGame.s.state, testGame.s.grid.length, testGame.s.width]
+    }, i)
+    expect(at[0]).toBe(names[i])
+    expect(at[1]).toBe('run')
+    await page.locator('#play-canvas').screenshot({ path: info.outputPath('level' + (i + 1) + '.png') })
+  }
+})
