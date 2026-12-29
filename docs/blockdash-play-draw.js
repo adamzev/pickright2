@@ -292,6 +292,81 @@ window.BDPlayDraw = (S, P, BD) => {
     }
   };
 
+  // The kitty that cheers you on (his idea), in levels with `kitty`: the columns
+  // where it waits, just past each hard bit. Make it there and it hops, meows and
+  // sends up hearts, then runs ahead to the next one. Get thrown back KITTY_TIP times
+  // at the same bit and it tells you what to do there. Only looks: it can't be touched.
+  const KITTY_RUN = 14, KITTY_CHEER = 1.1, KITTY_TIP = 3; // blocks a second; seconds; misses
+  const HEART = [".#.#.", "#####", "#####", ".###.", "..#.."];
+  let kitty = null;
+  const drawKitty = () => {
+    const tips = level.kitty, sp = Art.SPRITES.petCat;
+    if (!tips || !sp || S.inBoss || S.mini || S.box || S.sift || S.zombie) return;
+    const spots = tips.map((k) => k.x), px = S.player.x, feet = S.spawn.y + 1;
+    const next = spots.findIndex((x) => x > px + 1);
+    // a new try, or back at a save point: wait at the first spot ahead of you
+    if (!kitty || S.runT < kitty.runT || kitty.x - px > 40) kitty = { i: next < 0 ? spots.length - 1 : next, lift: 0, cheer: 0, hearts: [], misses: 0, soft: 0, runT: 0, t: S.time };
+    const k = kitty, dt = clamp(S.time - k.t, 0, 0.05);
+    k.t = S.time;
+    k.runT = S.runT;
+    // it waits where you can see it: at its spot, or running just ahead of you
+    const wait = Math.min(spots[k.i], S.camX + canvas.width / TS - 3);
+    if (k.x === undefined) k.x = wait;
+    if (S.soft && S.soft.t !== k.soft) { k.soft = S.soft.t; k.misses++; }
+    const there = k.x >= spots[k.i];
+    if (k.cheer > 0) {
+      k.cheer -= dt;
+      if (k.cheer <= 0 && k.i < spots.length - 1) k.i++;
+    } else if (there && !k.done && px > spots[k.i] - 2.5 && !S.soft && S.state !== "dead") {
+      k.cheer = KITTY_CHEER;
+      k.misses = 0;
+      k.done = k.i === spots.length - 1; // the last one stays by the portal
+      for (let n = 0; n < 4; n++) k.hearts.push({ x: k.x + (n - 1.5) * 0.45, t: -n * 0.12 });
+      window.BDMusic.sfx("cat");
+    } else if (!there || wait < k.x) k.x += clamp(wait - k.x, -KITTY_RUN * dt, KITTY_RUN * dt);
+    // running, it leaps anything that isn't plain flat ground
+    let up = 0;
+    if (!there) {
+      for (let x = Math.floor(k.x - 1); x <= Math.floor(k.x + 2); x++) {
+        if (S.grid[feet] && (!isSolid(S.grid[feet][x]) || S.grid[feet - 1][x] !== AIR)) up = 1.7;
+      }
+    }
+    k.lift += (up - k.lift) * Math.min(1, dt * 14);
+    const hop = calm() ? 0 : k.cheer > 0 ? Math.abs(Math.sin((KITTY_CHEER - k.cheer) * 8.6)) * 0.9 : there ? Math.max(0, Math.sin(S.time * 5)) * 0.18 : 0;
+    const h = TS * 0.8, w = (h * sp.width) / sp.height;
+    ctx.save();
+    ctx.translate((k.x + 0.5 - S.camX) * TS, (feet - k.lift - hop) * TS);
+    if (there && px < k.x) ctx.scale(-1, 1); // looks back at you while it waits
+    Art.drawCrisp(ctx, sp, -w / 2, -h, w, h);
+    ctx.restore();
+    const u = Math.max(2, Math.round(TS / 14));
+    k.hearts = k.hearts.filter((o) => (o.t += dt) < 1.1);
+    for (const o of k.hearts) {
+      if (o.t < 0) continue;
+      ctx.globalAlpha = clamp((1.1 - o.t) * 2.5, 0, 1);
+      ctx.fillStyle = "#ff5a8a";
+      const x = Math.round((o.x + 0.5 - S.camX) * TS), y = Math.round((feet - 1.2 - o.t * 1.6) * TS);
+      HEART.forEach((row, j) => [...row].forEach((c, i) => { if (c === "#") ctx.fillRect(x + (i - 2.5) * u, y + j * u, u, u); }));
+    }
+    ctx.globalAlpha = 1;
+    const tip = k.misses >= KITTY_TIP && !k.cheer && (touch ? tips[k.i].touch : tips[k.i].tip);
+    if (tip && S.state === "run") {
+      ctx.save();
+      ctx.font = '16px "Press Start 2P", ui-monospace, monospace';
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      const tw = Math.ceil(ctx.measureText(tip).width) + 28, cx = (k.x + 0.5 - S.camX) * TS;
+      const x = Math.round(clamp(cx - tw / 2, 8, canvas.width - tw - 8)), y = Math.round((feet - 3.1) * TS);
+      ctx.fillStyle = "#1b1b22"; ctx.fillRect(x - 4, y - 4, tw + 8, 48);
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(x, y, tw, 40);
+      const tail = Math.round(clamp(cx, x + 14, x + tw - 14)); // a blocky tail pointing at the kitty
+      ctx.fillStyle = "#1b1b22"; ctx.fillRect(tail - 12, y + 40, 24, 8); ctx.fillRect(tail - 8, y + 44, 16, 12);
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(tail - 8, y + 38, 16, 6); ctx.fillRect(tail - 4, y + 42, 8, 10);
+      ctx.fillStyle = "#1b1b22"; ctx.fillText(tip, x + 14, y + 21);
+      ctx.restore();
+    }
+  };
+
   // The pet runs where you were a moment ago, so it jumps when you jump.
   const drawPet = () => {
     const sp = pet && Art.SPRITES[pet];
@@ -1002,6 +1077,7 @@ window.BDPlayDraw = (S, P, BD) => {
     }
     if (!P.bare) { // (bare: a photo of just the level, without you and your pet)
       drawGhost();
+      drawKitty();
       drawTrail();
       drawPet();
     }
