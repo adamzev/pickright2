@@ -5,9 +5,11 @@
 // helpers shared between the play files, BD blockdash.js's own constants.
 window.BDPlayPhysics = (S, P, BD) => {
   "use strict";
+  const TILT_UP = 0.6, TILT_DOWN = 0.45, TILT_EASE = 7; // flying: the most you lean (1.57 is lying flat), and how quickly
+  const BIG_FALL = 3; // blocks you fall before the Cool fall starts
   const SPACE_FLY_V = 6; // how fast you float up or down in Meteor dodge
   const {
-    AIR, baseOf, BG_CHANGE, BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
+    AIR, baseOf, BG_CHANGE, COOL_FALL, NEW_AREA, BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
     CAT_BED_BOUNCE, CAT_DOOR, CATNIP, CHEST, CHEST_OPEN, clamp, CLIMB_V, CLIMBABLE, COBWEB,
     COIN_VALUE, COYOTE, FISH, LAG, LAG_DEFAULT, CODE0, CRASH, dailyNote, DEEP_PORTAL, DOOR_REACH, EFFECT_TIME, ELEV_DOOR,
     ELEVATOR, FLIP, FLY_THRUST, FLY_UP_V, GLIDE_FALL, GLITCH_END, GLITCH_STONE, GOLD_APPLE,
@@ -20,7 +22,7 @@ window.BDPlayPhysics = (S, P, BD) => {
   } = BD;
   const {
     blink, boom, die, ember, endCut, endlessOver, enterBoss, fill, gotRod, level, megaAt,
-    megaEl, megaTimes, moveBlock, notes, pctEl, petBase, puff, reset, scoreEl, setBoost,
+    megaEl, megaTimes, moveBlock, pctEl, petBase, puff, reset, scoreEl, setBoost,
     setFree, showItems, sparkle, tellOnce, updateBoss, updateBossDown, updateCut,
     updateHazards, updatePower, VIEW_COLS, win
   } = P;
@@ -86,6 +88,10 @@ window.BDPlayPhysics = (S, P, BD) => {
       if (S.time - S.talkAt > 0.35) { S.state = "run"; S.talk = null; }
       return true;
     }
+    if (S.state === "area") { // skip the unlock screen, once you've had a look at it
+      if (S.time - S.area.at > window.BDAreas.SKIP) S.state = "run";
+      return true;
+    }
     if (S.state === "run" && catDoorNear()) { P.leaveBox(true); return true; }
     if (S.inside) { P.mashOut(); return true; } // inside the giant vacuum: each press moves you forward
     if (S.state === "run") {
@@ -133,6 +139,19 @@ window.BDPlayPhysics = (S, P, BD) => {
   // Off a wall, but never the same side twice in a row before you land: you
   // bounce between walls, you can't climb up just one.
   const canWallJump = () => S.wallJump && S.wallT > 0 && !S.player.onGround && (S.wallSide || 1) !== S.lastWall;
+  // Mini jumps, like the dinosaur game (his dad's idea): let go of jump early and
+  // you only do a little hop. It always clears one block. Hold for a full jump.
+  // S.hop is the speed this jump should have now: if anything else has changed
+  // it (a slime, wings, a web), it isn't a plain jump any more and is left alone.
+  const HOP_MIN = 0.8, HOP_V = 8; // blocks you always go up first, then the most speed left
+  const cutHop = () => {
+    if (S.hop == null) return;
+    if (S.hop !== S.player.vy) S.hop = null;
+    else if (!S.holding && S.hopY - S.player.y >= HOP_MIN) {
+      S.player.vy = Math.max(S.player.vy, -HOP_V);
+      S.hop = null;
+    }
+  };
   const doJump = () => {
     if (S.state !== "run" || S.stopT > 0 || S.thrown > 0) return;
     if (S.movie) return; // no jumping in a cutscene (his pick)
@@ -157,6 +176,8 @@ window.BDPlayPhysics = (S, P, BD) => {
       S.buffer = 0;
     } else if (S.player.onGround || S.coyote > 0) {
       S.player.vy = -JUMP_V * (S.nipT > 0 ? NIP_JUMP : 1); // catnip: mega jumps
+      S.hop = P.miniJump ? S.player.vy : null;
+      S.hopY = S.player.y;
       S.player.onGround = false;
       S.coyote = 0;
       S.buffer = 0;
@@ -177,6 +198,7 @@ window.BDPlayPhysics = (S, P, BD) => {
     }
     S.runT += dt;
 
+    if (S.fire) P.fireShow(dt); // fireworks after a level
     for (const p of S.particles) {
       p.vy += (p.g === undefined ? 26 : p.g) * dt;
       p.x += p.vx * dt;
@@ -184,6 +206,15 @@ window.BDPlayPhysics = (S, P, BD) => {
       p.life -= dt;
     }
     S.particles = S.particles.filter((p) => p.life > 0);
+
+    if (S.state === "area") { // New area unlocked: the padlock's sound, the name's, then on you go
+      const t = S.time - S.area.at, A = window.BDAreas;
+      for (const [i, at, sound] of [[0, A.OPEN, "door"], [1, A.NAME, "thud"]]) {
+        if (S.area.sounds === i && t >= at) { S.area.sounds++; window.BDMusic.sfx(sound); }
+      }
+      if (t >= A.SHOW) S.state = "run";
+      return;
+    }
 
     if (S.warp) {
       S.warp.t += dt;
@@ -212,6 +243,7 @@ window.BDPlayPhysics = (S, P, BD) => {
     if (S.state === "code0in") { P.updateCode0Intro(dt); return; }
     if (S.state === "armageddon") { P.updateArmageddon(dt); return; }
     if (S.state === "essence") { P.updateEssence(dt); return; }
+    if (S.state === "untech") { P.updateUntech(dt); return; }
     if (S.state === "link" || S.state === "code") { P.updateCode(dt); return; }
     if (S.state === "cut") { updateCut(dt); return; }
     if (S.state === "zombie") { P.updateZombieIntro(dt); return; }
@@ -359,7 +391,11 @@ window.BDPlayPhysics = (S, P, BD) => {
       const row = Math.floor(S.player.y + PLAYER_H - 0.05);
       if (S.grid[row] && CLIMBABLE.includes(S.grid[row][S.climb])) S.player.vy = -CLIMB_V;
       else { S.climb = null; S.player.vy = -JUMP_V * 0.45; }
-    } else S.player.vy += GRAVITY * dt;
+    } else {
+      cutHop();
+      S.player.vy += GRAVITY * dt;
+      if (S.hop != null) S.hop = S.player.vy;
+    }
     if (S.flying && S.wingsOff != null && S.player.x >= S.wingsOff) {
       S.flying = false;
       S.wingsOff = null;
@@ -480,9 +516,48 @@ window.BDPlayPhysics = (S, P, BD) => {
       if (S.player.onGround || canWallJump()) doJump(); // a jump pressed just before you reached the wall counts too
     }
     if (S.holding && (S.player.onGround || canWallJump()) && !(S.mini && S.mini.game === "meteor")) doJump();
-    if (S.flying) S.rot = S.holding ? -0.25 : 0.1; // nose up when climbing
+    // running on your own legs (not carried, held still or pushing at a wall)
+    const ran = Math.min(Math.abs(S.player.x - oldX), speed * dt);
+    S.running = !!dir && S.player.onGround && !(S.stopT > 0) && !onElevator && ran > 0.0001;
+    if (S.running) S.ranFar += ran;
+    if (dir) S.face = dir;
+    // Cool fall is only for big falls: further down from your highest point than
+    // a normal jump goes (2.5 blocks), so jumping about looks the way it always does.
+    const falling = !S.player.onGround && S.player.vy > 0 && !S.flying && !wet && S.climb == null;
+    if (!falling || S.fallTop == null || S.player.y < S.fallTop) S.fallTop = S.player.y;
+    const bigFall = S.coolFall && falling && S.player.y - S.fallTop > BIG_FALL;
+    let feetDown = false; // feet-down enough to put your hands up
+    if (S.flying) {
+      // Flying (his idea: the tilting): lean back as you climb and dive forward
+      // as you drop, by how fast you're going up or down, easing into it.
+      // (The whole turns are taken off first, or he'd unwind his jump's spins.)
+      const vy = S.player.onGround ? 0 : S.player.vy;
+      const lean = (vy < 0 ? Math.max(-1, vy / FLY_UP_V) * TILT_UP : Math.min(1, vy / GLIDE_FALL) * TILT_DOWN) * (S.face || 1);
+      S.rot -= Math.round(S.rot / (2 * Math.PI)) * 2 * Math.PI;
+      S.rot += (lean - S.rot) * Math.min(1, dt * TILT_EASE);
+    }
     else if (wet) S.rot = 0; // no spinning while you swim
-    else if (!S.player.onGround) S.rot += dt * 7;
+    else if (bigFall) {
+      // Cool fall: turn feet-down, the short way round, instead of spinning
+      const upright = Math.round(S.rot / (2 * Math.PI)) * 2 * Math.PI;
+      S.rot += (upright - S.rot) * Math.min(1, dt * 22);
+      feetDown = Math.abs(upright - S.rot) < 0.3;
+    } else if (!S.player.onGround) S.rot += dt * 7;
+    if (S.coolFall) {
+      if (bigFall) {
+        if (feetDown) S.fallK = Math.max(S.fallK, clamp(S.player.vy / 18, 0, 1));
+      } else {
+        if (S.player.onGround && S.fallK > 0.3) {
+          for (let i = 0; i < 8; i++) { // dust, out to both sides of your feet
+            const side = i % 2 ? 1 : -1;
+            S.particles.push({ x: S.player.x + PLAYER_W / 2, y: S.player.y + PLAYER_H - 0.15,
+              vx: side * (2 + Math.random() * 3), vy: -0.5 - Math.random() * 1.5, g: 3, s: 0.12 + Math.random() * 0.1,
+              life: 0.25 + Math.random() * 0.25, c: i % 3 ? "#ffffff" : "#cfcfcf" });
+          }
+        }
+        S.fallK = 0;
+      }
+    }
 
     // items — a slightly smaller box, so near-misses are forgiving
     const inset = 0.14;
@@ -514,7 +589,7 @@ window.BDPlayPhysics = (S, P, BD) => {
       const [tx, ty] = S.tpSkip.split(",").map(Number);
       if (!(tx >= ix0 && tx <= ix1 && ty >= iy0 && ty <= iy1)) S.tpSkip = null;
     }
-    if (P.touchEssence()) return;
+    if (P.touchEssence() || P.nearCode()) return;
     for (let y = iy0; y <= iy1; y++) {
       for (let x = ix0; x <= ix1; x++) {
         if (x < 0 || x >= S.width || y < 0 || y >= S.grid.length) continue;
@@ -583,7 +658,7 @@ window.BDPlayPhysics = (S, P, BD) => {
         // (they come back when the level resets).
         if (ch === "K") {
           S.grid[y][x] = AIR;
-          S.talk = notes[noteKey(x, y)] || "…";
+          S.talk = S.notes[noteKey(x, y)] || "…";
           S.talkAt = S.time;
           S.state = "talk";
           S.holding = false;
@@ -599,14 +674,26 @@ window.BDPlayPhysics = (S, P, BD) => {
           if (blink(x, y, TELEPORT)) return;
         }
         if (ch === MINIGAME) {
-          const setting = notes[noteKey(x, y)];
+          const setting = S.notes[noteKey(x, y)];
           for (const [gx, gy] of miniGroup(S.grid, x, y)) S.grid[gy][gx] = AIR;
           P.startMini(setting);
           return;
         }
         if (ch === BG_CHANGE) {
-          const want = notes[noteKey(x, y)];
+          const want = S.notes[noteKey(x, y)];
           if (want && want !== S.bgNow) S.bgNow = want;
+        }
+        if (ch === COOL_FALL) S.coolFall = true;
+        if (ch === NEW_AREA) {
+          S.grid[y][x] = AIR;
+          const name = S.notes[noteKey(x, y)] || "Secret place";
+          if (!S.areasSeen.includes(name)) { // (once each: a whole wall of them shows one screen)
+            S.areasSeen.push(name);
+            S.area = { name, at: S.time, sounds: 0 };
+            S.state = "area";
+            S.holding = false;
+          }
+          continue;
         }
         if (ch === CRASH) {
           S.grid[y][x] = AIR;
@@ -621,11 +708,11 @@ window.BDPlayPhysics = (S, P, BD) => {
         }
         if (ch === "O") {
           S.grid[y][x] = AIR;
-          S.stopT = notes[noteKey(x, y)] || STOP_DEFAULT;
+          S.stopT = S.notes[noteKey(x, y)] || STOP_DEFAULT;
           S.stopQuiet = S.stopT < 0.5; // too short to read "STOP": it's a hitch
         } else if (ch === LAG) {
           // a second one while it's lagging keeps it going
-          const secs = notes[noteKey(x, y)] || LAG_DEFAULT;
+          const secs = S.notes[noteKey(x, y)] || LAG_DEFAULT;
           S.grid[y][x] = AIR;
           if (S.lag) S.lag.left = Math.max(S.lag.left, secs);
           else S.lag = { left: secs, run: 0, beat: 0, hold: 0, owed: 0 };
@@ -644,7 +731,7 @@ window.BDPlayPhysics = (S, P, BD) => {
           setBoost(false);
           setFree(false); // like wings, free moving ends at a save point
           S.grid[y][x] = "checkpointOn";
-          S.checkpoint = { x, y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.grid.map((r) => r.slice()), bg: S.bgNow, yarn: S.yarnGot };
+          S.checkpoint = { x, y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.grid.map((r) => r.slice()), looks: { ...S.looks }, notes: { ...S.notes }, bg: S.bgNow, coolFall: S.coolFall, yarn: S.yarnGot };
           // glitchy iron still falling goes back where it is, to fall again after a respawn
           for (const f of S.fallers) {
             const fy = Math.floor(f.y);
@@ -734,7 +821,7 @@ window.BDPlayPhysics = (S, P, BD) => {
           S.state = "glitchend";
           S.holding = false;
           // pressing the glyph button wins, with the usual win screen
-          window.BDGlitchEnd.start(() => { S.state = "run"; win(); }, BD.Art.SPRITES[window.BDCrashPage.ground(S.template, S.looks, BD)]);
+          window.BDGlitchEnd.start(() => { S.state = "run"; win(); }, BD.Art.SPRITES[window.BDCrashPage.ground(S.template, S.startLooks, BD)]);
           return;
         } else if (ch === "G") {
           // Shut until every portal frame in the level has its eye. You run
@@ -782,6 +869,6 @@ window.BDPlayPhysics = (S, P, BD) => {
   };
 
   return {
-    pressJump, solidAt, update
+    pressJump, solidAt, onMovingElevator, update
   };
 };

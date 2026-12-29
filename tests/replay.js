@@ -52,6 +52,8 @@ function boot(profile) {
   });
   const w = dom.window;
   for (const [k, v] of Object.entries(PROFILES[profile])) w.localStorage.setItem(k, JSON.stringify(v));
+  // the saved results are from before these, so they're off (blockdash-features.js)
+  w.localStorage.setItem("blockdash_features", JSON.stringify({ miniJump: false, fireworks: false, crashGame: false }));
 
   // a fixed day (for the daily level) and a clock that only moves when we say
   let now = 0;
@@ -105,6 +107,7 @@ function boot(profile) {
   w.HTMLCanvasElement.prototype.toDataURL = () => "data:,";
 
   code.forEach((c, i) => w.eval(c + "\n//# sourceURL=" + scripts[i]));
+  w.BDEffects.warn = () => false; // the flashing-lights warning would wait for a click
   prefix = "cv";
   log = []; // drawing done while loading isn't part of play
   return {

@@ -71,6 +71,13 @@
     return m;
   };
 
+  // copies your numbers to new keys: { old key: new key }
+  const copyMine = (moves) => {
+    const all = readMine();
+    for (const [was, now] of Object.entries(moves)) if (all[was] && !all[now]) all[now] = { ...all[was] };
+    localStorage.setItem(MINE_KEY, JSON.stringify(all));
+  };
+
   const plural = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
   const pair = (c) => `${plural(c.attempts, "attempt")} · ${plural(c.wins, "win")}`;
 
@@ -123,7 +130,7 @@
     if (metaEl && m && m.attempts) metaEl.append(" · you: " + pair(m));
   };
 
-  window.BDPlayCounts = { record, show, forPlay };
+  window.BDPlayCounts = { record, show, forPlay, copyMine };
   // the same backend takes feedback notes (blockdash-feedback.js)
   // Where usage and visits go (blockdash-usage.js, blockdash-visit.js). The game
   // on this computer sends them to the admin pages here (npm run servers), to

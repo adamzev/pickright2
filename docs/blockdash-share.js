@@ -101,7 +101,7 @@
     const lvl = G().decodeLevel(item.code);
     const art = item.art ? await G().decodeArt(item.art) : {};
     remap(lvl, Art().borrow(art));
-    return G().normalizeLevel(lvl, item.title);
+    return Object.assign(G().normalizeLevel(lvl, item.title), item.id ? { gid: item.id } : {}); // (its own id, for your best score)
   };
 
   // ---- small screen parts ----
@@ -143,7 +143,8 @@
   };
 
   // back: where ← Back goes (the menu, or the Level Maker it came from)
-  const showShare = (lvl, back) => {
+  // fresh: they said it's a different level from an earlier one with its name
+  const showShare = (lvl, back, fresh) => {
     const g = G();
     Art().giveBack();
     window.BDStats?.screen("share with everyone");
@@ -151,7 +152,28 @@
     g.root.appendChild(header("🌍 Share with everyone", back || g.showMenu));
 
     const p = el("div", "panel");
-    const mine = records().find((r) => r.name === lvl.name);
+    // Which shared level this one is goes by its id, so a renamed level is still
+    // the same one and a copy isn't. Ones shared before 2026-12-25 only kept
+    // their name, so for those we ask.
+    const mine = records().find((r) => r.sid && r.sid === lvl.sid);
+    const old = !mine && !fresh && records().find((r) => !r.sid && r.name === lvl.name);
+    if (old) {
+      p.appendChild(el("h2", null, "Share " + lvl.name));
+      p.appendChild(el("p", null, "You shared a level with this name before. Is this the same one?"));
+      const row = el("div", "row");
+      const same = el("button", "green", "Yes, send a new version");
+      same.onclick = () => {
+        const all = records(), r = all.find((x) => x.id === old.id);
+        if (r) { r.sid = lvl.sid; write(SHARED_KEY, all); }
+        showShare(lvl, back);
+      };
+      const other = el("button", "", "No, it's a different level");
+      other.onclick = () => showShare(lvl, back, true);
+      row.append(same, other);
+      p.appendChild(row);
+      g.root.append(p, mySharedPanel(() => showShare(lvl, back)));
+      return;
+    }
     p.appendChild(el("h2", null, (mine ? "Send a new version of " : "Share ") + lvl.name));
 
     // The name: three dropdowns (word, animal, number), so a player can pick
@@ -212,12 +234,17 @@
       const all = records();
       if (mine) {
         const r = all.find((x) => x.id === mine.id);
-        if (r) r.pending = res.body.id;
+        if (r) { r.pending = res.body.id; r.name = lvl.name; }
       } else {
-        all.push({ id: res.body.id, owner: res.body.ownerKey, name: lvl.name });
+        all.push({ id: res.body.id, owner: res.body.ownerKey, name: lvl.name, sid: lvl.sid });
       }
-      write(SHARED_KEY, all);
+      const kept = write(SHARED_KEY, all);
       window.BDUsage?.shared(lvl.sid);
+      if (!kept) { // without its key, this browser can't change it or take it down later
+        send.disabled = true;
+        status.textContent = "It was sent, but this browser is full and couldn't save that it's yours, so you can't change it from here later.";
+        return;
+      }
       showShare(lvl, back);
       toast("✓ Sent!");
     };
@@ -246,10 +273,24 @@
       down.onclick = async () => {
         if (Robot().preview()) { toast(TROUBLE.preview); return; }
         if (!confirm(`Take "${r.name}" out of the gallery? Nobody else will be able to play it.`)) return;
-        for (const id of [r.pending, r.id]) if (id) await Robot().call("DELETE", `/levels/${id}`, null, ownerHeader(r));
-        write(SHARED_KEY, records().filter((x) => x.id !== r.id));
-        Ahead().forget(r.id);
+        down.disabled = true;
+        // It's only forgotten here once every version is really gone (404: it
+        // already was): its key is the only way to try again.
+        const left = [];
+        let why = "";
+        for (const id of [r.pending, r.id]) {
+          if (!id) continue;
+          const res = await Robot().call("DELETE", `/levels/${id}`, null, ownerHeader(r));
+          if ((res.status >= 200 && res.status < 300) || res.status === 404) { if (id === r.id) Ahead().forget(id); continue; }
+          left.push(id);
+          why = TROUBLE[res.body.error] || "";
+        }
+        const all = records();
+        const x = all.find((y) => y.id === r.id);
+        if (x && r.pending && !left.includes(r.pending)) delete x.pending;
+        write(SHARED_KEY, left.length ? all : all.filter((y) => y.id !== r.id));
         redraw();
+        if (left.length) toast(why || "Couldn't take it down right now. Try again in a moment.");
       };
       item.append(words, down);
       p.appendChild(item);
@@ -347,7 +388,7 @@
         const art = res.body.art ? await G().decodeArt(res.body.art) : {};
         if (!box.isConnected) return;
         remap(lvl, Art().borrow(art));
-        const c = G().drawOffPage(G().normalizeLevel(lvl, lv.title), true);
+        const c = G().drawOffPage(G().normalizeLevel(lvl, lv.title), true, true);
         if (c) { c.className = "gallery-pic"; box.replaceChildren(c); }
       } catch (e) { /* no picture: the card still works */ }
       Art().giveBack();

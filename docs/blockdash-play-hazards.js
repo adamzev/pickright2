@@ -6,7 +6,7 @@
 window.BDPlayHazards = (S, P, BD) => {
   "use strict";
   const {
-    AIR, APPLE_DETECTOR_ON, ARROW_SPEED, baseOf, BG_CHANGE, BLAZE_DRIFT, BLAZE_MAX,
+    AIR, APPLE_DETECTOR_ON, ARROW_SPEED, baseOf, BG_CHANGE, COOL_FALL, BLAZE_DRIFT, BLAZE_MAX,
     BLAZE_REACH, BLAZE_SHOOT, BLOCK_STEP, BOSS_SHOT_SPEED, BULLET_LIFE, BULLET_SPEED,
     BULLET_TURN, BUTTON_ON, CAT_MOBS, CAT_SPEED, CHASE_SPEED, clamp, ELEV_DOOR,
     ELEV_DOOR_OPEN, ELEVATOR_BOOST, ENDER_AHEAD, ENDER_BULLET_SPEED, ENDER_NOTICE, ENTER,
@@ -14,10 +14,10 @@ window.BDPlayHazards = (S, P, BD) => {
     FLIP_WOBBLE, FLIPPED, FLOWED, GLITCH_EVERY, GLITCH_HOP, GLITCH_IRON, GRAVITY, H,
     HURT_SAFE, inCone, isDoor, isSolid, isWire, JUMP_V, LAMP, LAVA_FALL, LAVA_RISE, LEVER_ON,
     LIFT, LOGGABLE, MOB_H, MOB_W, nextToWater, noteKey, PISTON, PISTON_HEAD, PLAT_RANGE,
-    PLAT_SIDE, PLAT_STEP, PLAT_UPDOWN, PLAYER_H, PLAYER_W, PUSH, RED_ENERGY, REINFORCED,
+    PLAT_SIDE, PLAT_STEP, PLAT_UPDOWN, PLAYER_H, PLAYER_W, PUSH, OBSIDIAN, RED_ENERGY, REINFORCED,
     SHOOT_EVERY, SHOVE, SKELETON, SKELETON_SHOOT, SKELETON_SPEED, SLIME_MOB, SLIME_SIZES,
     SOLDIER_BLAST, SOLDIER_FUSE, SOLDIER_SPEED, SPAWN_EVERY, TELEPORT, TNT_SOLDIER, toast,
-    UP_DEFAULT, UP_LIFT, UP_LIFT_SHORT, UP_SPEED, VAC_DIRT, VAC_ESCAPE, VAC_FAN, VAC_HP,
+    UP_DEFAULT, UP_DOOR, UP_LIFT, UP_LIFT_SHORT, UP_SPEED, VAC_DIRT, VAC_ESCAPE, VAC_FAN, VAC_HP,
     VAC_LOW, VAC_PULL, VAC_REACH, VAC_SUCK, VACUUM, VILLAGER, VILLAGER_SPEED, WATCH_CYCLE,
     WATCH_OPEN, WIRE, ZOMBIE_TRAP, ZOMBIE_TRAP_USED
   } = BD;
@@ -574,7 +574,10 @@ window.BDPlayHazards = (S, P, BD) => {
     const p = S.player || { x: -99, y: -99 }; // (at the start of a level there's no player yet)
     const free = (x, y) => at(x, y) === AIR && !(x < p.x + PLAYER_W && x + 1 > p.x && y < p.y + PLAYER_H && y + 1 > p.y);
     window.BDPistons.movePistons(g, P.notes, lit, PISTON, PISTON_HEAD,
-      (ch) => ch === REINFORCED || ch === PISTON || ch === PISTON_HEAD || baseOf(ch) === "P", at, free, S.pistons || (S.pistons = {}));
+      // (Reinforced deepslate and Obsidian can't be pushed: his rule. Obsidian acts like stone, so it's told by its look)
+      (ch, x, y) => ch === REINFORCED || ch === PISTON || ch === PISTON_HEAD || baseOf(ch) === "P"
+        || (OBSIDIAN.includes(S.looks[noteKey(x, y)]) && baseOf(S.looks[noteKey(x, y)]) === ch),
+      at, free, S.pistons || (S.pistons = {}), P.moveProps);
     // what's touching power: lamps light, doors open
     for (const k of lit) {
       const [x, y] = k.split(",").map(Number);
@@ -605,6 +608,8 @@ window.BDPlayHazards = (S, P, BD) => {
       if (ch === BG_CHANGE) {
         const want = P.notes[noteKey(b.x, y)];
         if (want && want !== S.bgNow) S.bgNow = want;
+      } else if (ch === COOL_FALL) {
+        S.coolFall = true;
       } else if (ch === "E") {
         P.win();
         return true;
@@ -612,7 +617,7 @@ window.BDPlayHazards = (S, P, BD) => {
     }
     return false;
   };
-  const isUpLift = (ch) => baseOf(ch || AIR) === UP_LIFT || baseOf(ch || AIR) === UP_LIFT_SHORT;
+  const isUpLift = (ch) => [UP_LIFT, UP_LIFT_SHORT, UP_DOOR].includes(baseOf(ch || AIR));
   // Lifts out every Up elevator block joined to (x, y) as one rising elevator.
   const startRise = (x, y) => {
     const blocks = [], seen = new Set([noteKey(x, y)]), todo = [[x, y]];
@@ -621,7 +626,10 @@ window.BDPlayHazards = (S, P, BD) => {
       const ch = S.grid[cy][cx];
       blocks.push({ x: cx, y: cy, ch });
       // a short one goes as far as its number says (the shortest one in the group wins)
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const beside = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      if (baseOf(ch) === UP_DOOR) beside.push([1, -1], [-1, -1], [0, -2]); // its top half touches things too
+      else beside.push(...[[1, 1], [-1, 1], [0, 2]].filter(([dx, dy]) => S.grid[cy + dy] && baseOf(S.grid[cy + dy][cx + dx] || AIR) === UP_DOOR));
+      for (const [dx, dy] of beside) {
         const nx = cx + dx, ny = cy + dy, k = noteKey(nx, ny);
         if (seen.has(k) || !S.grid[ny] || !isUpLift(S.grid[ny][nx])) continue;
         seen.add(k);
@@ -632,9 +640,23 @@ window.BDPlayHazards = (S, P, BD) => {
     for (const b of blocks) {
       S.grid[b.y][b.x] = AIR;
       if (baseOf(b.ch) === UP_LIFT_SHORT) far = Math.min(far, +P.notes[noteKey(b.x, b.y)] || UP_DEFAULT);
+      // its own look and height go with it
+      b.look = S.looks[noteKey(b.x, b.y)];
+      b.note = S.notes[noteKey(b.x, b.y)];
+      P.moveProps([], [[b.x, b.y]]);
+    }
+    // A door shuts. It's two squares tall, so its top half rises as a block of
+    // its own (half: the bottom one draws both, and is the one that lands). If
+    // you're in the doorway, you step in first.
+    const p = S.player, mid = blocks.reduce((sum, b) => sum + b.x + 0.5, 0) / blocks.length;
+    for (const b of blocks.filter((d) => baseOf(d.ch) === UP_DOOR)) {
+      blocks.push({ x: b.x, y: b.y - 1, ch: b.ch, half: true });
+      if (p && p.x < b.x + 1 && p.x + PLAYER_W > b.x && p.y < b.y + 1 && p.y + PLAYER_H > b.y - 1) {
+        p.x = mid > b.x + 0.5 ? b.x + 1.01 : b.x - PLAYER_W - 0.01;
+      }
     }
     const ys = blocks.map((b) => b.y);
-    S.risers.push(...blocks.map((b) => ({ x: b.x, y: b.y, ch: b.ch, elevator: true, up: true, group: blocks, top: Math.min(...ys), from: b.y })));
+    S.risers.push(...blocks.map((b) => ({ x: b.x, y: b.y, ch: b.ch, look: b.look, note: b.note, half: b.half, elevator: true, up: true, group: blocks, top: Math.min(...ys), from: b.y })));
     blocks.far = far;
     blocks.moved = 0;
   };
@@ -716,7 +738,12 @@ window.BDPlayHazards = (S, P, BD) => {
         // stopped: blocks again, where they ended up
         for (const r of mine) {
           const at = Math.round(r.y);
-          if (at >= 0 && S.grid[at] && S.grid[at][r.x] === AIR) S.grid[at][r.x] = r.ch;
+          if (!r.half && at >= 0 && S.grid[at] && S.grid[at][r.x] === AIR) {
+            S.grid[at][r.x] = r.ch;
+            P.moveProps([], [[r.x, at]]);
+            if (r.look !== undefined) S.looks[noteKey(r.x, at)] = r.look;
+            if (r.note !== undefined) S.notes[noteKey(r.x, at)] = r.note;
+          }
           r.done = true;
         }
       }
@@ -744,6 +771,7 @@ window.BDPlayHazards = (S, P, BD) => {
     S.grid[y][x] = AIR;
     if (baseOf(S.grid[ny][nx]) === ENTER) {
       S.grid[ny][nx] = ENTER_DONE;
+      P.moveProps([], [[x, y], [nx, ny]]);
       updatePower(); // a green Enter powers the wires touching it
       sparkle(nx + 0.5, ny + 0.5, ["#4fbf5a", "#b6ffb0", "#ffffff"]);
       S.entersLeft--;
@@ -751,6 +779,7 @@ window.BDPlayHazards = (S, P, BD) => {
       return true;
     }
     S.grid[ny][nx] = ch;
+    P.moveProps([[x, y, nx, ny]]);
     return true;
   };
 
@@ -859,8 +888,9 @@ window.BDPlayHazards = (S, P, BD) => {
         const ch = S.grid[y][x];
         const kind = baseOf(ch);
         if (kind !== GLITCH_IRON && kind !== LIFT && kind !== ELEV_DOOR) continue;
-        // resting on something, or on an opened Elevator door (that counts as the floor it landed on)
-        if (P.solidAt(x, y + 1) || (S.grid[y + 1] && S.grid[y + 1][x] === ELEV_DOOR_OPEN)) continue;
+        // resting on something, or on an opened Elevator door (that counts as the
+        // floor it landed on; its letter is in its bottom square, so its top is one higher)
+        if (P.solidAt(x, y + 1) || [1, 2].some((d) => S.grid[y + d] && S.grid[y + d][x] === ELEV_DOOR_OPEN)) continue;
         S.grid[y][x] = AIR;
         S.fallers.push({ x, y, vy: 0, ch, elevator: kind !== GLITCH_IRON, tall: kind === ELEV_DOOR });
       }
@@ -871,6 +901,7 @@ window.BDPlayHazards = (S, P, BD) => {
     const fastNow = S.holding && S.fallers.some((f) => f.elevator && f.x < p.x + PLAYER_W && f.x + 1 > p.x &&
       Math.abs(p.y + PLAYER_H - (f.tall ? f.y - 1 : f.y)) < 0.1);
     for (const f of S.fallers) {
+      if (f.done) continue; // it just landed with the rest of its elevator (or it would land twice, one square up)
       const fast = fastNow && f.elevator;
       f.vy = fast ? Math.min(f.vy + FALL_ACCEL * 4 * dt, FALL_MAX * ELEVATOR_BOOST)
         : f.vy > FALL_MAX ? Math.max(FALL_MAX, f.vy - FALL_ACCEL * 4 * dt) : Math.min(f.vy + FALL_ACCEL * dt, FALL_MAX);

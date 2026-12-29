@@ -77,7 +77,7 @@ img, canvas { image-rendering: pixelated; }
   color: #fff8e6;
 }
 
-.what { font-size: 15px; font-weight: 600; color: #0e2f47; }
+.what { text-align: center; font-size: 15px; font-weight: 600; color: #0e2f47; }
 
 /* every place is the same size, and glows and grows a little on hover */
 .portal {

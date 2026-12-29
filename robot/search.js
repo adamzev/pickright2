@@ -210,7 +210,7 @@ function searchFrom(player, w, start, opts) {
         if (S.state === "dead") { outcome = "dead"; break; }
         if (S.state === "crash") clickReload(w);
         // the Glitchy link: click it, and watch the 1s and 0s to the end
-        while (S.state === "link" || S.state === "code") { if (S.state === "link") player.jumpDown(); player.step(); tick++; }
+        while (S.state === "link" || S.state === "code" || S.state === "untech") { if (S.state === "link") player.jumpDown(); player.step(); tick++; }
         if (S.state === "win") { outcome = "win"; break; }
         if (S.state === "mini") { outcome = "mini"; break; }
       }

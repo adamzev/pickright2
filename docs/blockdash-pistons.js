@@ -37,7 +37,9 @@ window.BDPistons = (() => {
   // Pistons react to the new power. g: the level grid; at(x, y): what's there
   // (null off the level); free(x, y): can a pushed block go there (empty, and
   // not where the player is); state: remembers each piston's push.
-  const movePistons = (g, notes, lit, PISTON, HEAD, fixed, at, free, state) => {
+  // fixed(ch, x, y): can't be pushed. moved(moves, clear): these blocks went
+  // from x, y to a new x, y, and these squares have a piston's head in them now.
+  const movePistons = (g, notes, lit, PISTON, HEAD, fixed, at, free, state, moved) => {
     for (let y = 0; y < g.length; y++) {
       for (let x = 0; x < g[y].length; x++) {
         if (g[y][x] !== PISTON) continue;
@@ -49,15 +51,16 @@ window.BDPistons = (() => {
         if (powered && !st.out) {
           const there = at(fx, fy);
           if (there === null) continue;
-          if (there === "." ) { g[fy][fx] = HEAD; st.out = true; st.moved = null; continue; }
+          if (there === "." ) { g[fy][fx] = HEAD; moved([], [[fx, fy]]); st.out = true; st.moved = null; continue; }
           // the row of blocks in front, up to the first empty square
           let n = 0;
           while (n < PUSH_MAX && at(fx + dx * n, fy + dy * n) !== "." && at(fx + dx * n, fy + dy * n) !== null
-            && !fixed(at(fx + dx * n, fy + dy * n))) n++;
+            && !fixed(at(fx + dx * n, fy + dy * n), fx + dx * n, fy + dy * n)) n++;
           const ex = fx + dx * n, ey = fy + dy * n;
           if (n === 0 || at(ex, ey) !== "." || !free(ex, ey)) continue; // too long, something unmovable, or nowhere to go
           for (let i = n; i > 0; i--) g[fy + dy * i][fx + dx * i] = g[fy + dy * (i - 1)][fx + dx * (i - 1)];
           g[fy][fx] = HEAD;
+          moved(Array.from({ length: n }, (_, i) => [fx + dx * i, fy + dy * i, fx + dx * (i + 1), fy + dy * (i + 1)]), []);
           st.out = true;
           // where each pushed block ended up, nearest first
           st.moved = Array.from({ length: n }, (_, i) => ({ x: fx + dx * (i + 1), y: fy + dy * (i + 1), ch: g[fy + dy * (i + 1)][fx + dx * (i + 1)] }));
@@ -67,6 +70,7 @@ window.BDPistons = (() => {
           const m = st.moved;
           if (m && at(fx, fy) === "." && m.every((b) => at(b.x, b.y) === b.ch)) {
             for (const b of m) { g[b.y - dy][b.x - dx] = b.ch; g[b.y][b.x] = "."; }
+            moved(m.map((b) => [b.x, b.y, b.x - dx, b.y - dy]), []);
           }
           st.out = false;
           st.moved = null;

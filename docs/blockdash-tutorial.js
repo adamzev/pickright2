@@ -1,12 +1,16 @@
-// Block Dash tutorial: five picture pages with a little moving scene on each,
+// Block Dash tutorial: six picture pages with a little moving scene on each,
 // opened with the 📖 Tutorial button on the main menu.
 window.BDTutorial = (() => {
   "use strict";
 
+  const TOUCH = !!window.matchMedia?.("(pointer: coarse)").matches; // a phone or tablet: tap, no keys
+
   // The words for each page. Change them here.
   const PAGES = [
+    { title: "Controls", scene: "controls",
+      words: (TOUCH ? "Hold your finger down" : "Hold Space") + " to keep jumping. You run by yourself, except in free-move zones: there, ◀ ▶ make you walk." },
     { title: "Moving and jumping", scene: "jump",
-      words: window.matchMedia?.("(pointer: coarse)").matches ? "Tap the screen to jump over holes!" : "Press Space to jump over holes!" },
+      words: TOUCH ? "Tap the screen to jump over holes!" : "Press Space to jump over holes!" },
     { title: "Stuff to grab", scene: "diamonds",
       words: "Grab diamonds 💎 as you go. Each one turns into 10 coins when you finish an official level. " +
         "Look out for rods 🪄, pearls 🔮, eyes 👁 and keys 🔑 too!" },
@@ -49,6 +53,35 @@ window.BDTutorial = (() => {
 
   // Each scene draws one moment; t is seconds since the page opened.
   const SCENES = {
+    // every control, with its key (or what to tap) next to it
+    controls(ctx) {
+      ctx.fillStyle = "rgba(10, 10, 18, 0.7)";
+      ctx.fillRect(0, 0, W, H);
+      const FONT = '16px "Press Start 2P", ui-monospace, monospace', MID = 200; // keys end here, words start after it
+      ctx.textBaseline = "middle";
+      const key = (right, y, w, text) => {
+        const x = right - w;
+        ctx.fillStyle = "#000000"; ctx.fillRect(x, y - 20, w, 42);
+        ctx.fillStyle = "#b9b4aa"; ctx.fillRect(x + 3, y - 17, w - 6, 36); // the key's front edge
+        ctx.fillStyle = "#f4f0ea"; ctx.fillRect(x + 3, y - 17, w - 6, 29);
+        ctx.fillStyle = "#1b1b22";
+        if (text === "<" || text === ">") { // a blocky arrow
+          for (let i = 0; i < 4; i++) ctx.fillRect(x + w / 2 - 8 + (text === "<" ? i : 3 - i) * 4, y - 3 - i * 3 - 1, 4, 3 + i * 6);
+          return;
+        }
+        ctx.textAlign = "center"; ctx.font = FONT;
+        ctx.fillText(text, x + w / 2, y - 1);
+      };
+      const words = (y, text) => {
+        ctx.textAlign = "left"; ctx.font = FONT;
+        ctx.fillStyle = "#000000"; ctx.fillText(text, MID + 22, y + 2);
+        ctx.fillStyle = "#ffffff"; ctx.fillText(text, MID + 20, y);
+      };
+      key(MID, 34, 104, TOUCH ? "TAP" : "SPACE"); words(34, "Jump");
+      key(MID, 90, TOUCH ? 120 : 44, TOUCH ? "PAUSE" : "P"); words(90, "Pause");
+      key(MID - 52, 146, 44, "<"); key(MID, 146, 44, ">"); words(146, "Walk");
+    },
+
     // run along and hop over a two-block hole, again and again
     jump(ctx, t, look) {
       const loop = 13 / RUN;

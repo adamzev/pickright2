@@ -66,7 +66,7 @@ window.BDPlayCode0 = (S, P, BD) => {
   };
   const updateCode0Intro = (dt) => {
     S.code0.t += dt;
-    canvas.style.transform = `translate(${(Math.random() - 0.5) * 10}px, ${(Math.random() - 0.5) * 6}px)`;
+    canvas.style.transform = window.BDEffects.calm() ? "" : `translate(${(Math.random() - 0.5) * 10}px, ${(Math.random() - 0.5) * 6}px)`;
     if (S.code0.t < INTRO_TIME) return;
     canvas.style.transform = "";
     S.code0 = { phase: "fight" };
@@ -151,7 +151,7 @@ window.BDPlayCode0 = (S, P, BD) => {
     const a = S.code0;
     a.t += dt;
     const k = clamp((a.t - 1) / 2, 0, 1);
-    canvas.style.transform = `translate(${(Math.random() - 0.5) * 18 * k}px, ${(Math.random() - 0.5) * 12 * k}px)`;
+    canvas.style.transform = window.BDEffects.calm() ? "" : `translate(${(Math.random() - 0.5) * 18 * k}px, ${(Math.random() - 0.5) * 12 * k}px)`;
     if (a.t < ARM_TIME) return;
     canvas.style.transform = "";
     S.code0 = null;
@@ -195,7 +195,7 @@ window.BDPlayCode0 = (S, P, BD) => {
     if (!c) return;
     const w = canvas.width, h = canvas.height;
     if (S.state === "code0in") {
-      const on = Math.floor(c.t * 6) % 2 === 0;
+      const on = !window.BDEffects.calm() && Math.floor(c.t * 6) % 2 === 0; // low effects: it just goes dark
       ctx.fillStyle = on ? "rgba(150, 0, 0, 0.55)" : "rgba(0, 0, 0, 0.55)";
       ctx.fillRect(0, 0, w, h);
       bigText("⚠ CODE 0 ⚠", h / 2 - 30, "#ff3b3b", 64);
