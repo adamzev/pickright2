@@ -2085,7 +2085,8 @@
   // best scores are namespaced so a built-in and a custom level can share a name
   // (official levels that were renamed keep the key they had, so nobody loses
   // their best score, their tries or having beaten it)
-  const OLD_NAMES = { nether: "in to the nether", glitch: "glich", "mooshroom-glitch": "moshroom glich" };
+  const OLD_NAMES = { nether: "in to the nether", glitch: "glich", "mooshroom-glitch": "moshroom glich",
+    "technology-temple": "tecnolegy Temple", "secret-reveld": "secret reveld" };
   // One of My Levels goes by its id, and a shared level by its gallery id, so
   // renaming one keeps its score and two with the same name don't share one.
   const bestKey = (lvl) => (lvl.builtin ? "b:" + (OLD_NAMES[lvl.statId] || lvl.name)

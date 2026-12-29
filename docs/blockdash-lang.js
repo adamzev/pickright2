@@ -7,14 +7,15 @@
 //
 // To add a language: copy blockdash-lang-ja.js, translate the right-hand side,
 // add it to NAMES below and to blockdash.html. In a word list, {n} is any
-// number, and " · " splits a line into parts that are looked up one by one.
+// number, {w} is words that are in the list themselves ("Mega {w}" with
+// "diamond"), and " · " splits a line into parts that are looked up one by one.
 // Emoji, arrows and spaces at the ends don't matter: "Play" also does "▶ Play".
 //
 // What players write (level names, signs, dialogs) is never translated.
 // On localhost, BDLang.missing() lists what's been on screen without a translation.
 window.BDLang = (() => {
   "use strict";
-  const NAMES = { en: "English", ja: "日本語", es: "Español", zh: "简体中文", ko: "한국어" };
+  const NAMES = { en: "English", ja: "日本語", es: "Español", zh: "简体中文", ko: "한국어", fr: "Français" };
   const KEY = "blockdash_lang"; // what the player picked; not set: the browser's language
   const LISTS = {}; // each language's file adds itself: { page: {…}, canvas: {…}, font }
 
@@ -40,25 +41,40 @@ window.BDLang = (() => {
   });
   const missed = new Set(), done = new Set(); // (done: our own words, seen again when they reach the page)
 
-  // "Level {n} of {n}" → a pattern that finds the numbers
+  // "Level {n} of {n}" → a pattern that finds the numbers (and the words, for {w})
   const compile = (list) => {
     const exact = new Map(), patterns = [];
     for (const [en, to] of Object.entries(list)) {
-      if (!en.includes("{n}")) { exact.set(en, to); continue; }
-      const re = en.split("{n}").map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("([\\d,.]+)");
-      patterns.push([new RegExp("^" + re + "$"), to]);
+      const holes = en.match(/\{[nw]\}/g);
+      if (!holes) { exact.set(en, to); continue; }
+      const re = en.split(/\{[nw]\}/).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+        .reduce((a, b, i) => a + (holes[i - 1] === "{w}" ? "(.+)" : "([\\d,.]+)") + b);
+      patterns.push([new RegExp("^" + re + "$"), to, holes]);
     }
     return { exact, patterns };
   };
-  // {n} is the next number; {1} {2} pick one, for languages that say them in another order
-  const fill = (to, nums) => { let i = 0; return to.replace(/\{(n|\d)\}/g, (_, k) => nums[k === "n" ? i++ : k - 1]); };
+  // {n} or {w} is the next one; {1} {2} pick one, for languages that say them in another order
+  const fill = (to, nums) => { let i = 0; return to.replace(/\{([nw]|\d)\}/g, (_, k) => nums[/\d/.test(k) ? k - 1 : i++]); };
   const find = (list, s) => {
     let to = list.exact.has(s) ? list.exact.get(s) : null;
-    for (const [re, t] of to === null ? list.patterns : []) { const m = re.exec(s); if (m) { to = fill(t, m.slice(1)); break; } }
+    for (const [re, t, holes] of to === null ? list.patterns : []) {
+      const m = re.exec(s);
+      if (!m) continue;
+      const got = m.slice(1).map((v, i) => (holes[i] === "{w}" ? inner(list, v) : v));
+      if (got.includes(null)) continue; // words we don't know (a player's own): leave the whole line
+      to = fill(t, got);
+      break;
+    }
     if (to !== null && done.size < 5000) done.add(to);
     return to;
   };
-  const EDGES = /^([^\p{L}\p{N}(+]*)([\s\S]*?)([\s+−▶▾✓]*)$/u;
+  const EDGES = /^([^\p{L}\p{N}(+]*)([\s\S]*?)([\s+−▶▾✓▮▯]*)$/u;
+  // the words in a {w}, with any emoji in front of them, or null if they aren't in the list
+  const inner = (list, s) => {
+    const [, a, core, b] = EDGES.exec(s);
+    const to = core ? find(list, core) : null;
+    return to === null ? null : a + to + b;
+  };
   const part = (list, s) => {
     const whole = find(list, s.trim());
     if (whole !== null) return s.replace(s.trim(), () => whole);

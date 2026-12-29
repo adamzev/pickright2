@@ -731,13 +731,13 @@ test('Levels 11 to 15: locked until 6 to 10 are beaten, and all five open and pl
   await page.goto(home)
   const names = await page.evaluate(() => BDGame.builtinLevels().map((l) => l.name))
   expect(names.length).toBe(15)
-  const beat = (n) => page.evaluate((n) => { const old = { nether: 'in to the nether', glitch: 'glich', 'mooshroom-glitch': 'moshroom glich' } /* renamed levels keep their old score names */; localStorage.blockdash_best_v1 = JSON.stringify(Object.fromEntries(BDGame.builtinLevels().slice(0, n).map((l) => ['b:' + (old[l.statId] || l.name), 1]))); BDGame.showMenu() }, n)
+  const beat = (n) => page.evaluate((n) => { const old = { nether: 'in to the nether', glitch: 'glich', 'mooshroom-glitch': 'moshroom glich', 'technology-temple': 'tecnolegy Temple', 'secret-reveld': 'secret reveld' } /* renamed levels keep their old score names */; localStorage.blockdash_best_v1 = JSON.stringify(Object.fromEntries(BDGame.builtinLevels().slice(0, n).map((l) => ['b:' + (old[l.statId] || l.name), 1]))); BDGame.showMenu() }, n)
   await beat(9)
   await expect(page.getByText(/Beat levels 6 to 10 to open levels 11 to 15/)).toBeVisible()
   await beat(10)
   await expect(page.getByText(/to open levels 11 to 15/)).toHaveCount(0)
   await page.waitForTimeout(1500)
-  await page.locator('.level-card', { hasText: 'secret reveld' }).scrollIntoViewIfNeeded()
+  await page.locator('.level-card', { hasText: 'secret revealed' }).scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('group.png') })
   await page.evaluate(() => {
     const original = window.BDPlayPhysics

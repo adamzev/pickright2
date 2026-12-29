@@ -9,7 +9,7 @@
 // Japanese has the full list of phrases; the others are compared with it.
 const fs = require("fs"), path = require("path");
 const DOCS = path.join(__dirname, "..", "docs");
-const LANGS = { ja: "Japanese", es: "Spanish (Latin American, tú)", zh: "Simplified Chinese", ko: "Korean" };
+const LANGS = { ja: "Japanese", es: "Spanish (Latin American, tú)", zh: "Simplified Chinese", ko: "Korean", fr: "French (tu)" };
 const file = (l) => path.join(DOCS, `blockdash-lang-${l}.js`);
 const read = (l) => {
   let list = null;
@@ -24,8 +24,8 @@ const SYMBOLS = /[◀▶▲➜→🪄🔮👁🔑💎🪞🛒📅✓]/gu;
 const wrong = (en, to) => {
   if (typeof to !== "string" || !to.trim()) return "missing";
   if (/[<>]/.test(to)) return "has < or >";
-  const want = (en.match(/\{n\}/g) || []).length, got = to.match(/\{(n|\d)\}/g) || [];
-  const plain = got.filter((x) => x === "{n}").length;
+  const want = (en.match(/\{[nw]\}/g) || []).length, got = to.match(/\{([nw]|\d)\}/g) || [];
+  const plain = got.filter((x) => /[nw]/.test(x)).length;
   const ok = plain ? plain === got.length && plain === want
     : [...got].sort().join() === Array.from({ length: want }, (_, i) => `{${i + 1}}`).join();
   if (!ok) return `numbers: ${want} in English, ${got.join(" ") || "none"} here`;
@@ -97,7 +97,7 @@ const apply = (from) => {
 };
 
 // About how wide it's drawn: Japanese, Chinese and Korean letters count as two
-const width = (s) => [...s.replace(/\{(n|\d)\}/g, "00")].reduce((w, c) => w + (/[\u1100-\u11ff\u3000-\u9fff\uac00-\ud7af\uff00-\uff60]/.test(c) ? 2 : 1), 0);
+const width = (s) => [...s.replace(/\{([nw]|\d)\}/g, "00")].reduce((w, c) => w + (/[\u1100-\u11ff\u3000-\u9fff\uac00-\ud7af\uff00-\uff60]/.test(c) ? 2 : 1), 0);
 const long = () => {
   for (const l of Object.keys(LANGS)) keys.forEach(({ g, en }, i) => {
     const e = width(en), w = width(all[l][g][en]);

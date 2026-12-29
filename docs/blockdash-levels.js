@@ -469,7 +469,7 @@ window.BLOCKDASH_LEVELS = [
     ]
   },
   {
-    "name": "tecnolegy Temple",
+    "name": "technology Temple",
     "statId": "technology-temple",
     "rows": [
       "ƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƌƌƌƌƌƊƊƊƊƊƊƊƢƢƢƊƊƊƊƊƊƊƊƊƊƊƊƐƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƌƌƌƌƌƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƊƭƭƭƭƭƭƭƭƭƭƭƭƭƭƌƌƌƌƌƭƭƭƭƭƭƭƭ..................................EEEEE............................",
@@ -1286,7 +1286,7 @@ window.BLOCKDASH_LEVELS = [
     "num": "14"
   },
   {
-    "name": "secret reveld",
+    "name": "secret revealed",
     "statId": "secret-reveld",
     "rows": [
       "...............Ɗȟȟȟȟ",
