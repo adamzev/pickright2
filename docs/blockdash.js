@@ -7945,6 +7945,6 @@
   if (!editMode && asked.has("gallery") && window.BDShare && window.BDShare.on()) menuTab = "shared";
   if (editMode && asked.has("sync")) requestAnimationFrame(() => root.querySelector(".sync-panel")?.scrollIntoView());
   // blockdash.html?learn opens the "Learn to play" pack, while it's being made
-  if (asked.has("learn") && window.BDLearn) requestAnimationFrame(() => playSeries(window.BDLearn, 0, 0, () => showMenu()));
+  if (asked.has("learn") && window.BDLearn) requestAnimationFrame(() => playSeries(asked.get("learn") === "five" ? window.BDHops.FIVE : window.BDLearn, 0, 0, () => showMenu()));
   showMenu();
 })();

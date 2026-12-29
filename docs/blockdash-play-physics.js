@@ -191,8 +191,8 @@ window.BDPlayPhysics = (S, P, BD) => {
       S.wallT = 0;
       S.buffer = 0;
     } else if (S.player.onGround || S.coyote > 0) {
-      S.player.vy = -JUMP_V * (S.nipT > 0 ? NIP_JUMP : 1); // catnip: mega jumps
-      S.hop = P.miniJump ? S.player.vy : null;
+      S.player.vy = -window.BDHops.jumpV(JUMP_V) * (S.nipT > 0 ? NIP_JUMP : 1); // catnip: mega jumps
+      S.hop = P.miniJump && window.BDHops.small() ? S.player.vy : null;
       S.hopY = S.player.y;
       S.hopAt = S.time;
       S.hopLet = false; // has jump been let go yet?

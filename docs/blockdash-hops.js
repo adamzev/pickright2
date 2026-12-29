@@ -10,6 +10,7 @@ window.BDHops = (() => {
     ["easy", "Easy tap", "Any tap is the same small hop. Longer presses are the same as now"],
     ["two", "Two jumps", "A tap is a small hop, anything longer is a full jump"],
     ["dino", "Dino", "Like Chrome's dinosaur game: bigger hops, and a super quick tap is a full jump"],
+    ["even", "Even jumps", "No small hops. Every jump is exactly 4 blocks, so holding Space never drifts"],
   ];
   let mode = "now";
   try { const m = LOCAL && localStorage.getItem(KEY); if (MODES.some(([k]) => k === m)) mode = m; } catch (e) { /* now */ }
@@ -32,6 +33,33 @@ window.BDHops = (() => {
     return up < 0.8 ? null : { v: Math.min(v, 8), done: true };
   };
 
+  // Even jumps: how hard to jump so you land 64 steps later, exactly 4 blocks on
+  // (at the usual speed). The usual jump is about 4.2.
+  const EVEN_V = 16.67;
+  const jumpV = (usual) => (mode === "even" ? EVEN_V : usual);
+
+  // Somewhere to try it: blockdash.html?learn=five. Five soft spikes, then five
+  // little holes, all 4 blocks apart.
+  const FIVE = [{
+    name: "Five in a row",
+    bg: "overworld",
+    tell: [{ does: "KEEP JUMPING", hold: true }],
+    rows: [
+      "......................................................................................",
+      "......................................................................................",
+      "......................................................................................",
+      "......................................................................................",
+      "......................................................................................",
+      "......................................................................................",
+      "......................................................................................",
+      "................................................................................E.....",
+      "..P.............\u0260...\u0260...\u0260...\u0260...\u0260...............................................E.....",
+      "gggggggggggggggggggggggggggggggggggggggggggggggggg\u0260ggg\u0260ggg\u0260ggg\u0260ggg\u0260ggggggggggggggggggg",
+      "ssssssssssssssssssssssssssssssssssssssssssssssssss\u0260sss\u0260sss\u0260sss\u0260sss\u0260sssssssssssssssssss",
+      "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+    ],
+  }];
+
   // the switch, and how long the last press was
   const bar = () => {
     if (!LOCAL) return null;
@@ -42,6 +70,7 @@ window.BDHops = (() => {
     const show = () => {
       [...row.querySelectorAll("button")].forEach((b, i) => { b.className = "small" + (MODES[i][0] === mode ? " green" : ""); b.setAttribute("aria-pressed", MODES[i][0] === mode); });
       say.textContent = MODES.find(([k]) => k === mode)[2] + ".";
+      slide.style.display = mode === "even" ? "none" : ""; // no small hops, so nothing to set
     };
     const pick = (k) => { mode = k; try { localStorage.setItem(KEY, k); } catch (e) { /* just for now */ } show(); };
     row.append(make("span", "Hops:"));
@@ -80,5 +109,5 @@ window.BDHops = (() => {
     show();
     return box;
   };
-  return { letGo, bar, mode: () => mode, set: (m, ms) => { mode = m; tap = ms || tap; } };
+  return { letGo, bar, jumpV, FIVE, small: () => mode !== "even", mode: () => mode, set: (m, ms) => { mode = m; tap = ms || tap; } };
 })();
