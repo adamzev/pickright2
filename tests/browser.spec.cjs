@@ -980,7 +980,7 @@ test('Phone: full screen stays on from one level to the next', async ({ browser 
   await page.context().close()
 })
 
-test('Phone: in the boss fight ◀ ▶ are beside the arena, and a finger can slide between them', async ({ browser }) => {
+test('Phone: ◀ and ▶ are big, on opposite sides, and the boss arena is between them', async ({ browser }) => {
   const page = await phone(browser)
   await page.evaluate(async () => {
     await start(4)
@@ -990,15 +990,21 @@ test('Phone: in the boss fight ◀ ▶ are beside the arena, and a finger can sl
   await page.waitForTimeout(300)
   const at = await page.evaluate(() => {
     const r = document.querySelector('#play-canvas').getBoundingClientRect(), s = testGame.s
-    return { arena: r.left - s.camX * 45 * r.height / 540, right: document.querySelector('.move-right').getBoundingClientRect().right }
+    const k = 45 * r.height / 540, [a, b] = [...document.querySelectorAll('.move-btn')].map((e) => e.getBoundingClientRect())
+    return { block: k, from: r.left - s.camX * k, to: r.left + (s.width - s.camX) * k, a: [a.left, a.right], b: [b.left, b.right], wide: innerWidth }
   })
-  expect(at.right).toBeLessThanOrEqual(at.arena + 4)
+  expect(at.a[1] - at.a[0]).toBeGreaterThan(75)
+  expect(at.a[0]).toBeLessThan(12)
+  expect(at.b[1]).toBeGreaterThan(at.wide - 12)
+  // they never cover a whole block of the arena
+  expect(at.a[1] - at.from).toBeLessThan(at.block)
+  expect(at.to - at.b[0]).toBeLessThan(at.block)
   const cdp = await page.context().newCDPSession(page)
   const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y: 345 }] : [] })
   const going = () => page.evaluate(() => [testGame.s.moveL, testGame.s.moveR])
   await touch('touchStart', 37)
   expect(await going()).toEqual([true, false])
-  await touch('touchMove', 100)
+  await touch('touchMove', 800)
   expect(await going()).toEqual([false, true])
   await touch('touchEnd')
   expect(await going()).toEqual([false, false])
