@@ -226,7 +226,7 @@ check('A Cat friend keeps what it says and your answers, follows you once you to
   const {s,p}=play(saved()), button=doc.querySelector('.talk-btn')
   assert.equal(button.hidden,true);assert.equal(p.friend.open(),false)
   s.player.x=5;p.update(1/60);p.friend.step()
-  assert.equal(s.grid[10][5],'.');assert.equal(button.hidden,false);assert.equal(p.friend.last,false)
+  assert.equal(s.grid[10][5],'.');assert.equal(button.hidden,false)
   assert.equal(p.friend.open(),true)
   assert.equal(doc.querySelector('.cat-says p').textContent,'Hi, I am Bob')
   doc.querySelector('.cat-answers button').click();assert.equal(doc.querySelector('.cat-says p').textContent,'A cat')

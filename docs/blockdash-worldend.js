@@ -1,5 +1,5 @@
-// The end of a world (his idea, 2026-12-29): beat every official level of a land on
-// the World map and this movie plays. A player looks into the sunrise, and it
+// The end of the world (his idea, 2026-12-29): beat every official level, in the whole
+// game, and this movie plays. A player looks into the sunrise, and it
 // zooms out to the world, again to the Milky Way, and again to the universe. Then
 // WORLD COMPLETE!!!!! and the prizes: three capes (blockdash-capes.js).
 //
@@ -275,7 +275,6 @@ window.BDWorldEnd = (() => {
       ctx.restore();
     };
     ctx.globalAlpha = k;
-    say(o.name, 60, 20, "#9fe8ff", grow);
     say("WORLD COMPLETE!!!!!", 112, 42, "#ffd54a", grow);
     if (t > T.title + 0.9) {
       ctx.globalAlpha = part(t, T.title + 0.9, T.title + 1.3);

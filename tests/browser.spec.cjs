@@ -824,7 +824,7 @@ test('A save point in a boss fight still saves, and Free move stays on until the
   expect(got).toEqual({ vacuum: want, cat: want, robot: want })
 })
 
-test('The end of a world: beating a land\'s last level plays the movie once, wins three capes, and you can wear one', async ({ page }, info) => {
+test('The end of the world: beating the last level of all makes the cat say bye, plays the movie once, wins three capes, and you can wear one', async ({ page }, info) => {
   test.setTimeout(60000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -833,8 +833,8 @@ test('The end of a world: beating a land\'s last level plays the movie once, win
   await page.evaluate(() => {
     window.BD_NO_TITLE = true
     const old = { nether: 'in to the nether', glitch: 'glich', 'mooshroom-glitch': 'moshroom glich', 'technology-temple': 'tecnolegy Temple', 'secret-reveld': 'secret reveld' }
-    // everything but the tower
-    localStorage.blockdash_best_v1 = JSON.stringify(Object.fromEntries(BDGame.builtinLevels().filter((l) => l.statId !== 'the-tower').map((l) => ['b:' + (old[l.statId] || l.name), 1])))
+    // everything but the tower and level 1
+    localStorage.blockdash_best_v1 = JSON.stringify(Object.fromEntries(BDGame.builtinLevels().filter((l, i) => l.statId !== 'the-tower' && i).map((l) => ['b:' + (old[l.statId] || l.name), 1])))
     const physics = window.BDPlayPhysics, movie = window.BDWorldEnd.play
     window.BDPlayPhysics = (s, p, b) => { if (!p.offPage) window.testGame = { s, p }; return physics(s, p, b) }
     window.BDWorldEnd.play = (o, done) => (window.testMovie = movie(o, done))
@@ -846,10 +846,14 @@ test('The end of a world: beating a land\'s last level plays the movie once, win
     }
   })
   const movie = page.locator('.world-end')
-  await page.evaluate(() => winLevel('the-lab')) // the tower is still to beat
+  await page.evaluate(() => winLevel('the-tower')) // all of Techno City, but level 1 is still to beat
   await page.waitForTimeout(1300)
+  const bye = page.locator('.cat-bye')
   await expect(movie).toHaveCount(0)
-  await page.evaluate(() => winLevel('the-tower'))
+  await expect(bye).toHaveCount(0)
+  await page.evaluate(() => winLevel(BDGame.builtinLevels()[0].statId))
+  await expect(bye).toBeVisible()
+  await bye.getByRole('button', { name: 'Skip' }).click()
   await expect(movie).toBeVisible()
   await page.getByRole('button', { name: 'Skip' }).click() // to the prizes, not past them
   await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible()
@@ -861,6 +865,17 @@ test('The end of a world: beating a land\'s last level plays the movie once, win
   await page.evaluate(() => winLevel('the-tower')) // only once
   await page.waitForTimeout(1300)
   await expect(movie).toHaveCount(0)
+  await expect(bye).toHaveCount(0)
+  // see it again from the World map
+  await page.evaluate(() => BDGame.showMenu())
+  await page.locator('.menu-tabs').first().getByRole('button', { name: 'World' }).click()
+  await page.screenshot({ path: info.outputPath('map.png') })
+  await page.getByRole('button', { name: /World complete/ }).click()
+  await expect(bye).toBeVisible()
+  await bye.getByRole('button', { name: 'Skip' }).click()
+  await expect(movie).toBeVisible()
+  await page.getByRole('button', { name: 'Skip' }).click()
+  await page.getByRole('button', { name: 'Continue' }).click()
   // the Me page
   await page.evaluate(() => BDGame.showMenu())
   await page.locator('.menu-tabs').first().getByRole('button', { name: 'Me', exact: true }).click()
@@ -872,7 +887,7 @@ test('The end of a world: beating a land\'s last level plays the movie once, win
   expect(errors).toEqual([])
 })
 
-test('The cat friend follows you in official levels, you can talk to it, and it says bye after the last level of a group', async ({ page }, info) => {
+test('The cat friend follows you in official levels, and you can talk to it', async ({ page }, info) => {
   test.setTimeout(60000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -906,16 +921,11 @@ test('The cat friend follows you in official levels, you can talk to it, and it 
   await talk.getByRole('button', { name: 'Keep playing' }).click()
   await expect(talk).toHaveCount(0)
   await page.waitForFunction((was) => testGame.s.time !== was, time) // and goes on
-  // bye: after level 5, not after level 1
+  // no bye at the end of a group, only when the whole world is beaten
   const bye = page.locator('.cat-bye')
-  await page.evaluate(() => start(BDGame.builtinLevels()[0]).then(() => testGame.p.win()))
+  await page.evaluate(() => start(BDGame.builtinLevels()[4]).then(() => testGame.p.win()))
   await page.waitForTimeout(1200)
   await expect(bye).toHaveCount(0)
-  await page.evaluate(() => start(BDGame.builtinLevels()[4]).then(() => testGame.p.win()))
-  await expect(bye).toBeVisible()
-  await page.waitForTimeout(1500)
-  await page.screenshot({ path: info.outputPath('bye.png') })
-  await expect(bye).toHaveCount(0, { timeout: 8000 })
   // not in your own levels
   await page.evaluate((rows) => start({ name: 'mine', rows }), flat())
   await expect(page.locator('.talk-btn')).toHaveCount(0)

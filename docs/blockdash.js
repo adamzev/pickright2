@@ -3783,23 +3783,22 @@
 
   // the World map and its lands (blockdash-world.js)
   let world = null;
-  // The end of a world (his idea, blockdash-worldend.js): the movie and the capes,
-  // the first time every official level of a land is beaten. worldDone: the land, if that's now.
-  const WORLDS_KEY = "blockdash_worlds_done_v1"; // ["techno", ...]
+  // The end of the world (his idea, blockdash-worldend.js): the cat friend says bye and
+  // walks away, then the movie and the capes, the first time every official level is
+  // beaten: the whole world, not just a group or a land (his rule).
+  const WORLDS_KEY = "blockdash_worlds_done_v1"; // ["all"] (it used to list lands)
   const worldsDone = () => { try { return JSON.parse(localStorage.getItem(WORLDS_KEY)) || []; } catch (e) { return []; } };
-  const worldDone = (level) => {
-    const land = level.builtin && theWorld().landOf(level.statId);
-    if (!land || worldsDone().includes(land.key)) return null;
-    return builtinLevels().filter((l) => land.levels.includes(l.statId)).every((l) => beaten(bestKey(l))) ? land : null;
-  };
-  const worldEnding = (level, done) => {
-    const land = theWorld().landOf(level.statId), first = window.BDCapes.win(), cape = window.BDCapes.worn();
-    try { localStorage.setItem(WORLDS_KEY, JSON.stringify([...new Set([...worldsDone(), land.key])])); } catch (e) { /* not saved */ }
-    window.BDWorldEnd.play({ Art, look: pickedHero() || "player", ground: theWorld().ground(), name: land.name, land: land.key, first, cape: cape && cape.key }, done);
+  const allBeaten = () => builtinLevels().every((l) => beaten(bestKey(l)));
+  const worldDone = (level) => !!level.builtin && !worldsDone().includes("all") && allBeaten();
+  const worldEnding = (done, bg) => {
+    const first = window.BDCapes.win(), cape = window.BDCapes.worn(), hero = pickedHero() || "player";
+    try { localStorage.setItem(WORLDS_KEY, JSON.stringify([...new Set([...worldsDone(), "all"])])); } catch (e) { /* not saved */ }
+    window.BDCatFriend.bye({ Art, look: CAT_MOB, step: "catWalk2", bg: bg || "overworld", hero }, () =>
+      window.BDWorldEnd.play({ Art, look: hero, ground: theWorld().ground(), land: "main", first, cape: cape && cape.key }, done));
   };
   const theWorld = () => {
     world = world || window.BDWorld({ Art, el, levelCard, levelPic, loadLevels: () => window.BDSync.withIds(), playSeries, showTab, stack, spriteThumb, toast, toMenu: () => showTab("play"),
-      builtinLevels, groupLocked, lockWords, lockCard, lockedLabel, beaten, bestKey, worldEnding });
+      builtinLevels, groupLocked, lockWords, lockCard, lockedLabel, beaten, bestKey, allBeaten, worldEnding });
     return world;
   };
   const showWorld = (land) => {
@@ -7721,11 +7720,9 @@
 
     // the cat friend that follows you through a group of official levels (blockdash-catfriend.js)
     const official = level.builtin && !offPage && !S.creative ? builtinLevels().findIndex((l) => l.statId === level.statId) : -1;
-    const catLooks = { Art, look: CAT_MOB, step: "catWalk2" };
-    P.friend = official < 0 && !has(CAT_FRIEND) ? null : window.BDCatFriend.forPlay(S, level, official, { ...catLooks, stage, TS, PLAYER_W, PLAYER_H,
+    P.friend = official < 0 && !has(CAT_FRIEND) ? null : window.BDCatFriend.forPlay(S, level, official, { Art, look: CAT_MOB, step: "catWalk2", stage, TS, PLAYER_W, PLAYER_H,
       pause: (on) => { paused = on; S.holding = S.moveL = S.moveR = false; } });
     if (P.friend) padRow.appendChild(P.friend.button);
-    P.friendBye = (done) => window.BDCatFriend.bye({ ...catLooks, bg: S.bgNow || level.bg || "overworld", hero }, done);
 
     Object.assign(P, {
       bag, bossMax, canvas, chain, ctx, endlessOver, endRun, fill, fromEditor, hasEyes,

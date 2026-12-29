@@ -1,6 +1,6 @@
 // The cat friend (his idea, 2026-12-29): a cat follows you through a group of
 // official levels. Press Talk (T) and the game stops while you chat: the cat says
-// something, and you choose what to say. When you win the group's last level, it
+// something, and you choose what to say. When you've beaten the whole world, it
 // says bye and walks away.
 //
 // What it says is his to write. TALKS has it, by a level's statId, or by "group 1",
@@ -142,10 +142,10 @@ window.BDCatFriend = (() => {
       return true;
     };
     button.addEventListener("pointerdown", (e) => { e.preventDefault(); open(); });
-    return { step, draw, open, key, button, last: n >= 0 && n % GROUP === GROUP - 1 };
+    return { step, draw, open, key, button };
   };
 
-  // The goodbye, after the group's last level: it says bye and walks away
+  // The goodbye, before the end of the world movie: it says bye and walks away
   const bye = (o, done) => {
     const W = 960, H = 480, TS = 48, GROUND = 384, END = 5.6;
     const page = make("div", "story cat-bye"), c = make("canvas"), skip = make("button", "small", "Skip");

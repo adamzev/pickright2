@@ -266,14 +266,9 @@ window.BDPlayLife = (S, P, BD) => {
     const lock = chain && chain.nextLock ? chain.nextLock() : ""; // the next group of levels isn't open yet
     const more = chain && chain.i + 1 < chain.count && !lock;
     const goOn = more ? () => chain.playNext(runTotal) : level.goOn; // (goOn: from the Level Maker's Test)
-    // the last level of a land: the end of the world, over the win screen (or before going straight on)
+    // the last level of all to beat: the end of the world, over the win screen (or before going straight on)
     const world = !fromEditor && worldDone(level);
-    // and of its group: first the cat friend says bye and walks away (blockdash-catfriend.js)
-    const bye = !fromEditor && P.friend && P.friend.last;
-    const ending = (done) => {
-      const after = () => { if (world) worldEnding(level, done); else done(); };
-      if (bye) P.friendBye(after); else after();
-    };
+    const ending = (done) => { if (world) worldEnding(done, S.bgNow || level.bg); else done(); };
     if (goOn && S.straightOn) { // (after this frame is finished)
       const on = () => { window.BD_FROM_DARK = S.stayBlack === true; goOn(); };
       setTimeout(() => { if (S.state === "win") { P.stop(); ending(on); } }, 0);
@@ -328,7 +323,7 @@ window.BDPlayLife = (S, P, BD) => {
     msgSlot.innerHTML = "";
     msgSlot.appendChild(box);
     msgSlot.style.marginTop = "8px";
-    if (world || bye) setTimeout(() => { if (S.state === "win" && box.isConnected) ending(() => {}); }, 900);
+    if (world) setTimeout(() => { if (S.state === "win" && box.isConnected) ending(() => {}); }, 900);
   };
 
   const sparkle = (x, y, colors) => {

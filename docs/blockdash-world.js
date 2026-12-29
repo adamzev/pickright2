@@ -11,7 +11,7 @@
 // blockdash.js calls this once with what it needs, and shows map() and land() as menu pages.
 window.BDWorld = (BD) => {
   "use strict";
-  const { Art, el, levelCard, levelPic, loadLevels, playSeries, showTab, stack, spriteThumb, toMenu, builtinLevels, groupLocked, lockWords, lockCard, lockedLabel, beaten, bestKey, worldEnding } = BD;
+  const { Art, el, levelCard, levelPic, loadLevels, playSeries, showTab, stack, spriteThumb, toMenu, builtinLevels, groupLocked, lockWords, lockCard, lockedLabel, allBeaten, worldEnding } = BD;
   const KEY = "blockdash_world_v1"; // {"cat": [level ids], "techno": [...]}
   // each land: its shapes, as corners on a map 1000 by 700, and [left, top, right, bottom] of the part you tap
   const LANDS = {
@@ -72,10 +72,6 @@ window.BDWorld = (BD) => {
     try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) { BD.toast("Could not save (storage full?)"); }
   };
   // the land an official level lives in: { key, name, levels: their statIds }, or null
-  const landOf = (statId) => {
-    const key = Object.keys(OFFICIAL).find((k) => OFFICIAL[k].includes(statId));
-    return key ? { key, name: LANDS[key].name, levels: OFFICIAL[key] } : null;
-  };
   const button = (cls, words, go) => { const b = el("button", cls, words); b.onclick = go; return b; };
 
   // ---- drawing it, block by block ----
@@ -173,6 +169,7 @@ window.BDWorld = (BD) => {
   const map = (root) => {
     const panel = el("div", "panel"), top = el("div", "row world-top");
     top.append(button("small", "← Back", toMenu), el("h2", null, "World map"));
+    if (allBeaten()) top.append(button("green small", "🌅 World complete!", () => worldEnding(() => {}))); // every official level beaten: see the ending
     const scroll = el("div", "world-scroll"), box = el("div", "world-map");
     box.append(...drawMap());
     for (const [k, l] of Object.entries(LANDS)) {
@@ -225,12 +222,8 @@ window.BDWorld = (BD) => {
         list.append(card);
       });
       page.append(here.length ? list : el("p", "empty-note", "No levels here yet."), Object.assign(button("small", "✏ Pick levels", () => again(true)), { style: "margin-top: 12px" }));
-      // every official level here beaten: the ending, again or for the first time
-      if (official.length && official.every((l) => beaten(bestKey(l)))) {
-        page.append(Object.assign(button("green small", "🌅 World complete!", () => worldEnding(official[0], () => {})), { style: "margin: 12px 0 0 8px" }));
-      }
     }
     root.append(page);
   };
-  return { land, map, ground, landOf };
+  return { land, map, ground };
 };
