@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How fast are you?</title>
+<style>
+:root{color-scheme:dark;--bg:#14141a;--panel:#23232c;--line:#3a3a48;--hi:#4a4a5c;--fg:#eaeaea;--dim:#a9a9b6;--green:#5fa83c;--gold:#ffd54a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 ui-monospace,Menlo,Consolas,"Courier New",monospace}
+main{max-width:900px;margin:auto;padding:16px}
+h1{font-size:28px;line-height:1.15;margin:4px 0 12px;color:var(--gold)}
+h2{font-size:20px;margin:26px 0 8px}
+p{margin:0 0 12px;max-width:62ch}
+button,input{font:inherit;color:var(--fg);border:3px solid;min-height:48px;padding:8px 14px}
+button{font-weight:600;background:#4a4a5a;border-color:#6b6b80 #2a2a35 #2a2a35 #6b6b80;cursor:pointer}
+button:hover{background:#5a5a6d}
+button:focus-visible,input:focus-visible,#stage:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.go,button.on{background:var(--green);border-color:#8fd66a #35641f #35641f #8fd66a;color:#0f1a08}
+input{background:var(--bg);border-color:#1c1c24 var(--hi) var(--hi) #1c1c24;width:220px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+#pad{background:#8ec9f0;border:3px solid var(--line);height:340px;display:grid;place-content:center;justify-items:center;gap:14px;cursor:pointer;user-select:none;touch-action:manipulation;color:#14141a;text-align:center;padding:12px}
+#pad:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#pad canvas{image-rendering:pixelated;height:120px;width:auto}
+#tapsay{font-size:22px;font-weight:700;min-height:2.6em;margin:0}
+#taplist{min-height:1.5em;color:var(--dim)}
+canvas#tapline{width:100%;height:210px;display:block}
+#stage{background:#e9e5a8;border:3px solid var(--line);height:340px;display:grid;place-content:center;justify-items:center;gap:14px;cursor:pointer;user-select:none;touch-action:manipulation;color:#23232c;text-align:center;padding:12px}
+#stage canvas{image-rendering:pixelated;height:150px;width:auto}
+#say{font-size:22px;font-weight:700;min-height:2.6em;margin:0}
+#tries{min-height:1.5em;color:var(--dim)}
+canvas#line{width:100%;height:270px;display:block}
+.small{font-size:14px;color:var(--dim)}
+.who{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+#means{background:var(--panel);border:3px solid var(--line);padding:14px}
+#means p:last-child{margin:0}
+@media(max-width:600px){.who{grid-template-columns:1fr}}
+</style></head><body><main>
+<h1>How fast are you?</h1>
+<div id="start">
+  <p>The Watcher is asleep. The moment its eyes open, press <b>Space</b>, or click or tap the box. You get 5 tries.</p>
+  <form class="row" id="form"><label for="name">Who's playing?</label><input id="name" maxlength="12" autocomplete="off" required><button class="go">Start</button><button type="button" id="taps">Tap test instead</button></form>
+  <p class="small">The tap test: how long do you press Space when you want a quick hop?</p>
+</div>
+<div id="tapplay" hidden>
+  <div id="pad" tabindex="0" role="button" aria-label="Tap here"><canvas id="hopper"></canvas><p id="tapsay" aria-live="polite"></p></div>
+  <p id="taplist"></p>
+</div>
+<div id="tapdone" hidden>
+  <h2 id="taphead"></h2>
+  <canvas id="tapline" role="img"></canvas>
+  <p id="tapmeans"></p>
+  <div class="row"><button class="go" id="tapnext">Someone else's turn</button><button id="tapclear">Start over with nobody on the line</button></div>
+</div>
+<div id="play" hidden>
+  <div id="stage" tabindex="0" role="button" aria-label="Press when the eyes open"><canvas id="mob"></canvas><p id="say" aria-live="polite"></p></div>
+  <p id="tries"></p>
+</div>
+<div id="results" hidden>
+  <h2 id="head"></h2>
+  <canvas id="line" role="img"></canvas>
+  <p class="small">Taller blocks mean more people. The shape is worked out from the average (261 ms) and spread of 107,413 people aged 17 to 65 in one big study, so it's close, not exact. It has no kids in it, and kids are usually slower than grown-ups. ms means thousandths of a second.</p>
+  <div class="row"><button class="go" id="next">Someone else's turn</button><button id="clear">Start over with nobody on the line</button></div>
+  <h2>Most people play on Normal. Who should be able to beat it?</h2>
+  <div class="who" id="who"></div>
+  <div id="means" hidden></div>
+</div>
+</main>
+<script>
+const ART={"player":{"w":16,"h":21,"px":[null,null,null,"#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000",null,null,null,null,null,null,"#000000","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#000000",null,null,null,null,null,null,"#000000","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#000000",null,null,null,null,null,null,"#000000","#ffffff","#3ad0c8","#3ad0c8","#b9b0d8","#ffffff","#ffffff","#3ad0c8","#3ad0c8","#000000",null,null,null,null,null,null,"#000000","#ffffff","#3ad0c8","#3ad0c8","#b9b0d8","#ffffff","#ffffff","#3ad0c8","#3ad0c8","#000000",null,null,null,null,null,null,"#000000","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#000000",null,null,null,null,null,null,"#000000","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#000000",null,null,null,null,null,null,"#000000","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#000000",null,null,null,"#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000",null,"#000000","#b9b0d8","#b9b0d8","#b9b0d8","#000000","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#ff6b3d","#000000","#b9b0d8","#b9b0d8","#b9b0d8","#000000",null,"#000000","#ff6b3d","#ff6b3d","#ff6b3d","#000000","#ff6b3d","#b9b0d8","#b9b0d8","#ff6b3d","#ff6b3d","#000000","#ff6b3d","#ff6b3d","#ff6b3d","#000000",null,"#000000","#b9b0d8","#b9b0d8","#b9b0d8","#000000","#ff6b3d","#ff6b3d","#ff6b3d","#ff6b3d","#b9b0d8","#000000","#b9b0d8","#b9b0d8","#b9b0d8","#000000",null,"#000000","#ddbe46","#ff6b3d","#ddbe46","#000000","#b9b0d8","#ff6b3d","#ff6b3d","#b9b0d8","#b9b0d8","#000000","#ddbe46","#ff6b3d","#ddbe46","#000000",null,"#000000","#b9b0d8","#ddbe46","#b9b0d8","#000000","#ff6b3d","#ff6b3d","#ff6b3d","#ff6b3d","#b9b0d8","#000000","#b9b0d8","#ddbe46","#b9b0d8","#000000",null,"#000000","#b9b0d8","#ddbe46","#b9b0d8","#000000","#ff6b3d","#b9b0d8","#b9b0d8","#ff6b3d","#ff6b3d","#000000","#b9b0d8","#ddbe46","#b9b0d8","#000000",null,"#000000","#b9b0d8","#ddbe46","#b9b0d8","#000000","#b9b0d8","#b9b0d8","#b9b0d8","#b9b0d8","#ff6b3d","#000000","#b9b0d8","#ddbe46","#b9b0d8","#000000",null,"#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000",null,null,null,null,"#000000","#b9b0d8","#b9b0d8","#b9b0d8","#000000","#000000","#b9b0d8","#b9b0d8","#b9b0d8","#000000","#000000",null,null,null,null,null,"#000000","#ddbe46","#ff6b3d","#ddbe46","#000000","#000000","#ddbe46","#ff6b3d","#ddbe46","#000000",null,null,null,null,null,null,"#000000","#b9b0d8","#ddbe46","#b9b0d8","#000000","#000000","#b9b0d8","#ddbe46","#b9b0d8","#000000",null,null,null,null,null,null,"#000000","#ff6b3d","#ff6b3d","#ff6b3d","#000000","#000000","#ff6b3d","#ff6b3d","#ff6b3d","#000000",null,null,null]},"open":{"w":16,"h":16,"px":[null,"#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a",null,"#1f6b5a","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#04565d","#04565d","#04565d","#04565d","#04565d","#04565d","#04565d","#04565d","#04565d","#04565d","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#04565d","#8ff5ee","#8ff5ee","#8ff5ee","#8ff5ee","#8ff5ee","#8ff5ee","#8ff5ee","#8ff5ee","#04565d","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#04565d","#8ff5ee","#6ec0ff","#000000","#000000","#000000","#000000","#6ec0ff","#8ff5ee","#04565d","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#04565d","#8ff5ee","#6ec0ff","#000000","#000000","#000000","#000000","#6ec0ff","#8ff5ee","#04565d","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#04565d","#8ff5ee","#6ec0ff","#000000","#000000","#000000","#000000","#6ec0ff","#8ff5ee","#04565d","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#04565d","#8ff5ee","#6ec0ff","#000000","#000000","#000000","#000000","#6ec0ff","#8ff5ee","#04565d","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#04565d","#8ff5ee","#6ec0ff","#000000","#000000","#000000","#000000","#6ec0ff","#8ff5ee","#04565d","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#04565d","#8ff5ee","#6ec0ff","#000000","#000000","#000000","#000000","#6ec0ff","#8ff5ee","#04565d","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#04565d","#8ff5ee","#8ff5ee","#8ff5ee","#8ff5ee","#8ff5ee","#8ff5ee","#8ff5ee","#8ff5ee","#04565d","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#04565d","#04565d","#04565d","#04565d","#04565d","#04565d","#04565d","#04565d","#04565d","#04565d","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#3ad0c8","#05777f","#1f6b5a","#1f6b5a","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#05777f","#1f6b5a",null,"#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a","#1f6b5a",null]},"shut":{"w":16,"h":16,"px":[null,"#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6",null,"#5aa9e6","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#5aa9e6","#5aa9e6","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#5aa9e6","#5aa9e6","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#5aa9e6","#5aa9e6","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#5aa9e6","#5aa9e6","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#5aa9e6","#5aa9e6","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#5aa9e6","#5aa9e6","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#5aa9e6","#5aa9e6","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#5aa9e6","#5aa9e6","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#2f65b8","#5aa9e6","#5aa9e6","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#093a80","#5aa9e6","#5aa9e6","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#5aa9e6","#5aa9e6","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#5aa9e6","#5aa9e6","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#07aeb4","#5aa9e6","#5aa9e6","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#6ec0ff","#5aa9e6",null,"#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6","#5aa9e6",null]}};
+const $=(id)=>document.getElementById(id);
+const TRIES=5, KEY="blockdash_reaction_test", BLOCKS_PER_SEC=7.5;
+// 107,413 people, mean 261 ms, SD 47 ms (Vincent et al. 2012, as listed in Woods et al. 2015, Table 1),
+// drawn as a lognormal curve because reaction times lean to the slow side.
+const SIG=Math.sqrt(Math.log(1+(47/261)**2)), MU=Math.log(261)-SIG*SIG/2;
+const phi=(z)=>{const t=1/(1+0.2316419*Math.abs(z)),p=Math.exp(-z*z/2)/Math.sqrt(2*Math.PI)*t*(0.31938153+t*(-0.356563782+t*(1.781477937+t*(-1.821255978+t*1.330274429))));return z>0?1-p:p;};
+const below=(ms)=>phi((Math.log(ms)-MU)/SIG); // the part of people who are faster than this
+let people=[]; try{people=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(people))}catch(e){}};
+
+const paint=(cv,a)=>{cv.width=a.w;cv.height=a.h;const c=cv.getContext("2d");a.px.forEach((p,i)=>{if(p){c.fillStyle=p;c.fillRect(i%a.w,Math.floor(i/a.w),1,1)}})};
+const face=document.createElement("canvas");paint(face,ART.player);
+
+let who="",times=[],state="idle",shown=0,timer=0;
+const show=(id)=>["start","play","results","tapplay","tapdone"].forEach((s)=>$(s).hidden=s!==id);
+const list=()=>{$("tries").textContent=times.length?"Your tries: "+times.map((t)=>t+" ms").join(", "):""};
+function wait(){
+  clearTimeout(timer);state="wait";paint($("mob"),ART.shut);$("say").textContent="Wait for it...";
+  timer=setTimeout(()=>requestAnimationFrame((now)=>{if(state!=="wait")return;paint($("mob"),ART.open);$("say").textContent="NOW!";shown=now;state="go"}),1500+Math.random()*3000);
+}
+function press(at){
+  if(state==="wait"||(state==="go"&&at-shown<100)){clearTimeout(timer);state="rest";paint($("mob"),ART.shut);$("say").textContent="Too early! That one doesn't count. Press to try again.";return}
+  if(state==="rest")return wait();
+  if(state!=="go")return;
+  const ms=Math.round(at-shown);times.push(ms);list();state="rest";
+  if(times.length<TRIES){$("say").textContent=ms+" ms! Press for try "+(times.length+1)+" of "+TRIES+".";return}
+  state="idle";
+  const mid=[...times].sort((a,b)=>a-b)[2];
+  people=people.filter((p)=>p.name.toLowerCase()!==who.toLowerCase());people.push({name:who,ms:mid});save();results(mid);
+}
+$("stage").addEventListener("pointerdown",(e)=>{e.preventDefault();$("stage").focus();press(e.timeStamp)});
+addEventListener("keydown",(e)=>{if($("play").hidden||(e.code!=="Space"&&e.code!=="Enter"))return;e.preventDefault();if(!e.repeat)press(e.timeStamp)});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&(state==="wait"||state==="go")){clearTimeout(timer);state="rest";$("say").textContent="Press when you're ready."}});
+$("form").addEventListener("submit",(e)=>{e.preventDefault();who=$("name").value.trim();if(!who)return;times=[];list();show("play");$("stage").focus();state="rest";paint($("mob"),ART.shut);$("say").textContent="Ready, "+who+"? Press to begin."});
+$("next").onclick=()=>{$("name").value="";show("start");$("name").focus()};
+$("clear").onclick=()=>{people=[];save();show("start");$("name").focus()};
+
+const LO=140,HI=460,STEP=10;let cut=0;
+function draw(){
+  const cv=$("line"),W=cv.clientWidth,H=270,d=devicePixelRatio||1;cv.width=W*d;cv.height=H*d;
+  const c=cv.getContext("2d");c.scale(d,d);c.imageSmoothingEnabled=false;c.font="13px ui-monospace,Consolas,monospace";c.textAlign="center";
+  const X=(ms)=>14+(Math.min(HI,Math.max(LO,ms))-LO)/(HI-LO)*(W-28),base=H-44,top=0.1;
+  for(let m=LO;m<HI;m+=STEP){const part=below(m+STEP)-below(m),h=Math.round(part/top*13)*8;
+    c.fillStyle=cut&&m+STEP/2>cut?"#3a3a48":"#5fa83c";if(h)c.fillRect(X(m)+1,base-h,X(m+STEP)-X(m)-2,h)}
+  c.fillStyle="#6b6b80";c.fillRect(14,base,W-28,3);
+  c.fillStyle="#a9a9b6";for(let m=150;m<=450;m+=W<500?100:50)c.fillText(m,X(m),base+20);
+  c.textAlign="left";c.fillText("faster",14,base+38);c.textAlign="right";c.fillText("slower",W-14,base+38);c.textAlign="center";
+  // everyone who played: the player with a name, on rows so names don't cover each other
+  const ends=[];
+  [...people].sort((a,b)=>a.ms-b.ms).forEach((p)=>{const label=p.name+" "+p.ms,w=c.measureText(label).width,x=Math.min(W-w/2-4,Math.max(w/2+4,X(p.ms)));
+    let r=0;while(ends[r]!==undefined&&ends[r]>x-w/2-8)r++;ends[r]=x+w/2;
+    const y=16+r*18;c.fillStyle="#ffffff66";c.fillRect(X(p.ms)-1,y+5,2,base-y-5);
+    c.drawImage(face,X(p.ms)-12,base-32,24,32);
+    c.fillStyle="#14141acc";c.fillRect(x-w/2-3,y-12,w+6,17);c.fillStyle="#ffd54a";c.fillText(label,x,y)});
+  cv.setAttribute("aria-label","Reaction times: "+people.map((p)=>p.name+" "+p.ms+" ms").join(", "));
+}
+function results(ms){
+  show("results");const pc=Math.min(99,Math.max(1,Math.round((1-below(ms))*100)));
+  $("head").textContent=who+": "+ms+" ms. That's faster than about "+pc+" out of 100 grown-ups.";draw();
+}
+[["Only super fast people",0.1],["About half of people",0.5],["Almost everybody",0.95]].forEach(([say,part],i)=>{
+  const b=document.createElement("button");b.textContent="abc"[i]+") "+say;b.onclick=()=>{
+    cut=Math.round(Math.exp(MU+SIG*{0.1:-1.2816,0.5:0,0.95:1.6449}[part]));
+    [...$("who").children].forEach((o)=>{o.classList.toggle("on",o===b);o.setAttribute("aria-pressed",o===b)});
+    const blocks=(cut/1000*BLOCKS_PER_SEC).toFixed(1),m=$("means");m.hidden=false;m.innerHTML="";
+    for(const t of ["Green is who has time to react: about "+part*100+" out of 100 grown-ups.",
+      "The slowest of them need "+cut+" ms just to see a surprise and press. Running at normal speed, you go "+blocks+" blocks in that time. So a surprise needs to show up more than "+blocks+" blocks before it can hurt you.",
+      "That's only pressing. If it's a new block, people need extra time to work out what it does."]){const p=document.createElement("p");p.textContent=t;m.append(p)}
+    draw()};
+  $("who").append(b)});
+addEventListener("resize",()=>{if(!$("results").hidden)draw()});
+// ---- the tap test: how long is a quick tap? ----
+const TAPS=10,TAPKEY="blockdash_tap_test",SMALL=60,FULL=150; // ms: up to SMALL is the shortest hop, from FULL it's nearly a full jump
+let tappers=[];try{tappers=JSON.parse(localStorage.getItem(TAPKEY))||[]}catch(e){}
+const saveTaps=()=>{try{localStorage.setItem(TAPKEY,JSON.stringify(tappers))}catch(e){}};
+let taps=[],downAt=null;
+paint($("hopper"),ART.player);
+$("taps").onclick=()=>{if(!$("form").reportValidity())return;who=$("name").value.trim();if(!who)return;taps=[];downAt=null;$("taplist").textContent="";$("tapsay").textContent="Do 10 quick hops, "+who+". Tap Space (or this box) like you would in the game.";show("tapplay");$("pad").focus()};
+const down=(at)=>{if(downAt===null)downAt=at};
+const up=(at)=>{
+  if(downAt===null)return;
+  taps.push(Math.round(at-downAt));downAt=null;
+  $("tapsay").textContent=taps.length<TAPS?(TAPS-taps.length)+" to go!":"";
+  $("taplist").textContent="Your taps: "+taps.map((t)=>t+" ms").join(", ");
+  if(taps.length<TAPS)return;
+  const s=[...taps].sort((a,b)=>a-b),mid=Math.round((s[4]+s[5])/2);
+  tappers=tappers.filter((p)=>p.name.toLowerCase()!==who.toLowerCase());tappers.push({name:who,ms:mid,from:s[0],to:s[9]});saveTaps();
+  show("tapdone");
+  $("taphead").textContent=who+"'s normal tap: "+mid+" ms";
+  const n=taps.filter((t)=>t<=SMALL).length,f=taps.filter((t)=>t>=FULL).length;
+  $("tapmeans").textContent="In Block Dash today, "+n+" of those 10 taps would do the smallest hop, "+(TAPS-n-f)+" would go a bit further, and "+f+" would be nearly a full jump.";
+  drawTaps();
+};
+addEventListener("keydown",(e)=>{if($("tapplay").hidden||e.code!=="Space")return;e.preventDefault();if(!e.repeat)down(e.timeStamp)});
+addEventListener("keyup",(e)=>{if($("tapplay").hidden||e.code!=="Space")return;e.preventDefault();up(e.timeStamp)});
+$("pad").addEventListener("pointerdown",(e)=>{e.preventDefault();$("pad").focus();$("pad").setPointerCapture(e.pointerId);down(e.timeStamp)});
+$("pad").addEventListener("pointerup",(e)=>up(e.timeStamp));
+$("pad").addEventListener("pointercancel",()=>{downAt=null});
+addEventListener("blur",()=>{downAt=null});
+$("tapnext").onclick=()=>{$("name").value="";show("start");$("name").focus()};
+$("tapclear").onclick=()=>{tappers=[];saveTaps();show("start");$("name").focus()};
+function drawTaps(){
+  const cv=$("tapline"),W=cv.clientWidth,H=210,d=devicePixelRatio||1,MAX=240;cv.width=W*d;cv.height=H*d;
+  const c=cv.getContext("2d");c.scale(d,d);c.imageSmoothingEnabled=false;c.font="13px ui-monospace,Consolas,monospace";
+  const X=(ms)=>14+Math.min(MAX,ms)/MAX*(W-28),base=H-62;
+  for(const [a,b,col,say] of [[0,SMALL,"#5fa83c",W<560?"small":"small hop"],[SMALL,FULL,"#b58a1e",W<560?"between":"in between"],[FULL,MAX,"#4a4a5a",W<560?"big":"nearly full jump"]]){
+    c.fillStyle=col;c.fillRect(X(a)+1,base,X(b)-X(a)-2,22);c.fillStyle="#fff";c.textAlign="center";c.fillText(say,(X(a)+X(b))/2,base+15)}
+  c.fillStyle="#a9a9b6";for(let m=0;m<=MAX;m+=W<560?60:30)c.fillText(m===MAX?m+"+":m,Math.min(W-16,Math.max(8,X(m))),base+40);
+  const ends=[];
+  [...tappers].sort((a,b)=>a.ms-b.ms).forEach((p)=>{const label=p.name+" "+p.ms,w=c.measureText(label).width,x=Math.min(W-w/2-4,Math.max(w/2+4,X(p.ms)));
+    let r=0;while(ends[r]!==undefined&&ends[r]>x-w/2-8)r++;ends[r]=x+w/2;const y=16+r*18;
+    c.fillStyle="#ffffff66";c.fillRect(X(p.ms)-1,y+5,2,base-y-5);
+    c.fillStyle="#ffd54a";c.fillRect(X(p.from),base-6-r*5,Math.max(3,X(p.to)-X(p.from)),3);
+    c.drawImage(face,X(p.ms)-12,base-32,24,32);c.fillText(label,x,y)});
+  cv.setAttribute("aria-label","Normal taps: "+tappers.map((p)=>p.name+" "+p.ms+" ms").join(", "));
+}
+addEventListener("resize",()=>{if(!$("tapdone").hidden)drawTaps()});
+$("name").focus();
+</script></body></html>
