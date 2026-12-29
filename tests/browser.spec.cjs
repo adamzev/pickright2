@@ -738,6 +738,12 @@ test('World map: the box moves into More, a land opens, you pick its levels, and
   await expect(page.locator('#play-canvas')).toBeVisible()
   await page.evaluate(() => BDGame.showMenu())
   await page.getByRole('button', { name: '← Back' }).click()
+  // Glitchy Land has levels 6 to 10, open here as 1 to 5 are beaten
+  await page.getByRole('button', { name: 'Glitchy Land' }).click()
+  await expect(cards).toHaveCount(5)
+  await expect(cards.first()).toContainText('mooshroom glitch')
+  await expect(cards.last()).toContainText('the code')
+  await expect(page.locator('.level-card.group-locked')).toHaveCount(0)
   await page.getByRole('button', { name: 'Main Island' }).click()
   await expect(page.locator('.world-map')).toHaveCount(0)
   await expect(page.locator('.menu-cols')).toBeVisible()

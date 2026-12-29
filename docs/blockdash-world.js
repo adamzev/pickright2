@@ -1,7 +1,8 @@
 // Block Dash: the World map (his idea). Tap a land to go there: Main Island is the ordinary
-// levels, and Happy Cat Land and Techno City are pages of levels. You pick which of your own levels go in
+// levels, and Happy Cat Land, Techno City and Glitchy Land are pages of levels. You pick which of your own levels go in
 // each; the picks are kept in this browser, and the levels themselves stay in My Levels.
-// Techno City also has official levels 11 to 15, for everybody (his choice), before your picks.
+// Techno City also has official levels 11 to 15, and Glitchy Land 6 to 10, for everybody (his
+// choice), before your picks.
 //
 // The map is blocky like the rest of the game, but the shapes are his: they're traced from
 // his own pencil map, then filled in with blocks. The stone lands are the rest of his
@@ -21,12 +22,14 @@ window.BDWorld = (BD) => {
     ] }, // (with its two little islands)
     cat: { name: "Happy Cat Land", box: [265,290,563,504], go: () => showTab("land-cat"), icon: "\u01b7", shapes: [[[265,435],[268,391],[305,346],[353,308],[386,342],[442,312],[515,290],[558,308],[563,371],[553,444],[518,485],[451,499],[364,504],[339,480],[316,442]]] },
     techno: { name: "Techno City", box: [425,528,850,700], go: () => showTab("land-techno"), icon: "\u022e", shapes: [[[430,687],[413,675],[427,634],[494,575],[579,536],[653,528],[713,552],[792,615],[845,674],[865,701],[865,710],[425,710]]] },
+    // (Techno City's box goes over its corner, so only its own shape can be tapped: exact)
+    glitch: { name: "Glitchy Land", box: [700,326,1010,710], exact: true, go: () => showTab("land-glitch"), icon: "petGlitch", shapes: [[[854,326],[770,351],[754,378],[766,405],[715,483],[700,517],[716,553],[792,615],[845,674],[865,701],[996,700],[962,672],[929,654],[916,611],[916,546],[946,502],[1001,482],[1010,480],[1010,405],[1004,410],[926,357]]] },
   };
   // the official levels that live in a land, by statId
-  const OFFICIAL = { techno: ["technology-temple", "the-lab", "the-factory", "the-tower", "secret-reveld"] };
+  const OFFICIAL = { techno: ["technology-temple", "the-lab", "the-factory", "the-tower", "secret-reveld"],
+    glitch: ["mooshroom-glitch", "glitch", "familiar", "liminal", "the-code"] };
   const STONE = [
     [[988,135],[914,163],[838,213],[814,266],[825,307],[860,333],[926,357],[1004,410],[1010,408],[1010,132]],
-    [[854,326],[770,351],[754,378],[766,405],[715,483],[700,517],[716,553],[792,615],[845,674],[865,701],[996,700],[962,672],[929,654],[916,611],[916,546],[946,502],[1001,482],[1010,480],[1010,405],[1004,410],[926,357]],
     [[1001,482],[946,502],[916,546],[916,611],[929,654],[962,672],[996,700],[1010,710],[1010,480]],
     [[178,694],[207,639],[246,604],[309,623],[353,646],[372,689],[372,710],[178,710]],
     [[-42,474],[14,473],[6,545],[30,565],[78,571],[97,594],[95,655],[88,698],[85,710],[-10,710],[-10,468]],
@@ -116,6 +119,14 @@ window.BDWorld = (BD) => {
         else for (let n = 0; n < B; n += 2) g.drawImage(Art.SPRITES.g, 0, 0, Art.SPRITES.g.width, Art.SPRITES.g.height / 8, px, py + n, B, 2);
       } else if (who === "techno") { // his factory blocks: a striped roof on top, then walls and lit windows
         lands.techno.getContext("2d").drawImage(Art.SPRITES[above !== "techno" ? "\u022c" : x % 4 && y % 2 ? "\u022b" : "\u022a"], px, py, B, B);
+      } else if (who === "glitch") { // glitchy stone, with glitchy iron along the top and here and there
+        const g = lands.glitch.getContext("2d"), iron = above !== "glitch" || chance(x, y, 3) < 0.12;
+        g.drawImage(Art.SPRITES[iron ? "\u0188" : "\u0187"], px, py, B, B);
+        // some squares slipped sideways, like a broken screen
+        if (chance(x, y, 4) < 0.1 && at(x + 1, y) === "glitch") {
+          g.fillStyle = ["#ff2bd6", "#21e6ff", "#7b2bff"][Math.floor(chance(x, y, 5) * 3)];
+          g.fillRect(px + 4, py + Math.floor(chance(x, y, 6) * 6) * 2, B, 2);
+        }
       } else if (who === "cat") {
         const g = lands.cat.getContext("2d");
         g.fillStyle = above !== "cat" ? "#ffe9c9" : under !== "cat" ? "#c86a00" : "#ff9800"; // his cat's own colours
@@ -135,11 +146,12 @@ window.BDWorld = (BD) => {
         if (above !== null && above !== who) c.fillRect(px, py, B, 3);
       }
     }
-    // his building, ball and arch, in half blocks
-    c.fillStyle = "#8d93a8";
-    for (const m of MARKS) for (let i = 0; i < m.length - (m.length > 12 ? 0 : 1); i++) {
+    // his building, ball and arch, in half blocks: they're in Glitchy Land, with a dark edge so they show up on it
+    const g = lands.glitch.getContext("2d");
+    for (const [color, wide] of [["#14141a", 2], ["#ffffff", 0]]) for (const m of MARKS) for (let i = 0; i < m.length - (m.length > 12 ? 0 : 1); i++) {
       const [ax, ay] = m[i], [bx, by] = m[(i + 1) % m.length], n = Math.ceil(Math.hypot(bx - ax, by - ay) / 3) || 1;
-      for (let k = 0; k <= n; k++) c.fillRect(Math.floor(((ax + ((bx - ax) * k) / n) / CELL) * 4) * 4, Math.floor(((ay + ((by - ay) * k) / n) / CELL) * 4) * 4, 4, 4);
+      g.fillStyle = color;
+      for (let k = 0; k <= n; k++) g.fillRect(Math.floor(((ax + ((bx - ax) * k) / n) / CELL) * 4) * 4 - wide, Math.floor(((ay + ((by - ay) * k) / n) / CELL) * 4) * 4 - wide, 4 + 2 * wide, 4 + 2 * wide);
     }
     // stepping stones
     for (const line of PATH) for (const k of along(line, 4)) {
@@ -159,6 +171,11 @@ window.BDWorld = (BD) => {
     for (const [k, l] of Object.entries(LANDS)) {
       const b = button("world-land", "", l.go), [x0, y0, x1, y1] = l.box;
       b.style.cssText = `left: ${x0 / 10}%; top: ${y0 / 7}%; width: ${(x1 - x0) / 10}%; height: ${(y1 - y0) / 7}%`;
+      if (l.exact) {
+        const at = ([x, y]) => `${(100 * (x - x0)) / (x1 - x0)}% ${(100 * (y - y0)) / (y1 - y0)}%`;
+        b.style.clipPath = `polygon(${l.shapes[0].map(at).join(", ")})`;
+        b.classList.add("world-high"); // its name near the top, clear of his building, ball and arch
+      }
       if (l.icon) b.append(spriteThumb(l.icon, 64, 64));
       b.append(el("span", null, l.name));
       const lit = box.querySelector(`[data-land="${k}"]`);
@@ -195,7 +212,7 @@ window.BDWorld = (BD) => {
       const list = stack(), shut = (l) => l.builtin && groupLocked(all, all.indexOf(l)), locked = here.find(shut);
       if (locked) page.append(el("p", "hint", lockWords(all, all.indexOf(locked))));
       here.forEach((l, i) => {
-        const card = levelCard(l, shut(l) ? [lockedLabel()] : [button("green small", i ? "▶ Play" : "▶ Start", () => playSeries(here, i, 0, () => showTab("land-" + key)))], i + 1);
+        const card = levelCard(l, shut(l) ? [lockedLabel()] : [button("green small", i ? "▶ Play" : "▶ Start", () => playSeries(here, i, 0, () => showTab("land-" + key)))], (l.builtin ? all.indexOf(l) : i) + 1);
         card.insertBefore(levelPic(l), card.querySelector(".name"));
         if (shut(l)) lockCard(card);
         list.append(card);

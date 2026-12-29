@@ -4038,7 +4038,7 @@
     const page = {
       shared: () => window.BDShare.showGallery(), shop: showShop, box: showCatBox, mine: showMyLevels,
       art: () => showArtStudio(), music: showMusic, pictures: () => window.BDLevelPics.studio(),
-      world: () => showWorld(), "land-cat": () => showWorld("cat"), "land-techno": () => showWorld("techno"),
+      world: () => showWorld(), "land-cat": () => showWorld("cat"), "land-techno": () => showWorld("techno"), "land-glitch": () => showWorld("glitch"),
     }[menuTab] || showGameMenu; // Play and Me
     page();
   };
