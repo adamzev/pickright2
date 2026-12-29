@@ -605,6 +605,12 @@ window.BDPlayPhysics = (S, P, BD) => {
       const [tx, ty] = S.tpSkip.split(",").map(Number);
       if (!(tx >= ix0 && tx <= ix1 && ty >= iy0 && ty <= iy1)) S.tpSkip = null;
     }
+    // A Soft spike set into the ground still pokes you if you just run over it: a
+    // one-block hole is too short to fall into. (Landing next to one is fine.)
+    if (!S.soft && !S.player.onGround && S.player.vy >= 0 && S.player.vy < 4) {
+      const ux = Math.floor(S.player.x + PLAYER_W / 2), feet = S.player.y + PLAYER_H, uy = Math.floor(feet + 0.02);
+      if (feet - uy < 0.14 && S.grid[uy] && S.grid[uy][ux] === SOFT_SPIKE) softThrow(ux, uy);
+    }
     if (P.touchEssence() || P.nearCode()) return;
     for (let y = iy0; y <= iy1; y++) {
       for (let x = ix0; x <= ix1; x++) {
