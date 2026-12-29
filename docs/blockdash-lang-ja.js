@@ -521,6 +521,7 @@ window.BDLang?.add("ja", {
     "It's sucking again!": "また吸いこみ始めた！",
     "LOW BATTERY! Climb up and stomp it!": "電池切れ寸前！登ってふみつけろ！",
     "Dirt! Dodge it!": "ゴミだ！よけろ！",
+
   },
 
   // words drawn in the game picture

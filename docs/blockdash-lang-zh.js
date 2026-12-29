@@ -507,6 +507,7 @@ window.BDLang?.add("zh", {
     "It's sucking again!": "它又开始吸了！",
     "LOW BATTERY! Climb up and stomp it!": "电量不足！爬上去踩它！",
     "Dirt! Dodge it!": "脏东西！快躲开！",
+
   },
 
   // words drawn in the game picture

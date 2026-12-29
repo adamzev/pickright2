@@ -227,30 +227,30 @@ window.BDLang?.add("fr", {
     "Horse": "Cheval",
 
     // the pretend crash page (blockdash-crash.js)
-    "Block Dash broke.": "Block Dash a planté.",
+    "Block Dash broke.": "Block Dash est cassé.",
     "Reason: a cat sat on it.": "Raison : un chat s'est assis dessus.",
     "Moving the cat...": "On déplace le chat...",
-    "Trying again...": "Nouvel essai...",
+    "Trying again...": "On réessaie...",
     "Drying everything...": "On sèche tout...",
-    "Looking for down...": "On cherche où est le bas...",
+    "Looking for down...": "On cherche le bas...",
     "Almost there...": "On y est presque...",
-    "Oh no. The cat is un-fixing it...": "Oh non ! Le chat défait tout...",
-    "Oh no. Now there's a fish in it...": "Oh non ! Maintenant, il y a un poisson dedans...",
-    "Oh no. Wrong way up...": "Oh non ! C'est à l'envers...",
-    "Oh no. Who pressed that?!": "Oh non ! Qui a appuyé là-dessus ?!",
+    "Oh no. The cat is un-fixing it...": "Oh non. Le chat dé-répare tout...",
+    "Oh no. Now there's a fish in it...": "Oh non. Y a un poisson dedans...",
+    "Oh no. Wrong way up...": "Oh non. C'est à l'envers...",
+    "Oh no. Who pressed that?!": "Oh non. Qui a appuyé là-dessus ?!",
     "FIXED BY CAT": "RÉPARÉ PAR LE CHAT",
     "ERROR": "ERREUR",
     "OOPS": "OUPS",
-    "TOO SILLY": "TROP BÊTE",
+    "TOO SILLY": "TROP ZINZIN",
     "NO CHEESE": "PAS DE FROMAGE",
     "ERROR ERROR": "ERREUR ERREUR",
     "WHO DID THAT?": "QUI A FAIT ÇA ?",
     "404 BLOCKS": "404 BLOCS",
-    "UH OH": "OH OH",
+    "UH OH": "OUH LÀ",
     "TRY A SOFA": "ESSAIE UN CANAPÉ",
     "MEOW": "MIAOU",
     "OK": "OK",
-    "Respawn": "Réapparaître",
+    "Respawn": "Ressusciter",
 
     // the Cat Box and the Mystery Box
     "Open your cat's gift": "Ouvre le cadeau de ton chat",
@@ -507,6 +507,7 @@ window.BDLang?.add("fr", {
     "It's sucking again!": "Il aspire encore !",
     "LOW BATTERY! Climb up and stomp it!": "BATTERIE FAIBLE ! Grimpe et écrase-le !",
     "Dirt! Dodge it!": "Des débris ! Évite-les !",
+
   },
 
   // words drawn in the game picture

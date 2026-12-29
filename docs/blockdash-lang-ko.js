@@ -507,6 +507,7 @@ window.BDLang?.add("ko", {
     "It's sucking again!": "다시 빨아들여요!",
     "LOW BATTERY! Climb up and stomp it!": "배터리 부족! 올라가서 밟으세요!",
     "Dirt! Dodge it!": "먼지다! 피하세요!",
+
   },
 
   // words drawn in the game picture

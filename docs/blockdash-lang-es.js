@@ -507,6 +507,7 @@ window.BDLang?.add("es", {
     "It's sucking again!": "¡Está aspirando otra vez!",
     "LOW BATTERY! Climb up and stomp it!": "¡BATERÍA BAJA! ¡Sube y písala!",
     "Dirt! Dodge it!": "¡Polvo! ¡Esquívalo!",
+
   },
 
   // words drawn in the game picture
