@@ -3797,16 +3797,26 @@
       window.BDWorldEnd.play({ Art, look: hero, ground: theWorld().ground(), land: "main", first, cape: cape && cape.key }, done));
   };
   const theWorld = () => {
-    world = world || window.BDWorld({ Art, el, levelCard, levelPic, loadLevels: () => window.BDSync.withIds(), playSeries, showTab, stack, spriteThumb, toast, toMenu: () => showTab("play"),
+    world = world || window.BDWorld({ Art, el, levelCard, levelPic, loadLevels: () => window.BDSync.withIds(), playSeries, showTab, stack, spriteThumb, toast, toWorlds: () => showTab("world"),
       builtinLevels, groupLocked, lockWords, lockCard, lockedLabel, beaten, bestKey, allBeaten, worldEnding });
     return world;
+  };
+  // World opens on picking a world (blockdash-planets.js). Dashlandia is the one with the map
+  let planets = null;
+  const showPlanets = () => {
+    window.BDStats?.screen("worlds");
+    clear("world");
+    menuTop("world");
+    planets = planets || window.BDPlanets({ Art, el, openMap: () => showTab("map") });
+    planets.show(root);
   };
   const showWorld = (land) => {
     theWorld();
     window.BDStats?.screen(land ? "world: " + land : "world");
     clear("world");
     menuTop("world");
-    if (land) { menuTab = "land-" + land; world.land(root, land); } else world.map(root);
+    menuTab = land ? "land-" + land : "map"; // (the bar has only World)
+    if (land) world.land(root, land); else world.map(root);
   };
 
   // a menu button's icon and words; no icon drawn yet: just the words
@@ -4062,7 +4072,7 @@
     const page = {
       shared: () => window.BDShare.showGallery(), shop: showShop, box: showCatBox, mine: showMyLevels,
       art: () => showArtStudio(), music: showMusic, pictures: () => window.BDLevelPics.studio(),
-      world: () => showWorld(), "land-cat": () => showWorld("cat"), "land-techno": () => showWorld("techno"), "land-glitch": () => showWorld("glitch"),
+      world: showPlanets, map: () => showWorld(), "land-cat": () => showWorld("cat"), "land-techno": () => showWorld("techno"), "land-glitch": () => showWorld("glitch"),
     }[menuTab] || showGameMenu; // Play and Me
     page();
   };

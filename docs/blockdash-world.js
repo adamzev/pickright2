@@ -11,7 +11,7 @@
 // blockdash.js calls this once with what it needs, and shows map() and land() as menu pages.
 window.BDWorld = (BD) => {
   "use strict";
-  const { Art, el, levelCard, levelPic, loadLevels, playSeries, showTab, stack, spriteThumb, toMenu, builtinLevels, groupLocked, lockWords, lockCard, lockedLabel, allBeaten, worldEnding } = BD;
+  const { Art, el, levelCard, levelPic, loadLevels, playSeries, showTab, stack, spriteThumb, toWorlds, builtinLevels, groupLocked, lockWords, lockCard, lockedLabel, allBeaten, worldEnding } = BD;
   const KEY = "blockdash_world_v1"; // {"cat": [level ids], "techno": [...]}
   // each land: its shapes, as corners on a map 1000 by 700, and [left, top, right, bottom] of the part you tap
   const LANDS = {
@@ -168,7 +168,7 @@ window.BDWorld = (BD) => {
 
   const map = (root) => {
     const panel = el("div", "panel"), top = el("div", "row world-top");
-    top.append(button("small", "← Back", toMenu), el("h2", null, "World map"));
+    top.append(button("small", "← Back", toWorlds), el("h2", null, "Dashlandia"));
     if (allBeaten()) top.append(button("green small", "🌅 World complete!", () => worldEnding(() => {}))); // every official level beaten: see the ending
     const scroll = el("div", "world-scroll"), box = el("div", "world-map");
     box.append(...drawMap());
@@ -195,7 +195,7 @@ window.BDWorld = (BD) => {
   const land = (root, key, picking = false) => {
     const again = (yes) => { page.remove(); land(root, key, yes); };
     const page = el("div", "panel"), top = el("div", "row world-top");
-    top.append(button("small", "← Back", () => showTab("world")), button("small", "Main Island", LANDS.main.go), el("h2", null, LANDS[key].name));
+    top.append(button("small", "← Back", () => showTab("map")), button("small", "Main Island", LANDS.main.go), el("h2", null, LANDS[key].name));
     page.append(top);
     const all = builtinLevels(), official = all.filter((l) => (OFFICIAL[key] || []).includes(l.statId));
     // (a pick that's the same, block for block, as an official level here isn't shown twice)
