@@ -67,6 +67,12 @@ window.BDPlanets = (BD) => {
         for (let k = 0; k < B; k += 2) g.drawImage(grass, 0, 0, grass.width, grass.height / 8, px, py + k, B, 2);
         if (chance(n, y, 2) < 0.4) { g.fillStyle = "rgba(20, 60, 10, 0.14)"; g.fillRect(px, py, B, B); }
       }
+      else if (side !== "side" && u < (w.barrier || 0)) { // water the barrier doesn't protect: frozen, but still blue, with cracks (his idea)
+        g.fillStyle = ["#86bfe8", "#7ab5e2", "#92c8ed"][Math.floor(chance(n, y, 5) * 3)]; g.fillRect(px, py, B, B);
+        const k = chance(n, y, 6);
+        if (k < 0.45) { g.fillStyle = "#d9f0ff"; g.fillRect(px + 2, py + 4, 4, 2); g.fillRect(px + 6, py + 6, 2, 4); g.fillRect(px + 8, py + 10, 6, 2); }
+        else if (k > 0.8) { g.fillStyle = "#5f9fd2"; g.fillRect(px + 8, py + 2, 2, 6); g.fillRect(px + 4, py + 8, 4, 2); }
+      }
       else {
         g.fillStyle = chance(n, y) < 0.5 ? "#2c62bd" : "#2a5db3"; g.fillRect(px, py, B, B);
         if (chance(n, y, 1) < 0.13) { g.fillStyle = "#6aa9ee"; g.fillRect(px + 2, py + 6, 6, 2); g.fillRect(px + 8, py + 8, 6, 2); }
