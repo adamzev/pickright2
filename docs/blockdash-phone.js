@@ -34,7 +34,7 @@
     body.phone-play #play-canvas { width: 100vw; height: 100vh; height: 100dvh; object-fit: contain; border: 0; background: #000; }
     body.phone-play .phone-top { position: fixed; z-index: 60; top: 4px; right: calc(46px + env(safe-area-inset-right, 0px)); margin: 0; padding-right: 8px; }
     body.phone-play .phone-top h1 { display: none; }
-    body.phone-play .phone-top button { padding: 4px 8px; font-size: 11px; opacity: 0.85; }
+    body.phone-play .phone-top button { padding: 4px 8px; font-size: 11px; }
     /* the score sits on the game; taps go through it to jump */
     body.phone-play .play-hud { position: fixed; z-index: 60; top: 6px; left: max(8px, env(safe-area-inset-left, 0px));
       pointer-events: none; font-size: 12px; text-shadow: 0 1px 2px #000; margin: 0; }
@@ -46,15 +46,22 @@
     body.phone-play .phone-pad button { pointer-events: auto; }
     /* ◀ ▶ together for the left thumb, the rest on the right. See-through, so they never hide you */
     body.phone-play .phone-pad { justify-content: flex-start; align-items: flex-end; gap: 6px; padding: 0 12px 0 max(8px, env(safe-area-inset-left, 0px)); }
-    body.phone-play .phone-pad .move-btn { order: -2; flex: 0 0 58px; height: 72px; padding: 0; margin: 0; opacity: 0.6; }
+    body.phone-play .phone-pad .move-btn { order: -2; flex: 0 0 58px; height: 72px; padding: 0; margin: 0; font-size: 1.5rem; }
     body.phone-play .phone-pad .move-right { order: -1; }
     body.phone-play .phone-pad::after { content: ""; order: 0; flex: 1; }
-    body.phone-play .phone-pad button:not(.move-btn) { order: 1; margin: 0; flex: 0 0 auto; padding: 14px 12px; opacity: 0.8; }
+    body.phone-play .phone-pad button:not(.move-btn) { order: 1; margin: 0; flex: 0 0 auto; padding: 14px 12px; }
     /* Creative: the blocks along the top, out of the way of the game */
     body.phone-play .creative-bar { position: fixed; z-index: 60; top: 42px; left: 50%; transform: translateX(-50%); margin: 0 !important; padding: 3px 6px; background: rgba(13, 13, 24, 0.6); flex-wrap: nowrap !important; }
     body.phone-play .creative-bar canvas { width: 30px !important; height: 30px !important; }
     body.phone-play .creative-bar button { margin: 0; padding: 6px 7px; font-size: 10px; white-space: nowrap; }
-    body.phone-play .phone-pad #jump-btn.fly-btn { order: 2; flex: 0 0 76px; width: 76px; height: 72px; padding: 0; opacity: 0.7; font-size: 0.8rem; }
+    body.phone-play .phone-pad #jump-btn.fly-btn { order: 2; flex: 0 0 76px; width: 76px; height: 72px; padding: 0; font-size: 0.8rem; }
+    /* Like Minecraft's on a phone (he likes those): the button is nearly clear, with a thin dark
+       edge, and what's on it is easy to see. Brighter while you press it */
+    body.phone-play :is(.phone-pad, .phone-top, .creative-bar) button { background: rgba(215, 222, 235, 0.2); color: #fff;
+      text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 3px #000; border: 2px solid rgba(12, 12, 20, 0.6); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.16); opacity: 1; }
+    body.phone-play :is(.phone-pad, .phone-top, .creative-bar) button:active { background: rgba(235, 240, 250, 0.45); }
+    body.phone-play .phone-pad .boost-btn { background: linear-gradient(to right, rgba(255, 213, 74, 0.5) var(--charge, 100%), rgba(90, 74, 32, 0.25) var(--charge, 100%)); }
+    body.phone-play .creative-bar { background: rgba(13, 13, 24, 0.3); }
   }`;
   let styled = false;
   // whether the phone layout turned on full screen itself; the play screen's
