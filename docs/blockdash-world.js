@@ -1,6 +1,6 @@
 // Block Dash: the World map (his idea). Tap a land to go there: Main Island is the ordinary
-// levels, and Happy Cat Land is a page of cat levels. You pick which of your own levels go in
-// it; the picks are kept in this browser, and the levels themselves stay in My Levels.
+// levels, and Happy Cat Land and Techno City are pages of levels. You pick which of your own levels go in
+// each; the picks are kept in this browser, and the levels themselves stay in My Levels.
 //
 // The map is blocky like the rest of the game, but the shapes are his: they're traced from
 // his own pencil map, then filled in with blocks. The stone lands are the rest of his
@@ -10,7 +10,7 @@
 window.BDWorld = (BD) => {
   "use strict";
   const { Art, el, levelCard, levelPic, loadLevels, playSeries, showTab, stack, spriteThumb, toMenu } = BD;
-  const KEY = "blockdash_world_v1"; // {"cat": [level ids]}
+  const KEY = "blockdash_world_v1"; // {"cat": [level ids], "techno": [...]}
   // each land: its shapes, as corners on a map 1000 by 700, and [left, top, right, bottom] of the part you tap
   const LANDS = {
     main: { name: "Main Island", box: [59,412,208,541], go: () => showTab("play"), shapes: [
@@ -19,6 +19,7 @@ window.BDWorld = (BD) => {
       [[343,514],[352,537],[344,559],[323,572],[292,575],[260,566],[235,547],[224,523],[231,500],[254,485],[287,483],[319,494]],
     ] }, // (with its two little islands)
     cat: { name: "Happy Cat Land", box: [265,290,563,504], go: () => showTab("land-cat"), icon: "\u01b7", shapes: [[[265,435],[268,391],[305,346],[353,308],[386,342],[442,312],[515,290],[558,308],[563,371],[553,444],[518,485],[451,499],[364,504],[339,480],[316,442]]] },
+    techno: { name: "Techno City", box: [576,340,693,517], go: () => showTab("land-techno"), icon: "\u022e", iconSize: 28, shapes: [[[576,401],[619,363],[693,340],[681,426]],[[632,413],[654,415],[660,472],[638,470]],[[612,467],[615,499],[634,517],[653,493],[650,471]]] }, // (a bit bigger than he drew it, so you can see the windows)
   };
   const STONE = [
     [[988,135],[914,163],[838,213],[814,266],[825,307],[860,333],[926,357],[1004,410],[1010,408],[1010,132]],
@@ -27,9 +28,6 @@ window.BDWorld = (BD) => {
     [[430,687],[413,675],[427,634],[494,575],[579,536],[653,528],[713,552],[792,615],[845,674],[865,701],[865,710],[425,710]],
     [[178,694],[207,639],[246,604],[309,623],[353,646],[372,689],[372,710],[178,710]],
     [[-42,474],[14,473],[6,545],[30,565],[78,571],[97,594],[95,655],[88,698],[85,710],[-10,710],[-10,468]],
-    [[593,406],[625,377],[681,360],[672,425]],
-    [[635,415],[652,417],[656,460],[640,458]],
-    [[620,456],[622,480],[637,494],[651,476],[649,459]],
     [[700,307],[696,327],[686,342],[672,349],[657,348],[642,338],[630,321],[622,300],[620,276],[624,254],[635,239],[649,231],[665,233],[680,244],[692,263],[699,285]],
     [[164,271],[180,294],[186,320],[181,347],[166,370],[144,386],[117,394],[89,391],[65,378],[47,357],[39,330],[43,302],[58,277],[82,260],[111,252],[140,257]],
     [[369,162],[375,182],[371,204],[356,223],[334,238],[307,246],[279,246],[254,237],[236,222],[228,201],[231,179],[246,158],[270,142],[298,134],[328,135],[352,145]],
@@ -90,9 +88,9 @@ window.BDWorld = (BD) => {
   const chance = (x, y, n = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + n * 74.7) * 43758.5453; return v - Math.floor(v); };
   const canvas = (key) => { const c = el("canvas"); c.width = COLS * B; c.height = ROWS * B; if (key) c.dataset.land = key; return c; };
   const drawMap = () => {
-    const sea = canvas(), lands = { main: canvas("main"), cat: canvas("cat") };
+    const sea = canvas(), lands = Object.fromEntries(Object.keys(LANDS).map((k) => [k, canvas(k)]));
     const owner = Array.from({ length: ROWS }, (_, y) => Array.from({ length: COLS }, (_, x) => {
-      for (const k of ["cat", "main"]) if (LANDS[k].shapes.some((s) => inside(s, middle(x), middle(y)))) return k;
+      for (const k of Object.keys(LANDS)) if (LANDS[k].shapes.some((s) => inside(s, middle(x), middle(y)))) return k;
       const n = STONE.findIndex((s) => inside(s, middle(x), middle(y)));
       return n < 0 ? "" : "stone" + n;
     }));
@@ -111,6 +109,8 @@ window.BDWorld = (BD) => {
         // grass, seen from above: the top of his grass block, over and over. Its dirt shows along the bottom
         if (under !== "main") g.drawImage(Art.SPRITES.g, px, py, B, B);
         else for (let n = 0; n < B; n += 2) g.drawImage(Art.SPRITES.g, 0, 0, Art.SPRITES.g.width, Art.SPRITES.g.height / 8, px, py + n, B, 2);
+      } else if (who === "techno") { // his factory blocks: a striped roof on top, then walls and lit windows
+        lands.techno.getContext("2d").drawImage(Art.SPRITES[above !== "techno" ? "\u022c" : (x + y) % 2 ? "\u022b" : "\u022a"], px, py, B, B);
       } else if (who === "cat") {
         const g = lands.cat.getContext("2d");
         g.fillStyle = above !== "cat" ? "#ffe9c9" : under !== "cat" ? "#c86a00" : "#ff9800"; // his cat's own colours
@@ -143,7 +143,7 @@ window.BDWorld = (BD) => {
       c.drawImage(Art.SPRITES.s, x * B + 2, y * B + 2, B - 4, B - 4);
       c.fillStyle = "#1d3f80"; c.fillRect(x * B + 2, y * B + B - 2, B - 4, 2);
     }
-    return [sea, lands.main, lands.cat];
+    return [sea, ...Object.values(lands)];
   };
 
   const map = (root) => {
@@ -154,7 +154,7 @@ window.BDWorld = (BD) => {
     for (const [k, l] of Object.entries(LANDS)) {
       const b = button("world-land", "", l.go), [x0, y0, x1, y1] = l.box;
       b.style.cssText = `left: ${x0 / 10}%; top: ${y0 / 7}%; width: ${(x1 - x0) / 10}%; height: ${(y1 - y0) / 7}%`;
-      if (l.icon) b.append(spriteThumb(l.icon, 64, 64));
+      if (l.icon) b.append(spriteThumb(l.icon, l.iconSize || 64, l.iconSize || 64));
       b.append(el("span", null, l.name));
       const lit = box.querySelector(`[data-land="${k}"]`);
       for (const e of ["pointerenter", "focus"]) b.addEventListener(e, () => lit.classList.add("lit"));
