@@ -28,6 +28,7 @@ process.stdin.on("data", (d) => { text += d; }).on("end", () => {
       sent = deaths.length;
     } : null;
     const r = solve(level, { ...base, ...t, progress });
+    if (progress) progress({ deaths: r.record.deaths, path: r.path }); // the ones since the last half second
     r.person = !!t.human;
     if (!best || r.beaten || r.furthest.x > best.furthest.x) best = r;
     if (r.beaten) break;

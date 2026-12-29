@@ -14,7 +14,7 @@ window.BDRobotLine = (() => {
     button.title = "Watch where a robot would go";
     line.hidden = true;
     let run = null, was = "", asking = null, note = "";
-    let soFar = null; // { deaths, path } while it's trying, and after it got stuck
+    let soFar = null; // { deaths, path } while it's trying; the deaths stay with the finished line
     const say = (text) => { note = text; line.textContent = text; line.hidden = !text; };
     const stop = () => { if (asking) { clearInterval(asking.tick); asking.abort.abort(); asking = null; } };
     // the answer comes in lines: how it's going so far, then how it ended
@@ -43,7 +43,7 @@ window.BDRobotLine = (() => {
       if (r.beaten) {
         return (r.boss ? "The robot got to the boss" : "The robot beat it") +
           (r.person ? "." : ", but only with perfect timing. That could be too hard for a person.") +
-          " Big squares are where it landed.";
+          " Big squares are where it landed. Red dots are where it died on the way to finding it.";
       }
       return (r.minigame ? "The robot can't play minigames, so it stopped at the X." : "The robot got stuck at the X. Red dots are where it died. It isn't always right: it can miss a clever way.");
     };
@@ -73,7 +73,6 @@ window.BDRobotLine = (() => {
           || "The robot couldn't finish this one.");
       } else {
         run = r;
-        if (r.beaten) soFar = null;
         was = asked;
         say(words(r));
       }
