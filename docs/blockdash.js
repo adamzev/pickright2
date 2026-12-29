@@ -134,6 +134,7 @@
     "\u0233": { name: "Stamper", solid: true }, // slams down again and again (blockdash-play-stamper.js)
     "\u0234": { name: "Conveyor belt", solid: true }, // carries you right
     "\u0211": { name: "Lag", hidden: true },
+    "\u0260": { name: "Soft spike" }, // throws you back instead of hurting you
     "\u0225": { name: "Cool fall", hidden: true },
     "\u0226": { name: "New area", hidden: true }, // says the area's name on an unlock screen (blockdash-areas.js)
     "\u0221": { name: "Glitchy link" }, // click it and you're in the code (blockdash-play-code.js)
@@ -356,6 +357,10 @@
   const NEW_AREA = "\u0226";
   // the blocks you type words on, and what they say until you do
   const WORDS = { K: "Hello!", [NEW_AREA]: "Secret place" };
+  // Soft spike (his idea): a lighter Spike that doesn't hurt. It squishes and
+  // throws you back a few blocks, so you can try the jump again.
+  const SOFT_SPIKE = "\u0260";
+  const SOFT_UP = 20, SOFT_BACK = 9; // how hard it throws you, up and back, in blocks a second
   const GLITCH_END = "\u01ef";
   // The Sift: the Deep Dark portal takes you to the level's Sift dimension; its
   // Sift portal brings you back, just past the Deep Dark portal. Souls float
@@ -537,7 +542,7 @@
     beach: ["🏖 Beach", [SAND, SANDSTONE, CACTUS, MAGMA, WATER]],
     ice: ["🧊 Ice", [ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE]],
     // the newest blocks: when new ones are added, put them here and take the oldest out
-    new: ["🆕 New", [...FAR_AWAY, MEGA_CAT, GIANT_BOT, STAMPER, BELT, ...Object.keys(BOTS), ...FACTORY_BLOCKS, BG_DOWN, NEW_AREA, COOL_FALL, SCREEN, CODE_SCREEN, ...LIMINAL, ...LIMINAL_DECOR, LINK, CUTSCENE, LAG, CODE0, POTION, GROW_POTION, FLY_CAT]],
+    new: ["🆕 New", [SOFT_SPIKE, ...FAR_AWAY, MEGA_CAT, GIANT_BOT, STAMPER, BELT, ...Object.keys(BOTS), ...FACTORY_BLOCKS, BG_DOWN, NEW_AREA, COOL_FALL, SCREEN, CODE_SCREEN, ...LIMINAL, ...LIMINAL_DECOR, LINK, CUTSCENE, LAG, CODE0, POTION, GROW_POTION, FLY_CAT]],
   };
   // Texture packs (his idea): each theme is a pack you tick to get its blocks.
   // Everything else is the Default pack, always there. So are these, which
@@ -597,7 +602,7 @@
   const MINE = "*"; // the one palette button that stands for all of them
   const MEGA_PICK = "~"; // likewise, the palette button that opens the mega blocks
 
-  const PALETTE = ["g", "s", "p", "n", "k", "e", "m", "t", "T", "h", "A", "L", "U", "D", "F", "S", "Z",
+  const PALETTE = ["g", "s", "p", "n", "k", "e", "m", "t", "T", "h", "A", SOFT_SPIKE, "L", "U", "D", "F", "S", "Z",
     "W", "Y", "V", "Q", "N", "I", "C", "d", "+", "$", "@", "r", "9", "o", "H", "R", "b", "%", "w", "f", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "E", "G", "J", "B", IRON, GLITCH_STONE, GLITCH_IRON, WATER, CRASH, CODE0, GLITCH_END, DEEP_PORTAL, SIFT_PORTAL, ...SIFT_BLOCKS, SOUL, TELEPORT, ELEVATOR, LIFT, ELEV_DOOR, UP_DOOR, UP_LIFT, UP_LIFT_SHORT, BG_CHANGE, BG_DOWN, COOL_FALL, NEW_AREA, MINIGAME, CAT_BED, SCRATCH_POST, WALL_JUMP, NINE_LIVES, FISH, YARN, CAT_LEAVES, BOX, CATNIP, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, ...SHINY_BLOCKS, STAMPER, BELT, ...FACTORY_BLOCKS, ...FAR_AWAY, CAT_DOOR, ...TREE_PARTS, VOID, HARM_VOID, FAN, CASTLE_WALL, BATTLEMENTS, ...CONCRETES, CHEST, PLAT_SIDE, PLAT_UPDOWN, FLIP, COBWEB, SAND, SANDSTONE, MAGMA, CACTUS, ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE, ...LIMINAL, REINFORCED, "\u01fb", SCULK, SCULK_SENSOR, APPLE_DETECTOR, GOLD_APPLE, PISTON, RED_ENERGY, ...CRITTERS, FLY_CAT, POTION, GROW_POTION, PUSH, SHOVE, ENTER, ...WIRES, BUTTON, LEVER, LAMP, ZOMBIE_TRAP, ...DECOR, ...DOORS, KEY, "P", ERASER];
 
   // The boss arena is drawn in the same editor as the level, with a slightly
@@ -620,7 +625,11 @@
 
   // physics, in blocks and seconds
   const GRAVITY = 62;
-  const JUMP_V = 17.5;
+  const JUMP_V = 17.5; // springs, throws and wall jumps go by this
+  // Your ordinary jump: exactly 4 blocks long at the usual speed (64 steps), so holding
+  // jump over things 4 apart never drifts. It was about 4.2, by chance. It has a bit more
+  // gravity of its own, so it still goes as high as it always did (about 2.4 blocks).
+  const PLAIN_JUMP_V = 18.41, PLAIN_JUMP_G = 68.5;
   const BOUNCE_V = 25;
   const MEGA_BOUNCE_V = 33; // a mega slime throws you about 1.7 times as high
   const MEGA_BLAST = 1; // a mega TNT goes off when you come within this many blocks of it
@@ -1960,6 +1969,15 @@
   const arenaBgOf = (o) =>
     (window.BDArt.BACKGROUNDS.some((b) => b.key === o.arenaBg) ? o.arenaBg : bgOf(o));
 
+  // The "Learn to play" levels' extras (blockdash-learn.js): the kitty that
+  // cheers you on, with its tips, and the keys on the title screen
+  const words = (v) => String(v == null ? "" : v).slice(0, 60);
+  const cleanKitty = (v) => (Array.isArray(v) ? v : []).filter((k) => k && Number.isInteger(k.x) && k.x >= 0).slice(0, 30)
+    .map((k) => ({ x: k.x, ...(k.tip ? { tip: words(k.tip), touch: words(k.touch || k.tip) } : {}) }));
+  const cleanTell = (v) => (Array.isArray(v) ? v : []).filter((t) => t && t.does).slice(0, 3)
+    .map((t) => ({ does: words(t.does), ...(t.hold ? { hold: true } : {}), ...(t.key ? { key: words(t.key) } : {}) }));
+  const learnBits = (o) => ({ ...(o && cleanKitty(o.kitty).length ? { kitty: cleanKitty(o.kitty) } : {}), ...(o && cleanTell(o.tell).length ? { tell: cleanTell(o.tell) } : {}) });
+
   const levelData = (l) => {
     const o = bgOf(l) === "overworld" ? { name: l.name, rows: l.rows } : { name: l.name, bg: l.bg, rows: l.rows };
     if (STAT_ID.test(l.statId || "")) o.statId = l.statId;
@@ -1979,6 +1997,7 @@
     if (cleanSong(l.song)) o.song = cleanSong(l.song);
     if (cleanEmoji(l.emoji)) o.emoji = cleanEmoji(l.emoji);
     if (cleanNum(l.num)) o.num = cleanNum(l.num);
+    Object.assign(o, learnBits(l));
     return o;
   };
 
@@ -2005,6 +2024,7 @@
       ...(cleanSong(o.song) ? { song: cleanSong(o.song) } : {}),
       ...(cleanEmoji(o.emoji) ? { emoji: cleanEmoji(o.emoji) } : {}),
       ...(cleanNum(o.num) ? { num: cleanNum(o.num) } : {}),
+      ...learnBits(o),
       notes: cleanNotes(clean, o.notes, places),
       ...places,
       ...(crashBgOf(o) !== "end" ? { crashBg: o.crashBg } : {}),
@@ -2126,7 +2146,7 @@
   // ---------- share codes ----------
 
   const encodeLevel = (lvl) => {
-    const json = JSON.stringify({ n: lvl.name, r: lvl.rows, b: bgOf(lvl), x: cleanNotes(lvl.rows, lvl.notes, lvl), ...Object.fromEntries(PLACES.map((p) => [p.share, lvl[p.field]])), ab: lvl.arenaBg, cb: lvl.crashBg, k: lvl.back, fg: lvl.front, tc: lvl.tinyCracks, tg: lvl.tinyGems, tm: lvl.tinyMinis, h: lvl.hero, m: musicOf(lvl) || undefined, sg: cleanSong(lvl.song) || undefined, em: cleanEmoji(lvl.emoji) || undefined, nm: cleanNum(lvl.num) || undefined });
+    const json = JSON.stringify({ kt: learnBits(lvl).kitty, tl: learnBits(lvl).tell, n: lvl.name, r: lvl.rows, b: bgOf(lvl), x: cleanNotes(lvl.rows, lvl.notes, lvl), ...Object.fromEntries(PLACES.map((p) => [p.share, lvl[p.field]])), ab: lvl.arenaBg, cb: lvl.crashBg, k: lvl.back, fg: lvl.front, tc: lvl.tinyCracks, tg: lvl.tinyGems, tm: lvl.tinyMinis, h: lvl.hero, m: musicOf(lvl) || undefined, sg: cleanSong(lvl.song) || undefined, em: cleanEmoji(lvl.emoji) || undefined, nm: cleanNum(lvl.num) || undefined });
     const bytes = new TextEncoder().encode(json);
     let s = "";
     for (const b of bytes) s += String.fromCharCode(b);
@@ -2138,7 +2158,7 @@
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
     const o = JSON.parse(new TextDecoder().decode(bytes));
     if (!o || !Array.isArray(o.r) || !o.r.length) throw new Error("bad code");
-    return { name: String(o.n || "Imported level"), rows: o.r.map(String), bg: o.b, notes: o.x, ...Object.fromEntries(PLACES.map((p) => [p.field, o[p.share]])), arenaBg: o.ab, crashBg: o.cb, back: o.k, front: o.fg, tinyCracks: o.tc, tinyGems: o.tg, tinyMinis: o.tm, hero: o.h, music: o.m, song: o.sg, emoji: o.em, num: o.nm };
+    return { ...learnBits({ kitty: o.kt, tell: o.tl }), name: String(o.n || "Imported level"), rows: o.r.map(String), bg: o.b, notes: o.x, ...Object.fromEntries(PLACES.map((p) => [p.field, o[p.share]])), arenaBg: o.ab, crashBg: o.cb, back: o.k, front: o.fg, tinyCracks: o.tc, tinyGems: o.tg, tinyMinis: o.tm, hero: o.h, music: o.m, song: o.sg, emoji: o.em, num: o.nm };
   };
 
   // Art codes are much bigger than level codes, so each drawing is stored as
@@ -5124,8 +5144,9 @@
       syncLayers();
       const all = loadLevels();
       const lvl = levelData({ name: (name || "").trim() || "Untitled", rows: gridToRows(levelG()), bg, notes: allNotes(),
-        ...placeRows(), arenaBg, crashBg, back: backRows(), front: frontRows(), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num });
+        ...placeRows(), arenaBg, crashBg, back: backRows(), front: frontRows(), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num, ...learnBits(existing) });
       syncPlaceTabs();
+      robotLine?.changed();
       if (!sid) { sid = window.BDSync.newId(); window.BDSync.editing(sid); window.BDUsage?.newLevel(sid, !!existing); }
       lvl.sid = sid;
       hist.saved = lvl;
@@ -5152,12 +5173,16 @@
     };
     saveStroke = saveNow;
     nameInput.oninput = () => { name = nameInput.value; autosave(); };
+    let robotLine = null; // 🤖 Robot (blockdash-robotline.js): set up under the level
+    const testLevel = () => {
+      const places = placeRows();
+      return { ...(sid ? { sid } : {}), name: (nameInput.value || "Untitled").trim(), rows: gridToRows(levelG()), bg,
+        notes: cleanNotes(levelG(), allNotes(), places), ...places, arenaBg, crashBg,
+        back: (syncLayers(), backRows()), front: frontRows(), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num, ...learnBits(existing) };
+    };
     const testBtn = el("button", "", "▶ Test");
     testBtn.onclick = () => {
-      const places = placeRows();
-      const lvl = { ...(sid ? { sid } : {}), name: (nameInput.value || "Untitled").trim(), rows: gridToRows(levelG()), bg,
-        notes: cleanNotes(levelG(), allNotes(), places), ...places, arenaBg, crashBg,
-        back: (syncLayers(), backRows()), front: frontRows(), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num };
+      const lvl = testLevel();
       // beating it offers 🌍 Share it (blockdash-play-life.js): the saved level, then back here
       if (window.BDShare && window.BDShare.on()) {
         lvl.onShare = () => { autosave(); window.BDShare.showShare(savedLevel(sid), () => showEditor(savedLevel(sid), sid)); };
@@ -5672,7 +5697,7 @@
     const ITEMS = ["d", "b", "w", POTION, GROW_POTION, "f", "r", "o", "9", "$", "+", "@", "%", KEY, FISH, YARN, CATNIP, WALL_JUMP, NINE_LIVES, CHEST, GOLD_APPLE];
     const MACHINES = [STAMPER, BELT, ELEVATOR, LIFT, ELEV_DOOR, UP_LIFT, UP_LIFT_SHORT, UP_DOOR, PUSH, SHOVE, ...WIRES, BUTTON, LEVER, LAMP,
       PLAT_SIDE, PLAT_UPDOWN, TELEPORT, ...DOORS, "I", "m", "0", CAT_BED, SCRATCH_POST, CAT_LEAVES, "\u01c6", "\u01ca", "\u01cb", APPLE_DETECTOR, PISTON, RED_ENERGY];
-    const SPECIAL = ["P", "E", "C", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "G", "R", "H", "J", BG_CHANGE, BG_DOWN, COOL_FALL, NEW_AREA, MINIGAME, BOX, CAT_DOOR, ZOMBIE_TRAP, ENTER, FAN, CRASH, GLITCH_END, ESSENCE, DEEP_PORTAL, SIFT_PORTAL, SCULK_SENSOR, CODE0];
+    const SPECIAL = [SOFT_SPIKE, "P", "E", "C", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "G", "R", "H", "J", BG_CHANGE, BG_DOWN, COOL_FALL, NEW_AREA, MINIGAME, BOX, CAT_DOOR, ZOMBIE_TRAP, ENTER, FAN, CRASH, GLITCH_END, ESSENCE, DEEP_PORTAL, SIFT_PORTAL, SCULK_SENSOR, CODE0];
     // Texture packs: tick one to get its blocks (THEMES and PACKS are up top)
     const PACKS_KEY = "blockdash_packs"; // the ticked ones, for every level
     let packsOn = [];
@@ -6025,6 +6050,11 @@
     const ctx = canvas.getContext("2d");
     wrap.appendChild(canvas);
     gridPanel.append(wrap, dialogRow);
+    if (LOCAL) {
+      robotLine = window.BDRobotLine.attach({ level: testLevel, mode: () => testMode, rows: () => gridToRows(levelG()) });
+      testPick.insertAdjacentElement("afterend", robotLine.button);
+      gridPanel.insertBefore(robotLine.line, wrap);
+    }
     // rune mode here too: C O O L C A T, typed anywhere but a text box.
     // While it's on, the Dialog block's words come out in runes.
     const runeMode = makeRuneMode();
@@ -6812,6 +6842,7 @@
           ctx.restore();
         }
       }
+      if (editing === "level") robotLine?.draw(ctx, TS);
       if (editing === "back") fadedLevel();
       if (editing === "level") { // see-through here, so you can still see your level behind it
         ctx.save();
@@ -6995,7 +7026,7 @@
     BOSS_STAGE, BOSS_TOP, BOSS_X, BOUNCE_V, BOX, BOX_OPEN, boxArenaGrid, builtinLevels,
     BULLET_LIFE, BULLET_SPEED, BULLET_TURN, BUTTON, BUTTON_ON, CARDBOARD, CASTLE_WALL,
     CAT_BED, CAT_BED_BOUNCE, CAT_DOOR, CAT_LOOK, CAT_MOB, CAT_MOBS, STAMPER, BELT, MEGA_CAT, YARN, GIANT_BOT, GIANT_W, GIANT_H, BOTS, TALL_BOTS, BAD_BOT, NORMAL_BOT, ADV_BOT, DRONE_BOT, CAT_SPEED, CATNIP, FISH, FLY_CAT, GROW_POTION, POTION, TINY_BG, TINY_PX,
-    BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA,
+    BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, SOFT_SPIKE, SOFT_UP, SOFT_BACK,
     CHASE_SPEED, CHEST, CHEST_OPEN, clamp, CLIMB_V, CLIMBABLE, COBWEB, COIN_VALUE, CONCRETES,
     COYOTE, CRASH, crashArenaGrid, crashBgOf, CRITTERS, CUT_END, dailyLevelDone, dailyNote,
     dayKey, DEEP_PORTAL, DOOR_REACH, DOOR_SWING, drawBackLayer, drawFrontLayer, drawCone, drawExplosion,
@@ -7008,7 +7039,7 @@
     GLITCH_FIX_TIME, GLITCH_HOP, GLITCH_HP, GLITCH_IRON, GLITCH_SIZE, GLITCH_SOLID,
     GLITCH_SPOTS, GLITCH_STONE, glitchLookOn, GOLD_APPLE, GRAVITY, H, HARM_VOID, HEALTH_MAX,
     HURT_SAFE, inCone, isDoor, isHidden, isHiddenTnt, isLava, isLogged, isMob, isOpenDoor,
-    isSolid, isWire, JUMP_BUFFER, JUMP_V, KEY, LAMP, lapSpeed, LAVA_FALL, LAVA_RISE, LEVER,
+    isSolid, isWire, JUMP_BUFFER, JUMP_V, PLAIN_JUMP_V, PLAIN_JUMP_G, KEY, LAMP, lapSpeed, LAVA_FALL, LAVA_RISE, LEVER,
     LEVER_ON, LIFT, loadBag, loadPets, LOGGABLE, makeCritter, MEGA_BASE, MEGA_BLAST,
     MEGA_BOUNCE_V, MEGATITE_PAYS, MINI_DEFAULT, miniArenaGrid, MINIGAME, miniGroup, MOB_H,
     MOB_W, musicOf, nextToWater, NINE_LIVES, NINE_SAFE, NIP_JUMP, NIP_TIME, noteKey, overOf,
@@ -7206,7 +7237,7 @@
     }
     if (mode !== "normal") header.appendChild(el("span", "play-step mode-tag", MODE.name));
     // features with an admin switch (blockdash-features.js)
-    for (const id of ["miniJump", "crashGame", "fireworks"]) P[id] = window.BDFeatures.on(id);
+    for (const id of ["crashGame", "fireworks"]) P[id] = window.BDFeatures.on(id);
     const pauseBtn = el("button", "small pause-btn", "⏸ Pause");
     pauseBtn.title = "Pause (P or Esc)";
     const fullBtn = el("button", "small", "⛶");
@@ -7646,6 +7677,7 @@
       jumpBtn.disabled = false;
       S.knock = 0;
       S.thrown = 0;
+      S.soft = null; // the Soft spike that just threw you
       S.boss = null;
       if (S.inBoss) startBoss();
       if (hero === CAT_LOOK && petBase === "petCat" && window.BDMusic.playing === "meow") window.BDBadges.earn("cat");
@@ -8006,5 +8038,14 @@
   const asked = new URLSearchParams(location.search);
   if (!editMode && asked.has("gallery") && window.BDShare && window.BDShare.on()) menuTab = "shared";
   if (editMode && asked.has("sync")) requestAnimationFrame(() => root.querySelector(".sync-panel")?.scrollIntoView());
+  // blockdash.html?learn opens the "Learn to play" pack, while it's being made
+  // ?edit&learn=mine (this computer only) puts copies of its levels in My Levels
+  if (LOCAL && asked.get("learn") === "mine") {
+    const all = loadLevels(), fresh = window.BDLearn.filter((l) => !all.some((m) => m.name === l.name));
+    fresh.forEach((l) => all.push({ ...levelData(normalizeLevel(l)), sid: window.BDSync.newId() }));
+    if (fresh.length && saveLevels(all)) window.BDSync.changed();
+    history.replaceState(null, "", "?edit"); // so a refresh doesn't do it again
+    requestAnimationFrame(() => toast(fresh.length ? `Added ${fresh.map((l) => l.name).join(", ")} to My Levels` : "Already in My Levels"));
+  } else if (asked.has("learn") && window.BDLearn) requestAnimationFrame(() => playSeries(window.BDLearn, 0, 0, () => showMenu()));
   showMenu();
 })();

@@ -283,7 +283,9 @@ function replay(level, trace, opts = {}) {
   const { S } = player;
   const endTick = trace[trace.length - 1][0];
   let i = 0, state = "run";
-  const path = [];
+  const path = [], lands = []; // lands: where it came down after being in the air
+  const pathEvery = opts.pathEvery || 6;
+  let air = false, fell = 0, off = 0;
   for (let tick = 0; tick <= endTick; tick++) {
     while (i < trace.length && trace[i][0] === tick) {
       const what = trace[i][1];
@@ -299,11 +301,16 @@ function replay(level, trace, opts = {}) {
     if (S.state === "link") player.jumpDown(); // click the Glitchy link, as the search did
     player.step();
     if (S.state === "crash") clickReload(g.window);
-    if (opts.path && tick % 6 === 0) path.push([+S.player.x.toFixed(2), +S.player.y.toFixed(2), S.inBoss ? 1 : 0]);
+    // (holding jump, it lands and is off again in the same step: falling, then going up)
+    const again = air && tick - off > 13 && fell > 0 && S.player.vy < -5;
+    fell = S.player.vy;
+    if (!S.player.onGround && !again) { if (!air) off = tick; air = true; } // (13: just off an edge, you can still jump)
+    else if (air) { air = again; off = tick; if (opts.path && !S.inBoss) lands.push([+S.player.x.toFixed(2), +S.player.y.toFixed(2)]); }
+    if (opts.path && tick % pathEvery === 0) path.push([+S.player.x.toFixed(2), +S.player.y.toFixed(2), S.inBoss ? 1 : 0]);
     if (S.state === "win" || S.state === "dead") { state = S.state; break; }
     if (opts.stopAtBoss && S.inBoss) { state = "win"; break; }
   }
-  const out = { state: S.state === "win" ? "win" : state, x: S.player.x, y: S.player.y, inBoss: !!S.inBoss, path };
+  const out = { state: S.state === "win" ? "win" : state, x: S.player.x, y: S.player.y, inBoss: !!S.inBoss, path, lands };
   player.stop();
   return out;
 }

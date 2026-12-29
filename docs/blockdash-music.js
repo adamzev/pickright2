@@ -844,6 +844,7 @@
       hiss(t, 0.3, 1.6, "lowpass", 3200); hiss(t, 1, 1.4, "bandpass", 600); hiss(t, 2, 1.2, "lowpass", 900);
     },
     pop: (t) => { hiss(t, 0.04, 0.35, "bandpass", 900); hiss(t + 0.06, 0.4, 0.1, "highpass", 3500); }, // a firework, with a soft crackle after
+    boing: (t) => { tone(t, 45, 0, { wave: "triangle", gain: 0.5, decay: 0.3, slide: 69 }); tone(t + 0.1, 57, 0, { wave: "triangle", gain: 0.25, decay: 0.25, slide: 74 }); }, // a Soft spike springing back
     thud: (t) => { tone(t, 52, 0, { wave: "triangle", gain: 0.7, decay: 0.25, slide: 34 }); hiss(t, 0.2, 0.5, "lowpass", 1200); },
   };
 

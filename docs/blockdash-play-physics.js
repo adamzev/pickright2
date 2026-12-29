@@ -9,11 +9,11 @@ window.BDPlayPhysics = (S, P, BD) => {
   const BIG_FALL = 3; // blocks you fall before the Cool fall starts
   const SPACE_FLY_V = 6; // how fast you float up or down in Meteor dodge
   const {
-    AIR, baseOf, BG_CHANGE, COOL_FALL, NEW_AREA, BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
+    AIR, baseOf, BG_CHANGE, COOL_FALL, NEW_AREA, BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, SOFT_SPIKE, SOFT_UP, SOFT_BACK, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
     CAT_BED_BOUNCE, CAT_DOOR, CATNIP, CHEST, CHEST_OPEN, clamp, CLIMB_V, CLIMBABLE, COBWEB,
     COIN_VALUE, COYOTE, FISH, LAG, LAG_DEFAULT, CODE0, CRASH, dailyNote, DEEP_PORTAL, DOOR_REACH, EFFECT_TIME, ELEV_DOOR,
     ELEVATOR, FLIP, FLY_THRUST, FLY_UP_V, GLIDE_FALL, GLITCH_END, GLITCH_STONE, GOLD_APPLE,
-    GRAVITY, H, HARM_VOID, isDoor, isHiddenTnt, isLava, isSolid, JUMP_BUFFER, JUMP_V, KEY,
+    GRAVITY, H, HARM_VOID, isDoor, isHiddenTnt, isLava, isSolid, JUMP_BUFFER, JUMP_V, PLAIN_JUMP_V, PLAIN_JUMP_G, KEY,
     lapSpeed, LEVER, LEVER_ON, MEGA_BASE, MEGA_BLAST, MEGA_BOUNCE_V, MEGATITE_PAYS, MINIGAME,
     miniGroup, NINE_LIVES, NIP_JUMP, NIP_TIME, noteKey, PET_SOUND, PLAYER_H, PLAYER_W,
     POOF_AFTER, PUSH, SCRATCH_POST, SHOVE, SHOVE_DIST, SIFT_PORTAL, SINK_MAX, SPEED_BASE,
@@ -139,18 +139,18 @@ window.BDPlayPhysics = (S, P, BD) => {
   // Off a wall, but never the same side twice in a row before you land: you
   // bounce between walls, you can't climb up just one.
   const canWallJump = () => S.wallJump && S.wallT > 0 && !S.player.onGround && (S.wallSide || 1) !== S.lastWall;
-  // Mini jumps, like the dinosaur game (his dad's idea): let go of jump early and
-  // you only do a little hop. It always clears one block. Hold for a full jump.
-  // S.hop is the speed this jump should have now: if anything else has changed
-  // it (a slime, wings, a web), it isn't a plain jump any more and is left alone.
-  const HOP_MIN = 0.8, HOP_V = 8; // blocks you always go up first, then the most speed left
-  const cutHop = () => {
-    if (S.hop == null) return;
-    if (S.hop !== S.player.vy) S.hop = null;
-    else if (!S.holding && S.hopY - S.player.y >= HOP_MIN) {
-      S.player.vy = Math.max(S.player.vy, -HOP_V);
-      S.hop = null;
-    }
+  // A Soft spike throws you up and back the way you came, with no steering until
+  // you land. Jump is let go for you, so you land running, ready to press again.
+  const softThrow = (x, y) => {
+    const right = S.free && S.player.x + PLAYER_W / 2 > x + 0.5;
+    S.soft = { x, y, t: S.time, v: right ? -SOFT_BACK : SOFT_BACK };
+    S.thrown = 1.5;
+    S.player.vy = -SOFT_UP;
+    S.player.onGround = false;
+    S.coyote = S.buffer = 0;
+    S.holding = false;
+    window.BDMusic.sfx("boing");
+    sparkle(x + 0.5, y + 0.3, ["#ffe3ee", "#ffffff"]);
   };
   const doJump = () => {
     if (S.state !== "run" || S.stopT > 0 || S.thrown > 0) return;
@@ -175,9 +175,8 @@ window.BDPlayPhysics = (S, P, BD) => {
       S.wallT = 0;
       S.buffer = 0;
     } else if (S.player.onGround || S.coyote > 0) {
-      S.player.vy = -JUMP_V * (S.nipT > 0 ? NIP_JUMP : 1); // catnip: mega jumps
-      S.hop = P.miniJump ? S.player.vy : null;
-      S.hopY = S.player.y;
+      S.player.vy = -PLAIN_JUMP_V * (S.nipT > 0 ? NIP_JUMP : 1); // catnip: mega jumps
+      S.leap = S.player.vy;
       S.player.onGround = false;
       S.coyote = 0;
       S.buffer = 0;
@@ -304,8 +303,9 @@ window.BDPlayPhysics = (S, P, BD) => {
     else if (S.thrown > 0) { // the boss threw you off its head: no steering until you land
       S.thrown -= dt;
       if (S.player.onGround) S.thrown = 0;
-      else S.player.x -= THROW_SPEED * dt;
+      else S.player.x -= (S.soft ? S.soft.v : THROW_SPEED) * dt;
     } else if (!onElevator) S.player.x += dir * speed * dt;
+    if (!(S.thrown > 0)) S.soft = null;
     if (S.knock) {
       // the shove from stomping the boss, fading out over about half a second
       S.player.x += S.knock * dt;
@@ -346,7 +346,8 @@ window.BDPlayPhysics = (S, P, BD) => {
           S.wallT = WALL_GRACE;
           S.wallSide = 1;
           if (S.player.vy > WALL_SLIDE) S.player.vy = WALL_SLIDE;
-        } else if (!S.free) { die(); return; } // ran straight into a wall — only deadly when you can't stop yourself
+        } else if (!S.free && S.grid[hitRow][rightCol - 1] === SOFT_SPIKE) softThrow(rightCol - 1, hitRow); // a wall with a Soft spike on it is soft too
+        else if (!S.free) { die(); return; } // ran straight into a wall — only deadly when you can't stop yourself
       }
     }
     if (S.player.x < oldX) {
@@ -392,9 +393,11 @@ window.BDPlayPhysics = (S, P, BD) => {
       if (S.grid[row] && CLIMBABLE.includes(S.grid[row][S.climb])) S.player.vy = -CLIMB_V;
       else { S.climb = null; S.player.vy = -JUMP_V * 0.45; }
     } else {
-      cutHop();
-      S.player.vy += GRAVITY * dt;
-      if (S.hop != null) S.hop = S.player.vy;
+      // S.leap is the speed an ordinary jump should have now. If anything else has changed it
+      // (landing, a slime, wings), it isn't one any more, and the usual gravity is back.
+      const leap = S.leap != null && S.leap === S.player.vy;
+      S.player.vy += (leap ? PLAIN_JUMP_G : GRAVITY) * dt;
+      S.leap = leap ? S.player.vy : null;
     }
     if (S.flying && S.wingsOff != null && S.player.x >= S.wingsOff) {
       S.flying = false;
@@ -589,6 +592,12 @@ window.BDPlayPhysics = (S, P, BD) => {
       const [tx, ty] = S.tpSkip.split(",").map(Number);
       if (!(tx >= ix0 && tx <= ix1 && ty >= iy0 && ty <= iy1)) S.tpSkip = null;
     }
+    // A Soft spike set into the ground still pokes you if you just run over it: a
+    // one-block hole is too short to fall into. (Landing next to one is fine.)
+    if (!S.soft && !S.player.onGround && S.player.vy >= 0 && S.player.vy < 4) {
+      const ux = Math.floor(S.player.x + PLAYER_W / 2), feet = S.player.y + PLAYER_H, uy = Math.floor(feet + 0.02);
+      if (feet - uy < 0.14 && S.grid[uy] && S.grid[uy][ux] === SOFT_SPIKE) softThrow(ux, uy);
+    }
     if (P.touchEssence() || P.nearCode()) return;
     for (let y = iy0; y <= iy1; y++) {
       for (let x = ix0; x <= ix1; x++) {
@@ -598,6 +607,11 @@ window.BDPlayPhysics = (S, P, BD) => {
         if (ch === "8") { boom("megaboom"); return; }
         if (isHiddenTnt(ch)) { boom(); return; }
         if (ch === "A" || ch === CACTUS || ch === ICE_CRYSTAL) { die("poof"); return; }
+        if (ch === SOFT_SPIKE) {
+          if (S.soft && S.time - S.soft.t < 0.2) continue;
+          softThrow(x, y);
+          continue;
+        }
         if (ch === HARM_VOID) { die("delete"); return; }
         if (CLIMBABLE.includes(ch) && S.climb == null) { S.climb = x; S.rot = 0; }
         if (ch === WALL_JUMP) {

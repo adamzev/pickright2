@@ -373,6 +373,101 @@ window.BDPlayDraw = (S, P, BD) => {
     }
   };
 
+  // The kitty that cheers you on (his idea), in levels with `kitty`: the columns
+  // where it waits, just past each hard bit. Make it there and it hops, meows and
+  // sends up hearts, then runs ahead to the next one. Get thrown back KITTY_TIP times
+  // at the same bit and it tells you what to do there. Only looks: it can't be touched.
+  const KITTY_RUN = 14, KITTY_CHEER = 1.1, KITTY_TIP = 3; // blocks a second; seconds; misses
+  const HEART = [".#.#.", "#####", "#####", ".###.", "..#.."];
+  let kitty = null;
+  const drawKitty = () => {
+    const tips = level.kitty, sp = Art.SPRITES.petCat;
+    if (!tips || !sp || S.inBoss || S.mini || S.box || S.sift || S.zombie) return;
+    const spots = tips.map((k) => k.x), px = S.player.x, feet = S.spawn.y + 1;
+    const next = spots.findIndex((x) => x > px + 1);
+    // a new try, or back at a save point: wait at the first spot ahead of you
+    if (!kitty || S.runT < kitty.runT || kitty.x - px > 40) kitty = { i: next < 0 ? spots.length - 1 : next, lift: 0, cheer: 0, hearts: [], misses: 0, soft: 0, runT: 0, t: S.time };
+    const k = kitty, dt = clamp(S.time - k.t, 0, 0.05);
+    k.t = S.time;
+    k.runT = S.runT;
+    // plain flat ground under it, and nothing in the way
+    const clear = (x) => {
+      for (let c = Math.floor(x - 0.2); c <= Math.floor(x + 1.2); c++) {
+        if (S.grid[feet] && (!isSolid(S.grid[feet][c]) || S.grid[feet - 1][c] !== AIR)) return false;
+      }
+      return true;
+    };
+    // it waits where you can see it: at its spot, or on the last safe ground in view
+    const edge = S.camX + canvas.width / TS;
+    let wait = Math.min(spots[k.i], edge - 3);
+    for (let n = 0; n < 40 && !clear(wait); n++) wait -= 0.25;
+    if (k.x === undefined) k.x = wait;
+    // thrown back? It stays where it is, unless that leaves it off the screen
+    if (wait < k.x && (S.soft || k.x < edge - 1)) wait = k.x;
+    if (S.soft && S.soft.t !== k.soft) { k.soft = S.soft.t; k.misses++; }
+    const there = k.x >= spots[k.i];
+    if (k.leap) {
+      // over a hole or a spike in one jump, always down onto safe ground
+      const l = k.leap;
+      l.t = Math.min(1, l.t + dt / l.time);
+      k.x = l.from + (l.to - l.from) * l.t;
+      k.lift = 4 * l.high * l.t * (1 - l.t);
+      if (l.t === 1) { k.leap = null; k.lift = 0; }
+    } else if (k.cheer > 0) {
+      k.cheer = Math.max(0, k.cheer - dt);
+      if (!k.cheer && k.i < spots.length - 1) k.i++;
+    } else if (there && !k.done && px > spots[k.i] - 2.5 && !S.soft && S.state !== "dead") {
+      k.cheer = KITTY_CHEER;
+      k.misses = 0;
+      k.done = k.i === spots.length - 1; // the last one stays by the portal
+      for (let n = 0; n < 4; n++) k.hearts.push({ x: k.x + (n - 1.5) * 0.45, t: -n * 0.12 });
+      window.BDMusic.sfx("cat");
+    } else if (wait !== k.x) {
+      const x = k.x + clamp(wait - k.x, -KITTY_RUN * dt, KITTY_RUN * dt);
+      if (clear(x) || !clear(k.x)) k.x = x;
+      else {
+        // something's in the way: leap to the first safe ground past it
+        const dir = Math.sign(wait - k.x);
+        let to = x;
+        while (!clear(to) && Math.abs(to - k.x) < 12) to += dir * 0.25;
+        k.leap = { from: k.x, to, t: 0, time: Math.max(0.18, Math.abs(to - k.x) / 20), high: 1.8 };
+      }
+    }
+    const hop = calm() ? 0 : k.cheer > 0 ? Math.abs(Math.sin((KITTY_CHEER - k.cheer) * 8.6)) * 0.9 : there ? Math.max(0, Math.sin(S.time * 5)) * 0.18 : 0;
+    const h = TS * 0.8, w = (h * sp.width) / sp.height;
+    ctx.save();
+    ctx.translate((k.x + 0.5 - S.camX) * TS, (feet - k.lift - hop) * TS);
+    if (there && px < k.x) ctx.scale(-1, 1); // looks back at you while it waits
+    Art.drawCrisp(ctx, sp, -w / 2, -h, w, h);
+    ctx.restore();
+    const u = Math.max(2, Math.round(TS / 14));
+    k.hearts = k.hearts.filter((o) => (o.t += dt) < 1.1);
+    for (const o of k.hearts) {
+      if (o.t < 0) continue;
+      ctx.globalAlpha = clamp((1.1 - o.t) * 2.5, 0, 1);
+      ctx.fillStyle = "#ff5a8a";
+      const x = Math.round((o.x + 0.5 - S.camX) * TS), y = Math.round((feet - 1.2 - o.t * 1.6) * TS);
+      HEART.forEach((row, j) => [...row].forEach((c, i) => { if (c === "#") ctx.fillRect(x + (i - 2.5) * u, y + j * u, u, u); }));
+    }
+    ctx.globalAlpha = 1;
+    const tip = k.misses >= KITTY_TIP && !k.cheer && (touch ? tips[k.i].touch : tips[k.i].tip);
+    if (tip && S.state === "run") {
+      ctx.save();
+      ctx.font = '16px "Press Start 2P", ui-monospace, monospace';
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      const tw = Math.ceil(ctx.measureText(tip).width) + 28, cx = (k.x + 0.5 - S.camX) * TS;
+      const x = Math.round(clamp(cx - tw / 2, 8, canvas.width - tw - 8)), y = Math.round((feet - 3.1) * TS);
+      ctx.fillStyle = "#1b1b22"; ctx.fillRect(x - 4, y - 4, tw + 8, 48);
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(x, y, tw, 40);
+      const tail = Math.round(clamp(cx, x + 14, x + tw - 14)); // a blocky tail pointing at the kitty
+      ctx.fillStyle = "#1b1b22"; ctx.fillRect(tail - 12, y + 40, 24, 8); ctx.fillRect(tail - 8, y + 44, 16, 12);
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(tail - 8, y + 38, 16, 6); ctx.fillRect(tail - 4, y + 42, 8, 10);
+      ctx.fillStyle = "#1b1b22"; ctx.fillText(tip, x + 14, y + 21);
+      ctx.restore();
+    }
+  };
+
   // The pet runs where you were a moment ago, so it jumps when you jump.
   const drawPet = () => {
     const sp = pet && Art.SPRITES[pet];
@@ -918,6 +1013,14 @@ window.BDPlayDraw = (S, P, BD) => {
             // turned to face the way it pushes
             const dir = ch === BD.PISTON ? window.BDPistons.dirOf(P.notes || {}, x, y) : window.BDPistons.headDir(S.grid, P.notes || {}, x, y, BD.PISTON);
             window.BDPistons.drawTurned(ctx, dir, (x - S.camX) * TS, y * TS, TS, (px, py) => drawTile(ctx, key, px, py, TS, S.time, false));
+          } else if (S.soft && S.soft.x === x && S.soft.y === y) {
+            // a Soft spike that just threw you: squished flat, then springing back up
+            const k = S.time - S.soft.t, tall = calm() ? 0.6 : k < 0.08 ? 0.35 : 1 + 0.35 * Math.sin(k * 30) * Math.max(0, 1 - k * 2.5);
+            ctx.save();
+            ctx.translate((x - S.camX) * TS, (y + 1) * TS);
+            ctx.scale(1, tall);
+            drawTile(ctx, key, 0, -TS, TS, S.time, false);
+            ctx.restore();
           } else {
             drawTile(ctx, key, (x - S.camX) * TS, y * TS, TS, S.time,
               y > 0 && isSolid(S.grid[y - 1][x]));
@@ -1084,6 +1187,7 @@ window.BDPlayDraw = (S, P, BD) => {
     }
     if (!P.bare) { // (bare: a photo of just the level, without you and your pet)
       drawGhost();
+      drawKitty();
       drawTrail();
       drawPet();
     }
@@ -1283,8 +1387,8 @@ window.BDPlayDraw = (S, P, BD) => {
     const under = canvas.height * 0.42 + (lines.length / 2) * size * 1.5 + 52;
     // the keys to tell about: one line for the ones you press, one each for the ones you hold
     const tell = newKeys.filter((k) => !S.creative || k.id === "jump"), press = tell.filter((k) => !k.hold);
-    const rows = [...(press.length ? [{ does: press.map((k) => k.does).join(" OR ") }] : []), ...tell.filter((k) => k.hold)];
-    rows.forEach((r, i) => drawPress(W / 2, under + i * 66, r.does, r.hold));
+    const rows = level.tell ? level.tell : [...(press.length ? [{ does: press.map((k) => k.does).join(" OR ") }] : []), ...tell.filter((k) => k.hold)];
+    rows.forEach((r, i) => drawPress(W / 2, under + i * 66, r.does, r.hold, r.key));
     told(tell);
     ctx.restore();
   };
@@ -1317,8 +1421,8 @@ window.BDPlayDraw = (S, P, BD) => {
   const HAND = ["...##......", "...##......", "...##......", "...####....", "...######..", ".#.#######.",
     ".#########.", "..########.", "..########.", "...######..", "...######.."];
   // The Space key (or the hand) and "to jump", say. cx, y: its middle
-  const drawPress = (cx, y, what, hold) => {
-    const words = (touch ? (hold ? "HOLD TO " : "TAP TO ") : "TO ") + what, key = hold ? "HOLD SPACE" : "SPACE", u = 4, gap = 16;
+  const drawPress = (cx, y, what, hold, keyWords) => {
+    const words = (touch ? (hold ? "HOLD TO " : "TAP TO ") : "TO ") + what, key = keyWords || (hold ? "HOLD SPACE" : "SPACE"), u = 4, gap = 16;
     ctx.font = '20px "Press Start 2P", ui-monospace, monospace';
     ctx.textBaseline = "middle";
     const keyW = Math.ceil(ctx.measureText(key).width) + 36, picW = touch ? HAND[0].length * u : keyW;
