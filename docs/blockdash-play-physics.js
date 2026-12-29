@@ -701,6 +701,7 @@ window.BDPlayPhysics = (S, P, BD) => {
         if (ch === CAT_FRIEND) { // it follows you from here (blockdash-catfriend.js)
           S.grid[y][x] = AIR;
           S.catTalk = S.notes[noteKey(x, y)] || "Meow!";
+          window.BDCatFriend.meet();
           window.BDMusic.sfx("cat");
           continue;
         }
@@ -879,7 +880,7 @@ window.BDPlayPhysics = (S, P, BD) => {
     const cols = VIEW_COLS / S.zoom, rows = H / S.zoom; // zoom: further back in the Tiny arena
     S.camX = clamp(S.player.x - cols * 0.32, 0, Math.max(0, S.width - cols));
     // a boss arena is narrower than a sideways phone: it goes to the right, so ◀ ▶ are beside it and not on top of you
-    if (S.width < cols && window.BDPhone?.sideways()) S.camX = S.width - cols;
+    if (S.width < cols && window.BDPhone?.sideways()) S.camX = (S.width - cols) * (window.BDControls.scheme === "buttons" ? 1 : 0.5); // (no buttons: in the middle)
     // In a level taller than the screen, the screen follows you up and down,
     // keeping you at least 3 blocks from its top and 4 from its bottom.
     if (S.grid.length > H) {

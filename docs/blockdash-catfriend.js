@@ -199,5 +199,10 @@ window.BDCatFriend = (() => {
     requestAnimationFrame(frame);
   };
 
-  return { forPlay, bye, form, clean };
+  // Have you ever met it? If not, it doesn't say bye at the end (his rule)
+  const MET = "blockdash_cat_met_v1";
+  const meet = () => { try { localStorage.setItem(MET, "1"); } catch (e) { /* not saved */ } };
+  const met = () => { try { return !!localStorage.getItem(MET); } catch (e) { return false; } };
+
+  return { forPlay, bye, form, clean, meet, met };
 })();

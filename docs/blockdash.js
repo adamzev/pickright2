@@ -3793,8 +3793,9 @@
   const worldEnding = (done, bg) => {
     const first = window.BDCapes.win(), cape = window.BDCapes.worn(), hero = pickedHero() || "player";
     try { localStorage.setItem(WORLDS_KEY, JSON.stringify([...new Set([...worldsDone(), "all"])])); } catch (e) { /* not saved */ }
-    window.BDCatFriend.bye({ Art, look: CAT_MOB, step: "catWalk2", bg: bg || "overworld", hero }, () =>
-      window.BDWorldEnd.play({ Art, look: hero, ground: theWorld().ground(), land: "main", first, cape: cape && cape.key }, done));
+    const movie = () => window.BDWorldEnd.play({ Art, look: hero, ground: theWorld().ground(), land: "main", first, cape: cape && cape.key }, done);
+    if (!window.BDCatFriend.met()) { movie(); return; } // it only says bye if you've met it (his rule)
+    window.BDCatFriend.bye({ Art, look: CAT_MOB, step: "catWalk2", bg: bg || "overworld", hero }, movie);
   };
   const theWorld = () => {
     world = world || window.BDWorld({ Art, el, levelCard, levelPic, loadLevels: () => window.BDSync.withIds(), playSeries, showTab, stack, spriteThumb, toast, toWorlds: () => showTab("world"),
@@ -7511,6 +7512,7 @@
       S.runStep++;
       S.lifeStep++;
       P.friend?.step();
+      P.controls?.step();
       if (S.state === "run" && !S.warp) {
         trail.push(S.player.x, S.player.y);
         if (trail.length > PET_LAG * 2) trail.splice(0, 2);
@@ -7873,6 +7875,7 @@
     // switched to another window: it won't hear the keys come up
     const letGo = () => { jumpPointer = null; S.holding = S.moveL = S.moveR = false; };
     const stopHolds = () => {
+      P.controls?.stop();
       window.removeEventListener("pointerup", release);
       window.removeEventListener("pointercancel", release);
       window.removeEventListener("blur", letGo);
@@ -7979,8 +7982,13 @@
       }
       if (clickedDoor(e)) return;
       if (S.creative && e.currentTarget === canvas && P.placeBlock(e)) return; // Creative: a click places a block
+      if (P.controls?.down(e)) return; // it steers (blockdash-controls.js)
       if (!pressJump()) S.holding = true;
     };
+    // other ways to steer, for trying out: ?tilt, ?stick or ?follow
+    P.controls = offPage || S.creative ? null : window.BDControls.forPlay(S, { canvas, padRow, stage, toast,
+      jump: () => { if (S.state === "run" && !paused && !pressJump()) { S.holding = true; setTimeout(() => { if (jumpPointer === null) S.holding = false; }, 90); } },
+      atX: (e) => { const at = P.tapAt(e); return at ? S.camX + at.x / TS / S.zoom - S.player.x - PLAYER_W / 2 : 0; } });
     // ◀ ▶: a finger can slide from one to the other without letting go
     const steering = new Map(); // each finger, and the button it's on
     const steer = () => { const on = [...steering.values()]; S.moveL = on.includes(leftBtn); S.moveR = on.includes(rightBtn); };

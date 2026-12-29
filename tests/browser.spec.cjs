@@ -841,6 +841,7 @@ test('The end of the world: beating the last level of all makes the cat say bye,
   await page.goto(home)
   await page.evaluate(() => {
     window.BD_NO_TITLE = true
+    BDCatFriend.meet() // it only says bye if you've met it
     const old = { nether: 'in to the nether', glitch: 'glich', 'mooshroom-glitch': 'moshroom glich', 'technology-temple': 'tecnolegy Temple', 'secret-reveld': 'secret reveld' }
     // everything but the tower and level 1
     localStorage.blockdash_best_v1 = JSON.stringify(Object.fromEntries(BDGame.builtinLevels().filter((l, i) => l.statId !== 'the-tower' && i).map((l) => ['b:' + (old[l.statId] || l.name), 1])))
@@ -949,10 +950,10 @@ test('The cat friend follows you only once you touch its block, and you can talk
 })
 
 // ---- on a phone held sideways ----
-const phone = async (browser) => {
+const phone = async (browser, asked = '') => {
   const context = await browser.newContext({ viewport: { width: 844, height: 390 }, screen: { width: 844, height: 390 }, isMobile: true, hasTouch: true })
   const page = await context.newPage()
-  await page.goto(home)
+  await page.goto(home + asked)
   await page.evaluate(() => {
     window.BD_NO_TITLE = true
     const physics = window.BDPlayPhysics, games = []
@@ -1002,6 +1003,38 @@ test('Phone: in the boss fight ◀ ▶ are beside the arena, and a finger can sl
   await touch('touchEnd')
   expect(await going()).toEqual([false, false])
   await page.context().close()
+})
+
+test('Other ways to steer: ?tilt, ?stick and ?follow', async ({ browser }) => {
+  for (const way of ['tilt', 'stick', 'follow']) {
+    const page = await phone(browser, '?' + way)
+    await page.evaluate(async () => { await start(4); testGame.s.introSeen = true; testGame.p.enterBoss(0, 0); testGame.s.player.x = 10 })
+    await page.waitForTimeout(200)
+    await expect(page.locator('.move-btn').first()).toBeHidden()
+    const cdp = await page.context().newCDPSession(page)
+    const touch = (type, x, y = 300) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y }] : [] })
+    const tilt = (beta) => page.evaluate((beta) => { Object.defineProperty(screen.orientation, 'angle', { value: 90, configurable: true }); window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta, gamma: 0 })) }, beta)
+    const going = () => page.evaluate(() => [testGame.s.moveL, testGame.s.moveR])
+    const goes = (want) => expect.poll(going, way).toEqual(want)
+    if (way === 'tilt') {
+      await tilt(15); await goes([false, true])
+      await tilt(5); await page.waitForTimeout(80); await goes([false, true]) // still going, until it's nearly level
+      await tilt(-15); await goes([true, false])
+      await tilt(1); await goes([false, false])
+    } else if (way === 'stick') {
+      await touch('touchStart', 200); await touch('touchMove', 240); await goes([false, true])
+      await touch('touchMove', 190); await goes([true, false])
+      await touch('touchEnd'); await goes([false, false])
+    } else {
+      await touch('touchStart', 800); await goes([false, true])
+      await touch('touchMove', 60); await goes([true, false])
+      await touch('touchEnd'); await goes([false, false])
+    }
+    await page.evaluate(() => { testGame.s.hp = 4; window.jumped = false; const t = setInterval(() => { if (testGame.s.player.vy < -5) { window.jumped = true; clearInterval(t) } }, 5) })
+    await touch('touchStart', 700); await page.waitForTimeout(60); await touch('touchEnd') // a quick tap on the right jumps in all of them
+    await expect.poll(() => page.evaluate(() => window.jumped), way).toBe(true)
+    await page.context().close()
+  }
 })
 
 test('Phone: Cool cat Creative has a Fly button, and nothing covers the player or another button', async ({ browser }) => {
