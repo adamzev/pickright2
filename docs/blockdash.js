@@ -1968,6 +1968,15 @@
   const arenaBgOf = (o) =>
     (window.BDArt.BACKGROUNDS.some((b) => b.key === o.arenaBg) ? o.arenaBg : bgOf(o));
 
+  // The "Learn to play" levels' extras (blockdash-learn.js): the kitty that
+  // cheers you on, with its tips, and the keys on the title screen
+  const words = (v) => String(v == null ? "" : v).slice(0, 60);
+  const cleanKitty = (v) => (Array.isArray(v) ? v : []).filter((k) => k && Number.isInteger(k.x) && k.x >= 0).slice(0, 30)
+    .map((k) => ({ x: k.x, ...(k.tip ? { tip: words(k.tip), touch: words(k.touch || k.tip) } : {}) }));
+  const cleanTell = (v) => (Array.isArray(v) ? v : []).filter((t) => t && t.does).slice(0, 3)
+    .map((t) => ({ does: words(t.does), ...(t.hold ? { hold: true } : {}), ...(t.key ? { key: words(t.key) } : {}) }));
+  const learnBits = (o) => ({ ...(o && cleanKitty(o.kitty).length ? { kitty: cleanKitty(o.kitty) } : {}), ...(o && cleanTell(o.tell).length ? { tell: cleanTell(o.tell) } : {}) });
+
   const levelData = (l) => {
     const o = bgOf(l) === "overworld" ? { name: l.name, rows: l.rows } : { name: l.name, bg: l.bg, rows: l.rows };
     if (STAT_ID.test(l.statId || "")) o.statId = l.statId;
@@ -1987,6 +1996,7 @@
     if (cleanSong(l.song)) o.song = cleanSong(l.song);
     if (cleanEmoji(l.emoji)) o.emoji = cleanEmoji(l.emoji);
     if (cleanNum(l.num)) o.num = cleanNum(l.num);
+    Object.assign(o, learnBits(l));
     return o;
   };
 
@@ -2013,6 +2023,7 @@
       ...(cleanSong(o.song) ? { song: cleanSong(o.song) } : {}),
       ...(cleanEmoji(o.emoji) ? { emoji: cleanEmoji(o.emoji) } : {}),
       ...(cleanNum(o.num) ? { num: cleanNum(o.num) } : {}),
+      ...learnBits(o),
       notes: cleanNotes(clean, o.notes, places),
       ...places,
       ...(crashBgOf(o) !== "end" ? { crashBg: o.crashBg } : {}),
@@ -2134,7 +2145,7 @@
   // ---------- share codes ----------
 
   const encodeLevel = (lvl) => {
-    const json = JSON.stringify({ n: lvl.name, r: lvl.rows, b: bgOf(lvl), x: cleanNotes(lvl.rows, lvl.notes, lvl), ...Object.fromEntries(PLACES.map((p) => [p.share, lvl[p.field]])), ab: lvl.arenaBg, cb: lvl.crashBg, k: lvl.back, fg: lvl.front, tc: lvl.tinyCracks, tg: lvl.tinyGems, tm: lvl.tinyMinis, h: lvl.hero, m: musicOf(lvl) || undefined, sg: cleanSong(lvl.song) || undefined, em: cleanEmoji(lvl.emoji) || undefined, nm: cleanNum(lvl.num) || undefined });
+    const json = JSON.stringify({ kt: learnBits(lvl).kitty, tl: learnBits(lvl).tell, n: lvl.name, r: lvl.rows, b: bgOf(lvl), x: cleanNotes(lvl.rows, lvl.notes, lvl), ...Object.fromEntries(PLACES.map((p) => [p.share, lvl[p.field]])), ab: lvl.arenaBg, cb: lvl.crashBg, k: lvl.back, fg: lvl.front, tc: lvl.tinyCracks, tg: lvl.tinyGems, tm: lvl.tinyMinis, h: lvl.hero, m: musicOf(lvl) || undefined, sg: cleanSong(lvl.song) || undefined, em: cleanEmoji(lvl.emoji) || undefined, nm: cleanNum(lvl.num) || undefined });
     const bytes = new TextEncoder().encode(json);
     let s = "";
     for (const b of bytes) s += String.fromCharCode(b);
@@ -2146,7 +2157,7 @@
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
     const o = JSON.parse(new TextDecoder().decode(bytes));
     if (!o || !Array.isArray(o.r) || !o.r.length) throw new Error("bad code");
-    return { name: String(o.n || "Imported level"), rows: o.r.map(String), bg: o.b, notes: o.x, ...Object.fromEntries(PLACES.map((p) => [p.field, o[p.share]])), arenaBg: o.ab, crashBg: o.cb, back: o.k, front: o.fg, tinyCracks: o.tc, tinyGems: o.tg, tinyMinis: o.tm, hero: o.h, music: o.m, song: o.sg, emoji: o.em, num: o.nm };
+    return { ...learnBits({ kitty: o.kt, tell: o.tl }), name: String(o.n || "Imported level"), rows: o.r.map(String), bg: o.b, notes: o.x, ...Object.fromEntries(PLACES.map((p) => [p.field, o[p.share]])), arenaBg: o.ab, crashBg: o.cb, back: o.k, front: o.fg, tinyCracks: o.tc, tinyGems: o.tg, tinyMinis: o.tm, hero: o.h, music: o.m, song: o.sg, emoji: o.em, num: o.nm };
   };
 
   // Art codes are much bigger than level codes, so each drawing is stored as
@@ -5132,8 +5143,9 @@
       syncLayers();
       const all = loadLevels();
       const lvl = levelData({ name: (name || "").trim() || "Untitled", rows: gridToRows(levelG()), bg, notes: allNotes(),
-        ...placeRows(), arenaBg, crashBg, back: backRows(), front: frontRows(), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num });
+        ...placeRows(), arenaBg, crashBg, back: backRows(), front: frontRows(), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num, ...learnBits(existing) });
       syncPlaceTabs();
+      robotLine?.changed();
       if (!sid) { sid = window.BDSync.newId(); window.BDSync.editing(sid); window.BDUsage?.newLevel(sid, !!existing); }
       lvl.sid = sid;
       hist.saved = lvl;
@@ -5160,12 +5172,16 @@
     };
     saveStroke = saveNow;
     nameInput.oninput = () => { name = nameInput.value; autosave(); };
+    let robotLine = null; // 🤖 Robot (blockdash-robotline.js): set up under the level
+    const testLevel = () => {
+      const places = placeRows();
+      return { ...(sid ? { sid } : {}), name: (nameInput.value || "Untitled").trim(), rows: gridToRows(levelG()), bg,
+        notes: cleanNotes(levelG(), allNotes(), places), ...places, arenaBg, crashBg,
+        back: (syncLayers(), backRows()), front: frontRows(), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num, ...learnBits(existing) };
+    };
     const testBtn = el("button", "", "▶ Test");
     testBtn.onclick = () => {
-      const places = placeRows();
-      const lvl = { ...(sid ? { sid } : {}), name: (nameInput.value || "Untitled").trim(), rows: gridToRows(levelG()), bg,
-        notes: cleanNotes(levelG(), allNotes(), places), ...places, arenaBg, crashBg,
-        back: (syncLayers(), backRows()), front: frontRows(), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num };
+      const lvl = testLevel();
       // beating it offers 🌍 Share it (blockdash-play-life.js): the saved level, then back here
       if (window.BDShare && window.BDShare.on()) {
         lvl.onShare = () => { autosave(); window.BDShare.showShare(savedLevel(sid), () => showEditor(savedLevel(sid), sid)); };
@@ -6033,6 +6049,11 @@
     const ctx = canvas.getContext("2d");
     wrap.appendChild(canvas);
     gridPanel.append(wrap, dialogRow);
+    if (LOCAL) {
+      robotLine = window.BDRobotLine.attach({ level: testLevel, mode: () => testMode, rows: () => gridToRows(levelG()) });
+      testPick.insertAdjacentElement("afterend", robotLine.button);
+      gridPanel.insertBefore(robotLine.line, wrap);
+    }
     // rune mode here too: C O O L C A T, typed anywhere but a text box.
     // While it's on, the Dialog block's words come out in runes.
     const runeMode = makeRuneMode();
@@ -6820,6 +6841,7 @@
           ctx.restore();
         }
       }
+      if (editing === "level") robotLine?.draw(ctx, TS);
       if (editing === "back") fadedLevel();
       if (editing === "level") { // see-through here, so you can still see your level behind it
         ctx.save();
@@ -8016,6 +8038,13 @@
   if (!editMode && asked.has("gallery") && window.BDShare && window.BDShare.on()) menuTab = "shared";
   if (editMode && asked.has("sync")) requestAnimationFrame(() => root.querySelector(".sync-panel")?.scrollIntoView());
   // blockdash.html?learn opens the "Learn to play" pack, while it's being made
-  if (asked.has("learn") && window.BDLearn) requestAnimationFrame(() => playSeries(window.BDLearn, 0, 0, () => showMenu()));
+  // ?edit&learn=mine (this computer only) puts copies of its levels in My Levels
+  if (LOCAL && asked.get("learn") === "mine") {
+    const all = loadLevels(), fresh = window.BDLearn.filter((l) => !all.some((m) => m.name === l.name));
+    fresh.forEach((l) => all.push({ ...levelData(normalizeLevel(l)), sid: window.BDSync.newId() }));
+    if (fresh.length && saveLevels(all)) window.BDSync.changed();
+    history.replaceState(null, "", "?edit"); // so a refresh doesn't do it again
+    requestAnimationFrame(() => toast(fresh.length ? `Added ${fresh.map((l) => l.name).join(", ")} to My Levels` : "Already in My Levels"));
+  } else if (asked.has("learn") && window.BDLearn) requestAnimationFrame(() => playSeries(window.BDLearn, 0, 0, () => showMenu()));
   showMenu();
 })();
