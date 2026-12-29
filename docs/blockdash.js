@@ -1983,6 +1983,11 @@
     .map((t) => ({ does: words(t.does), ...(t.hold ? { hold: true } : {}), ...(t.key ? { key: words(t.key) } : {}) }));
   const learnBits = (o) => ({ ...(o && cleanKitty(o.kitty).length ? { kitty: cleanKitty(o.kitty) } : {}), ...(o && cleanTell(o.tell).length ? { tell: cleanTell(o.tell) } : {}) });
 
+  // How a level looks when you win it (his idea): "dark" goes dark and flickers, like a
+  // light about to break. "" is the usual Level Complete
+  const FINISHES = [["", "Normal"], ["dark", "Dark flicker"]];
+  const cleanFinish = (v) => (v && FINISHES.some(([k]) => k === v) ? v : "");
+
   const levelData = (l) => {
     const o = bgOf(l) === "overworld" ? { name: l.name, rows: l.rows } : { name: l.name, bg: l.bg, rows: l.rows };
     if (STAT_ID.test(l.statId || "")) o.statId = l.statId;
@@ -2002,6 +2007,7 @@
     if (cleanSong(l.song)) o.song = cleanSong(l.song);
     if (cleanEmoji(l.emoji)) o.emoji = cleanEmoji(l.emoji);
     if (cleanNum(l.num)) o.num = cleanNum(l.num);
+    if (cleanFinish(l.finish)) o.finish = l.finish;
     Object.assign(o, learnBits(l));
     return o;
   };
@@ -2029,6 +2035,7 @@
       ...(cleanSong(o.song) ? { song: cleanSong(o.song) } : {}),
       ...(cleanEmoji(o.emoji) ? { emoji: cleanEmoji(o.emoji) } : {}),
       ...(cleanNum(o.num) ? { num: cleanNum(o.num) } : {}),
+      ...(cleanFinish(o.finish) ? { finish: o.finish } : {}),
       ...learnBits(o),
       notes: cleanNotes(clean, o.notes, places),
       ...places,
@@ -2152,7 +2159,7 @@
   // ---------- share codes ----------
 
   const encodeLevel = (lvl) => {
-    const json = JSON.stringify({ kt: learnBits(lvl).kitty, tl: learnBits(lvl).tell, n: lvl.name, r: lvl.rows, b: bgOf(lvl), x: cleanNotes(lvl.rows, lvl.notes, lvl), ...Object.fromEntries(PLACES.map((p) => [p.share, lvl[p.field]])), ab: lvl.arenaBg, cb: lvl.crashBg, k: lvl.back, fg: lvl.front, tc: lvl.tinyCracks, tg: lvl.tinyGems, tm: lvl.tinyMinis, h: lvl.hero, m: musicOf(lvl) || undefined, sg: cleanSong(lvl.song) || undefined, em: cleanEmoji(lvl.emoji) || undefined, nm: cleanNum(lvl.num) || undefined });
+    const json = JSON.stringify({ kt: learnBits(lvl).kitty, tl: learnBits(lvl).tell, n: lvl.name, r: lvl.rows, b: bgOf(lvl), x: cleanNotes(lvl.rows, lvl.notes, lvl), ...Object.fromEntries(PLACES.map((p) => [p.share, lvl[p.field]])), ab: lvl.arenaBg, cb: lvl.crashBg, k: lvl.back, fg: lvl.front, tc: lvl.tinyCracks, tg: lvl.tinyGems, tm: lvl.tinyMinis, h: lvl.hero, m: musicOf(lvl) || undefined, sg: cleanSong(lvl.song) || undefined, em: cleanEmoji(lvl.emoji) || undefined, nm: cleanNum(lvl.num) || undefined, fn: cleanFinish(lvl.finish) || undefined });
     const bytes = new TextEncoder().encode(json);
     let s = "";
     for (const b of bytes) s += String.fromCharCode(b);
@@ -2164,7 +2171,7 @@
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
     const o = JSON.parse(new TextDecoder().decode(bytes));
     if (!o || !Array.isArray(o.r) || !o.r.length) throw new Error("bad code");
-    return { ...learnBits({ kitty: o.kt, tell: o.tl }), name: String(o.n || "Imported level"), rows: o.r.map(String), bg: o.b, notes: o.x, ...Object.fromEntries(PLACES.map((p) => [p.field, o[p.share]])), arenaBg: o.ab, crashBg: o.cb, back: o.k, front: o.fg, tinyCracks: o.tc, tinyGems: o.tg, tinyMinis: o.tm, hero: o.h, music: o.m, song: o.sg, emoji: o.em, num: o.nm };
+    return { ...learnBits({ kitty: o.kt, tell: o.tl }), name: String(o.n || "Imported level"), rows: o.r.map(String), bg: o.b, notes: o.x, ...Object.fromEntries(PLACES.map((p) => [p.field, o[p.share]])), arenaBg: o.ab, crashBg: o.cb, back: o.k, front: o.fg, tinyCracks: o.tc, tinyGems: o.tg, tinyMinis: o.tm, hero: o.h, music: o.m, song: o.sg, emoji: o.em, num: o.nm, finish: o.fn };
   };
 
   // Art codes are much bigger than level codes, so each drawing is stored as
@@ -4111,7 +4118,7 @@
         const play = el("button", "green small", i ? "▶ Play" : "▶ Start");
         play.onclick = () => playSeries(builtin, i, 0, () => showMenu());
         const copy = el("button", "small", "✏ Copy & edit");
-        copy.onclick = () => { showEditor({ name: lvl.name + " copy", rows: lvl.rows, bg: lvl.bg, notes: lvl.notes, hero: lvl.hero, music: lvl.music, song: lvl.song, emoji: lvl.emoji, num: lvl.num, ...placesData(lvl) }, null); };
+        copy.onclick = () => { showEditor({ name: lvl.name + " copy", rows: lvl.rows, bg: lvl.bg, notes: lvl.notes, hero: lvl.hero, music: lvl.music, song: lvl.song, emoji: lvl.emoji, num: lvl.num, finish: lvl.finish, ...placesData(lvl) }, null); };
         const shut = groupLocked(builtin, i);
         const card = levelCard(lvl, shut ? [lockedLabel()] : [play, copy], i + 1);
         if (shut) lockCard(card);
@@ -5061,7 +5068,7 @@
   const levelHistories = new Map();
   const levelBlocks = (l) => {
     try {
-      const { name, num, statId, hero, music, song, emoji, bg, arenaBg, crashBg, ...rest } = normalizeLevel(l, "");
+      const { name, num, finish, statId, hero, music, song, emoji, bg, arenaBg, crashBg, ...rest } = normalizeLevel(l, "");
       return JSON.stringify(rest, (k, v) => (v && typeof v === "object" && !Array.isArray(v)
         ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
     } catch (e) { return null; }
@@ -5100,6 +5107,7 @@
     let music = musicOf(existing);
     let emoji = cleanEmoji(existing && existing.emoji);
     let num = cleanNum(existing && existing.num);
+    let finish = cleanFinish(existing && existing.finish);
     let song = cleanSong(existing && existing.song); // made in the Music Maker
     window.BDMusic.custom(song);
     window.BDMusic.level(music); // so you hear the level's song while building it
@@ -5170,7 +5178,7 @@
       syncLayers();
       const all = loadLevels();
       const lvl = levelData({ name: (name || "").trim() || "Untitled", rows: gridToRows(levelG()), bg, notes: allNotes(),
-        ...placeRows(), arenaBg, crashBg, back: backRows(), front: frontRows(), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num, ...learnBits(existing) });
+        ...placeRows(), arenaBg, crashBg, back: backRows(), front: frontRows(), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num, finish, ...learnBits(existing) });
       syncPlaceTabs();
       robotLine?.changed();
       if (!sid) { sid = window.BDSync.newId(); window.BDSync.editing(sid); window.BDUsage?.newLevel(sid, !!existing); }
@@ -5204,7 +5212,7 @@
       const places = placeRows();
       return { ...(sid ? { sid } : {}), name: (nameInput.value || "Untitled").trim(), rows: gridToRows(levelG()), bg,
         notes: cleanNotes(levelG(), allNotes(), places), ...places, arenaBg, crashBg,
-        back: (syncLayers(), backRows()), front: frontRows(), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num, ...learnBits(existing) };
+        back: (syncLayers(), backRows()), front: frontRows(), tinyCracks, tinyGems, tinyMinis, hero, music, song, emoji, num, finish, ...learnBits(existing) };
     };
     const testBtn = el("button", "", "▶ Test");
     testBtn.onclick = () => {
@@ -5283,6 +5291,13 @@
     numIn.value = num;
     numIn.oninput = () => { num = cleanNum(numIn.value); numIn.value = num; autosave(); };
     emojiRow.append(el("span", "hint", "Number:"), numIn);
+    const finishPick = el("select", "music-pick");
+    finishPick.title = "How it looks when you win this level";
+    finishPick.setAttribute("aria-label", "Finish screen");
+    for (const [k, label] of FINISHES) { const o = el("option", null, label); o.value = k; finishPick.appendChild(o); }
+    finishPick.value = finish;
+    finishPick.onchange = () => { finish = cleanFinish(finishPick.value); autosave(); };
+    emojiRow.append(el("span", "hint", "Finish screen:"), finishPick);
     namePanel.appendChild(emojiRow);
     const bgRow = el("div", "row");
     bgRow.style.marginTop = "8px";

@@ -153,7 +153,7 @@ window.BDPlayLife = (S, P, BD) => {
   // the screen and burst. On low effects there are only a few, and they're slower.
   const FIRE_COLORS = [["#ffd54a", "#fff3b0"], ["#ff5a4a", "#ffb0a0"], ["#4fe0d8", "#b6fffa"], ["#c58bff", "#ead4ff"], ["#5fd35f", "#c8ffc8"]];
   const startFire = () => {
-    if (!P.fireworks) return;
+    if (!P.fireworks || level.finish === "dark") return; // (the dark finish stays dark)
     msgSlot.classList.add("fireworks"); // not so dark behind the message, so you can see them
     const calm = window.BDEffects.calm();
     S.fire = { left: calm ? 4 : 12, gap: calm ? 1.1 : 0.4, t: 0.3, n: 0, up: [] };
@@ -321,6 +321,7 @@ window.BDPlayLife = (S, P, BD) => {
     }
     box.appendChild(row);
     msgSlot.innerHTML = "";
+    msgSlot.classList.toggle("finish-dark", level.finish === "dark"); // his dark, flickering finish screen
     msgSlot.appendChild(box);
     msgSlot.style.marginTop = "8px";
     if (world) setTimeout(() => { if (S.state === "win" && box.isConnected) ending(() => {}); }, 900);

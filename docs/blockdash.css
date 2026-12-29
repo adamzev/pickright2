@@ -466,6 +466,24 @@ button.tool-btn.sel {
   padding: 12px; margin: 0 !important; background: rgba(13, 13, 24, 0.55); }
 .play-msg.fireworks { background: rgba(13, 13, 24, 0.15); }
 .play-msg:empty { display: none; }
+/* The dark finish screen (his idea): the light flickers like it's about to break, goes out,
+   and then the box comes. Slow and soft: never more than 2 dips a second, and none at all with
+   special effects turned down */
+.play-msg.finish-dark { background: rgba(4, 4, 9, 0.93); animation: lights-out 2s linear, lights-low 6s linear 2s infinite; }
+.play-msg.finish-dark .overlay-msg { background: #0b0b11; border-color: #3c3c4c; animation: lights-box 1.2s linear 1.7s both; }
+.play-msg.finish-dark .big { color: #d8d8e6; animation: lights-word 5s linear 3s infinite; }
+.calm .play-msg.finish-dark, .calm .play-msg.finish-dark :is(.overlay-msg, .big) { animation: none; }
+@keyframes lights-out {
+  0% { background-color: rgba(4, 4, 9, 0); }
+  15% { background-color: rgba(4, 4, 9, 0.6); }
+  32% { background-color: rgba(4, 4, 9, 0.25); }
+  52% { background-color: rgba(4, 4, 9, 0.8); }
+  70% { background-color: rgba(4, 4, 9, 0.5); }
+  100% { background-color: rgba(4, 4, 9, 0.93); }
+}
+@keyframes lights-low { 0%, 40%, 56%, 74%, 100% { background-color: rgba(4, 4, 9, 0.93); } 48%, 66% { background-color: rgba(4, 4, 9, 0.76); } }
+@keyframes lights-box { 0% { opacity: 0; } 35% { opacity: 0.7; } 60% { opacity: 0.35; } 100% { opacity: 1; } }
+@keyframes lights-word { 0%, 50%, 66%, 84%, 100% { opacity: 1; } 58%, 75% { opacity: 0.4; } }
 .play-msg .overlay-msg, .play-pause .overlay-msg { max-width: 560px; width: 100%; box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.5); }
 .coin-sum { margin-top: 4px; color: var(--gold); }
 .play-pause { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center;

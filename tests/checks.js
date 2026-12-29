@@ -235,6 +235,17 @@ check('A Cat friend keeps what it says and your answers, follows you once you to
   s.checkpoint={x:8,y:10,score:0,megas:0,rods:0,pearls:0,eyes:0,grid:s.grid,looks:{},notes:{},catTalk:'Hi'}
   p.reset();assert.equal(s.catTalk,'Hi')
 })
+check('A level keeps its Finish screen, in saves, codes and play, and only that level goes dark',({w,g,doc,edit,saved,play})=>{
+  edit(level([]))
+  const pick=[...doc.querySelectorAll('select')].find(s=>s.getAttribute('aria-label')==='Finish screen')
+  assert.equal(pick.value,'');assert.equal(saved().finish,undefined)
+  pick.value='dark';pick.onchange();assert.equal(saved().finish,'dark')
+  assert.equal(g.normalizeLevel(g.decodeLevel(g.encodeLevel(saved()))).finish,'dark')
+  assert.equal(g.normalizeLevel(level([],{finish:'<b>'})).finish,undefined)
+  const dark=()=>!!doc.querySelector('.play-msg.finish-dark .overlay-msg')
+  let {p}=play(saved());p.win();assert.equal(dark(),true)
+  ;({p}=play(level([])));p.win();assert.equal(dark(),false);assert(doc.querySelector('.play-msg .overlay-msg'))
+})
 check('New area is only offered where its name can be kept',({doc,edit,click})=>{
   edit(level([]))
   const shown=()=>[...doc.querySelectorAll('.pal-item')].find(b=>b.textContent.trim()==='New area').style.display!=='none'
