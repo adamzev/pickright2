@@ -8,6 +8,10 @@
 //   says:    the cat's words
 //   answers: [what you can say, what the cat says back] and maybe more answers after that
 // Everything in it now is only there to try it out.
+//
+// The Cat friend block does the same in any level: it follows you once you touch it, and its
+// words are typed on the block. They're kept as one level note, a line for each: what the cat
+// says, then your answer and what it says back, up to three times.
 window.BDCatFriend = (() => {
   "use strict";
   const GROUP = 5;
@@ -20,6 +24,40 @@ window.BDCatFriend = (() => {
       ["Are you scared?", "A little. Don't look down!"],
       ["What's at the top?", "I heard something purring up there..."],
     ] },
+  };
+  const ANSWERS = 3, LONG = 80; // how many you can choose from, and the most letters in each line
+  const line = (s) => String(s || "").replace(/\s+/g, " ").slice(0, LONG);
+  const read = (words) => {
+    const [says, ...rest] = String(words).split("\n");
+    const answers = [];
+    for (let i = 0; i < ANSWERS; i++) answers.push([line(rest[i * 2]), line(rest[i * 2 + 1])]);
+    return { says: line(says), answers };
+  };
+  const pack = ({ says, answers }) => [says.trim() ? says : "Meow!", ...answers.flat()].join("\n").replace(/\n+$/, "");
+  const clean = (words) => pack(read(words));
+  // an answer the cat has no words for gets a meow
+  const talkOf = (words) => { const t = read(words); return { says: t.says, own: true, answers: t.answers.filter(([say]) => say.trim()).map(([say, back]) => [say, back.trim() ? back : "Meow!"]) }; };
+  // the boxes to type them in, in the Level Maker. The next answer's boxes show once you've used the last ones
+  const form = (words, changed) => {
+    const now = words ? read(words) : { says: "", answers: read("").answers };
+    const box = make("div", "cat-form"), pairs = [];
+    const input = (label, value, hint, set) => {
+      const l = make("label", null), i = make("input");
+      i.type = "text"; i.maxLength = LONG; i.value = value; i.placeholder = hint;
+      i.oninput = () => { set(line(i.value)); showPairs(); changed(pack(now)); };
+      l.append(make("span", "hint", label), i);
+      return l;
+    };
+    const showPairs = () => pairs.forEach((p, i) => { p.hidden = i > 0 && !now.answers.slice(i - 1).some(([say, back]) => say.trim() || back.trim()); });
+    box.append(input("Cat says:", now.says, "Meow!", (v) => { now.says = v; }));
+    now.answers.forEach((a, i) => {
+      const p = make("div", "cat-pair");
+      p.append(input(`You can say (${i + 1}):`, a[0], "Type an answer", (v) => { a[0] = v; }), input("Then the cat says:", a[1], "Meow!", (v) => { a[1] = v; }));
+      pairs.push(p);
+      box.append(p);
+    });
+    showPairs();
+    return box;
   };
   const BYE = "Bye!";
   const make = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
@@ -35,13 +73,18 @@ window.BDCatFriend = (() => {
     ctx.restore();
   };
 
-  // One play. n: which official level this is, from 0. o: { Art, look, step, stage, TS, PLAYER_W, PLAYER_H, pause(on) }
+  // One play. n: which official level this is, from 0, or -1 (then the cat comes when you touch its block). o: { Art, look, step, stage, TS, PLAYER_W, PLAYER_H, pause(on) }
   const forPlay = (S, level, n, o) => {
     const LAG = 40, trail = []; // steps behind you (a pet is 18, so there's room for both)
     let left = false, still = 0, box = null;
     const button = make("button", "chalk talk-btn", "Talk (T)");
-    if (matchMedia("(pointer: coarse)").matches) button.textContent = "Talk";
+    if (window.matchMedia?.("(pointer: coarse)").matches) button.textContent = "Talk";
+    const here = () => n >= 0 || !!S.catTalk;
+    const showButton = () => { if (button.hidden === here()) button.hidden = !here(); };
+    showButton();
     const step = () => { // after each step of the game
+      showButton();
+      if (!here()) { trail.length = 0; return; }
       if (S.state !== "run" || S.warp) return;
       const k = trail.length;
       if (k && Math.hypot(trail[k - 2] - S.player.x, trail[k - 1] - S.player.y) > 3) trail.length = 0; // you teleported, or started over
@@ -66,10 +109,10 @@ window.BDCatFriend = (() => {
       const card = make("div", "overlay-msg"), top = make("div", "cat-says"), pic = make("canvas"), row = make("div", "cat-answers");
       pic.width = 96; pic.height = 72;
       drawCat(pic.getContext("2d"), o, false, 0, 48, 72, 66, false);
-      top.append(pic, make("p", null, talk.says));
+      top.append(pic, make("p", talk.own ? "own-words" : "", talk.says));
       (talk.answers || []).forEach(([say, back, more], i) => {
-        const b = make("button", "small", `${i + 1}. ${say}`);
-        b.onclick = () => { window.BDMusic.sfx("cat"); show({ says: back, answers: more }); };
+        const b = make("button", "small" + (talk.own ? " own-words" : ""), `${i + 1}. ${say}`);
+        b.onclick = () => { window.BDMusic.sfx("cat"); show({ says: back, answers: more, own: talk.own }); };
         row.append(b);
       });
       const done = make("button", "green small", "▶ Keep playing");
@@ -80,14 +123,14 @@ window.BDCatFriend = (() => {
       row.querySelector("button").focus({ preventScroll: true });
     };
     const open = () => {
-      if (box || S.state !== "run" || S.warp) return false;
+      if (box || !here() || S.state !== "run" || S.warp) return false;
       o.pause(true);
       box = make("div", "play-pause cat-talk");
       box.setAttribute("role", "dialog");
       box.setAttribute("aria-label", "Talk to the cat");
       o.stage.append(box);
       window.BDMusic.sfx("cat");
-      show(TALKS[level.statId] || TALKS["group " + (Math.floor(n / GROUP) + 1)] || TALKS.all);
+      show(S.catTalk ? talkOf(S.catTalk) : TALKS[level.statId] || TALKS["group " + (Math.floor(n / GROUP) + 1)] || TALKS.all);
       return true;
     };
     // the keys, while you talk: 1, 2, 3 to answer, Esc to stop. True if it was for the talk
@@ -99,7 +142,7 @@ window.BDCatFriend = (() => {
       return true;
     };
     button.addEventListener("pointerdown", (e) => { e.preventDefault(); open(); });
-    return { step, draw, open, key, button, last: n % GROUP === GROUP - 1 };
+    return { step, draw, open, key, button, last: n >= 0 && n % GROUP === GROUP - 1 };
   };
 
   // The goodbye, after the group's last level: it says bye and walks away
@@ -156,5 +199,5 @@ window.BDCatFriend = (() => {
     requestAnimationFrame(frame);
   };
 
-  return { forPlay, bye };
+  return { forPlay, bye, form, clean };
 })();

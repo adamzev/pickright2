@@ -477,6 +477,12 @@ button.tool-btn.sel {
 .cat-says p { margin: 0; font-size: 1.1rem; line-height: 1.5; text-align: left; }
 .cat-answers { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .cat-answers button { margin: 0; }
+.cat-form { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; }
+.cat-pair label { flex: 1 1 260px; }
+.cat-form label { display: flex; align-items: center; gap: 8px; }
+.cat-form .hint { flex: none; }
+.cat-pair { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.cat-pair[hidden], .talk-btn.talk-btn[hidden] { display: none; }
 .talk-btn.talk-btn { margin: 0 26px; }
 .pause-small { font-size: 0.75rem; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; }
 .pause-help { font-size: 0.8rem; color: var(--dim); margin: 10px 0; }

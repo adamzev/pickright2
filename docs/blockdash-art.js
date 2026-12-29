@@ -1784,6 +1784,25 @@ window.BDArt = (() => {
     "dddddddddddddddd",
   ], OUTSIDE);
 
+  // Cat friend: his cat, with something to say
+  const catFriend = paintMap([
+    ".kkkkkkk........",
+    "kwwwwwwwk.......",
+    "kwkwkwkwk.......",
+    "kwwwwwwwk.......",
+    ".kkkkwwk........",
+    "......kk........",
+    "a...........a.a.",
+    "aa.........aaaaa",
+    "aaa........aaaaa",
+    ".aaaaaaaaaabcacb",
+    "..aaaaaaaaaabbba",
+    "..aaaaaaaaaabdba",
+    "..aaaaaaaaa.....",
+    "....a.a.a.a.....",
+    "....a.a.a.a.....",
+    "....a.a.a.a.....",
+  ], { a: "#ff9800", b: "#ffe9c9", c: "#000000", d: "#a855e8", k: "#14141a", w: "#ffffff" });
   // the New area block's look in the Level Maker (it's invisible in play): a padlock
   const newAreaMark = paintMap([
     "................",
@@ -5091,6 +5110,7 @@ window.BDArt = (() => {
     "\u0260": softSpike,
     "\u0225": coolFallMark,
     "\u0226": newAreaMark,
+    "\u0240": catFriend,
     "\u01ae": miniGame,
     "\u01af": catBed,
     "\u01b0": scratchPost,
@@ -5355,6 +5375,7 @@ window.BDArt = (() => {
     { key: "\u01b0", label: "Scratching post" },
     { key: "\u01b1", label: "Sleepy cat" },
     { key: "\u01b2", label: "Cat" },
+    { key: "\u0240", label: "Cat friend" },
     { key: "catWalk2", label: "Cat (other step)" },
     { key: "catScared", label: "Cat (scared)" },
     { key: "\u022e", label: "Mini bot" },

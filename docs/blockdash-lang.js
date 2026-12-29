@@ -155,7 +155,7 @@ window.BDLang = (() => {
     const OWN = new Set(["Endless", "Daily level"]);
     const theirs = (n) => {
       const p = n.parentElement;
-      if (!p || p.closest("script, style, textarea, .play-wrap h1, .flash-warning h1")) return true;
+      if (!p || p.closest("script, style, textarea, .own-words, .play-wrap h1, .flash-warning h1")) return true;
       const name = p.closest(".level-card .name");
       return !!name && name === p && !OWN.has(EDGES.exec(n.data.trim())[2]);
     };

@@ -212,6 +212,29 @@ check('New area shows the arena\'s name, and a Cool fall lasts into the arena an
   p.reset();assert.equal(s.coolFall,true)
   p.reset(true);assert.equal(s.coolFall,false)
 })
+check('A Cat friend keeps what it says and your answers, follows you once you touch it, and stays past a save point',({doc,edit,tap,saved,play})=>{
+  edit(level([]))
+  ;[...doc.querySelectorAll('.pal-item')].find(b=>b.textContent.trim()==='Cat friend').click()
+  tap(5,10)
+  const boxes=()=>[...doc.querySelectorAll('.dialog-row .cat-form input')]
+  const type=(i,words)=>{boxes()[i].value=words;boxes()[i].oninput()}
+  assert.equal(doc.querySelectorAll('.dialog-row .cat-pair:not([hidden])').length,1)
+  type(0,'Hi, I am Bob');type(1,'Who are you?');type(2,'A cat')
+  assert.equal(doc.querySelectorAll('.dialog-row .cat-pair:not([hidden])').length,2)
+  type(0,'');assert.equal(saved().notes['5,10'],'Meow!\nWho are you?\nA cat')
+  type(0,'Hi, I am Bob');assert.equal(saved().notes['5,10'],'Hi, I am Bob\nWho are you?\nA cat')
+  const {s,p}=play(saved()), button=doc.querySelector('.talk-btn')
+  assert.equal(button.hidden,true);assert.equal(p.friend.open(),false)
+  s.player.x=5;p.update(1/60);p.friend.step()
+  assert.equal(s.grid[10][5],'.');assert.equal(button.hidden,false);assert.equal(p.friend.last,false)
+  assert.equal(p.friend.open(),true)
+  assert.equal(doc.querySelector('.cat-says p').textContent,'Hi, I am Bob')
+  doc.querySelector('.cat-answers button').click();assert.equal(doc.querySelector('.cat-says p').textContent,'A cat')
+  p.friend.key({key:'Escape',preventDefault(){}});assert.equal(doc.querySelector('.cat-talk'),null)
+  p.reset();assert.equal(s.catTalk,null);assert.equal(s.grid[10][5],'\u0240')
+  s.checkpoint={x:8,y:10,score:0,megas:0,rods:0,pearls:0,eyes:0,grid:s.grid,looks:{},notes:{},catTalk:'Hi'}
+  p.reset();assert.equal(s.catTalk,'Hi')
+})
 check('New area is only offered where its name can be kept',({doc,edit,click})=>{
   edit(level([]))
   const shown=()=>[...doc.querySelectorAll('.pal-item')].find(b=>b.textContent.trim()==='New area').style.display!=='none'

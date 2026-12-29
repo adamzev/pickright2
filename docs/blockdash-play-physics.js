@@ -9,7 +9,7 @@ window.BDPlayPhysics = (S, P, BD) => {
   const BIG_FALL = 3; // blocks you fall before the Cool fall starts
   const SPACE_FLY_V = 6; // how fast you float up or down in Meteor dodge
   const {
-    AIR, baseOf, BG_CHANGE, COOL_FALL, NEW_AREA, BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, SOFT_SPIKE, SOFT_UP, SOFT_BACK, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
+    AIR, baseOf, BG_CHANGE, COOL_FALL, NEW_AREA, CAT_FRIEND, BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, SOFT_SPIKE, SOFT_UP, SOFT_BACK, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
     CAT_BED_BOUNCE, CAT_DOOR, CATNIP, CHEST, CHEST_OPEN, clamp, CLIMB_V, CLIMBABLE, COBWEB,
     COIN_VALUE, COYOTE, FISH, LAG, LAG_DEFAULT, CODE0, CRASH, dailyNote, DEEP_PORTAL, DOOR_REACH, EFFECT_TIME, ELEV_DOOR,
     ELEVATOR, FLIP, FLY_THRUST, FLY_UP_V, GLIDE_FALL, GLITCH_END, GLITCH_STONE, GOLD_APPLE,
@@ -698,6 +698,12 @@ window.BDPlayPhysics = (S, P, BD) => {
           if (want && want !== S.bgNow) S.bgNow = want;
         }
         if (ch === COOL_FALL) S.coolFall = true;
+        if (ch === CAT_FRIEND) { // it follows you from here (blockdash-catfriend.js)
+          S.grid[y][x] = AIR;
+          S.catTalk = S.notes[noteKey(x, y)] || "Meow!";
+          window.BDMusic.sfx("cat");
+          continue;
+        }
         if (ch === NEW_AREA) {
           S.grid[y][x] = AIR;
           const name = S.notes[noteKey(x, y)] || "Secret place";
@@ -749,7 +755,7 @@ window.BDPlayPhysics = (S, P, BD) => {
           for (const c of fight) c.boss.free = false;
           if (!fight.length) setFree(false);
           S.grid[y][x] = "checkpointOn";
-          S.checkpoint = { x, y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.grid.map((r) => r.slice()), looks: { ...S.looks }, notes: { ...S.notes }, bg: S.bgNow, bgLeft: S.bgLeft, bgSplit: S.bgSplit, coolFall: S.coolFall, yarn: S.yarnGot };
+          S.checkpoint = { x, y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.grid.map((r) => r.slice()), looks: { ...S.looks }, notes: { ...S.notes }, bg: S.bgNow, bgLeft: S.bgLeft, bgSplit: S.bgSplit, coolFall: S.coolFall, catTalk: S.catTalk, yarn: S.yarnGot };
           // glitchy iron still falling goes back where it is, to fall again after a respawn
           for (const f of S.fallers) {
             const fy = Math.floor(f.y);
