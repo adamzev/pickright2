@@ -1,6 +1,7 @@
 // Block Dash: the World map (his idea). Tap a land to go there: Main Island is the ordinary
 // levels, and Happy Cat Land and Techno City are pages of levels. You pick which of your own levels go in
 // each; the picks are kept in this browser, and the levels themselves stay in My Levels.
+// Techno City also has official levels 11 to 15, for everybody (his choice), before your picks.
 //
 // The map is blocky like the rest of the game, but the shapes are his: they're traced from
 // his own pencil map, then filled in with blocks. The stone lands are the rest of his
@@ -9,7 +10,7 @@
 // blockdash.js calls this once with what it needs, and shows map() and land() as menu pages.
 window.BDWorld = (BD) => {
   "use strict";
-  const { Art, el, levelCard, levelPic, loadLevels, playSeries, showTab, stack, spriteThumb, toMenu } = BD;
+  const { Art, el, levelCard, levelPic, loadLevels, playSeries, showTab, stack, spriteThumb, toMenu, builtinLevels, groupLocked, lockWords, lockCard, lockedLabel } = BD;
   const KEY = "blockdash_world_v1"; // {"cat": [level ids], "techno": [...]}
   // each land: its shapes, as corners on a map 1000 by 700, and [left, top, right, bottom] of the part you tap
   const LANDS = {
@@ -21,6 +22,8 @@ window.BDWorld = (BD) => {
     cat: { name: "Happy Cat Land", box: [265,290,563,504], go: () => showTab("land-cat"), icon: "\u01b7", shapes: [[[265,435],[268,391],[305,346],[353,308],[386,342],[442,312],[515,290],[558,308],[563,371],[553,444],[518,485],[451,499],[364,504],[339,480],[316,442]]] },
     techno: { name: "Techno City", box: [425,528,850,700], go: () => showTab("land-techno"), icon: "\u022e", shapes: [[[430,687],[413,675],[427,634],[494,575],[579,536],[653,528],[713,552],[792,615],[845,674],[865,701],[865,710],[425,710]]] },
   };
+  // the official levels that live in a land, by statId
+  const OFFICIAL = { techno: ["technology-temple", "the-lab", "the-factory", "the-tower", "secret-reveld"] };
   const STONE = [
     [[988,135],[914,163],[838,213],[814,266],[825,307],[860,333],[926,357],[1004,410],[1010,408],[1010,132]],
     [[854,326],[770,351],[754,378],[766,405],[715,483],[700,517],[716,553],[792,615],[845,674],[865,701],[996,700],[962,672],[929,654],[916,611],[916,546],[946,502],[1001,482],[1010,480],[1010,405],[1004,410],[926,357]],
@@ -173,7 +176,10 @@ window.BDWorld = (BD) => {
     const page = el("div", "panel"), top = el("div", "row world-top");
     top.append(button("small", "← Back", () => showTab("world")), button("small", "Main Island", LANDS.main.go), el("h2", null, LANDS[key].name));
     page.append(top);
-    const mine = loadLevels(), here = picked(key).map((sid) => mine.find((l) => l.sid === sid)).filter(Boolean);
+    const all = builtinLevels(), official = all.filter((l) => (OFFICIAL[key] || []).includes(l.statId));
+    // (a pick that's the same, block for block, as an official level here isn't shown twice)
+    const same = (l) => official.some((o) => o.rows.join() === l.rows.join());
+    const mine = loadLevels(), here = official.concat(picked(key).map((sid) => mine.find((l) => l.sid === sid)).filter((l) => l && !same(l)));
     if (picking) {
       page.append(el("p", "hint", "Tap a level to put it in this land, or to take it out."));
       const list = el("div", "world-picks");
@@ -186,10 +192,12 @@ window.BDWorld = (BD) => {
       if (!mine.length) list.append(el("p", "hint", "You don't have any levels yet. Make one in My Levels!"));
       page.append(list, button("green", "Done", () => again(false)));
     } else {
-      const list = stack();
+      const list = stack(), shut = (l) => l.builtin && groupLocked(all, all.indexOf(l)), locked = here.find(shut);
+      if (locked) page.append(el("p", "hint", lockWords(all, all.indexOf(locked))));
       here.forEach((l, i) => {
-        const card = levelCard(l, [button("green small", i ? "▶ Play" : "▶ Start", () => playSeries(here, i, 0, () => showTab("land-" + key)))], i + 1);
+        const card = levelCard(l, shut(l) ? [lockedLabel()] : [button("green small", i ? "▶ Play" : "▶ Start", () => playSeries(here, i, 0, () => showTab("land-" + key)))], i + 1);
         card.insertBefore(levelPic(l), card.querySelector(".name"));
+        if (shut(l)) lockCard(card);
         list.append(card);
       });
       page.append(here.length ? list : el("p", "empty-note", "No levels here yet."), Object.assign(button("small", "✏ Pick levels", () => again(true)), { style: "margin-top: 12px" }));

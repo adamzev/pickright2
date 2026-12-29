@@ -3777,7 +3777,8 @@
   // the World map and its lands (blockdash-world.js)
   let world = null;
   const showWorld = (land) => {
-    world = world || window.BDWorld({ Art, el, levelCard, levelPic, loadLevels: () => window.BDSync.withIds(), playSeries, showTab, stack, spriteThumb, toast, toMenu: () => showTab("play") });
+    world = world || window.BDWorld({ Art, el, levelCard, levelPic, loadLevels: () => window.BDSync.withIds(), playSeries, showTab, stack, spriteThumb, toast, toMenu: () => showTab("play"),
+      builtinLevels, groupLocked, lockWords, lockCard, lockedLabel });
     window.BDStats?.screen(land ? "world: " + land : "world");
     clear("world");
     menuTop("world");
