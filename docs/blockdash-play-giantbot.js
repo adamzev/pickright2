@@ -16,7 +16,7 @@
 // the play files, BD blockdash.js's own constants.
 window.BDPlayGiantBot = (S, P, BD) => {
   "use strict";
-  const { Art, BAD_BOT, baseOf, clamp, el, GIANT_BOT, GIANT_H, GIANT_W, GRAVITY, JUMP_V, makeCritter, MEGA_CAT, PLAYER_H, PLAYER_W, SWORDS, toast } = BD;
+  const { Art, BAD_BOT, baseOf, clamp, el, GIANT_BOT, GIANT_H, GIANT_W, GRAVITY, HEROBRINE, JUMP_V, makeCritter, MEGA_CAT, PLAYER_H, PLAYER_W, SWORDS, toast } = BD;
   const { canvas, ctx, explode, level, sparkle, sword, TS } = P;
   const calm = window.BDEffects.calm;
 
@@ -120,8 +120,8 @@ window.BDPlayGiantBot = (S, P, BD) => {
     return false;
   };
 
-  // the boss you're fighting: the Giant robot, or the Mega cat (blockdash-play-megacat.js)
-  const giant = () => S.critters.find((c) => (c.kind === GIANT_BOT || c.kind === MEGA_CAT) && c.boss && !c.gone);
+  // the boss you're fighting: the Giant robot, the Mega cat (blockdash-play-megacat.js) or Herobrine (blockdash-play-herobrine.js)
+  const giant = () => S.critters.find((c) => [GIANT_BOT, MEGA_CAT, HEROBRINE].includes(c.kind) && c.boss && !c.gone);
   const gapTo = (c) => Math.max(c.x - (S.player.x + PLAYER_W), S.player.x - (c.x + c.w), 0);
   const inReach = (c) => gapTo(c) <= REACH && S.player.y + PLAYER_H >= c.y - 1.2;
   // While it's down: a big sign over it and yellow corners round it, so you can't miss that it's
@@ -168,7 +168,7 @@ window.BDPlayGiantBot = (S, P, BD) => {
   };
   // there all through the fight, in the same place, and green when it's time to hit
   // (only in levels with one of these bosses)
-  const hasGiant = BD.playRows(level).some((r) => [...r].some((ch) => [GIANT_BOT, MEGA_CAT].includes(baseOf(ch))));
+  const hasGiant = BD.playRows(level).some((r) => [...r].some((ch) => [GIANT_BOT, MEGA_CAT, HEROBRINE].includes(baseOf(ch))));
   const swordBtn = hasGiant ? el("button", "sword-btn", touch ? "⚔️ SWORD" : "⚔️ SWORD (S)") : null;
   if (swordBtn) {
     swordBtn.style.display = "none";
@@ -228,7 +228,8 @@ window.BDPlayGiantBot = (S, P, BD) => {
     ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0, 0, 0, 0.6)";
     const say = (text, y, color, size) => { ctx.font = `bold ${size}px ui-monospace, monospace`; ctx.strokeText(text, canvas.width / 2, y); ctx.fillStyle = color; ctx.fillText(text, canvas.width / 2, y); };
     const b = c.boss, w = Math.min(520, canvas.width * 0.6), x = (canvas.width - w) / 2, y = 76, h = 22;
-    say(cat ? "🐱 MEGA CAT" : "🤖 GIANT ROBOT", 48, cat ? "#ffb65f" : "#ff8a8a", 22);
+    say(b.name || (cat ? "🐱 MEGA CAT" : "🤖 GIANT ROBOT"), 48, b.color || (cat ? "#ffb65f" : "#ff8a8a"), 22);
+    if (b.quiet) { say(b.says, 80, "#ffffff", 18); return; } // no health bar yet: he can't be hurt
     ctx.fillStyle = "#101218"; ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
     ctx.fillStyle = "#c3ccd6"; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
     ctx.fillStyle = "#2a1a20"; ctx.fillRect(x, y, w, h);
@@ -236,7 +237,7 @@ window.BDPlayGiantBot = (S, P, BD) => {
     ctx.fillStyle = b.hp > 60 ? "#5fd35f" : b.hp > NEARLY ? "#ffc22e" : "#ff3b3b"; ctx.fillRect(x, y, w * b.hp / HEALTH, h);
     ctx.fillStyle = "rgba(255, 255, 255, 0.3)"; ctx.fillRect(x, y, w * b.hp / HEALTH, h * 0.3);
     ctx.fillStyle = "rgba(16, 18, 24, 0.55)"; for (let i = 1; i < 10; i++) ctx.fillRect(x + (w * i) / 10 - 1, y, 2, h);
-    say({ shoot: "🔴 Jump the low lasers! Stay down for the high ones!", punch: "⚔️ It's down! Hit it!",
+    say(b.says || { shoot: "🔴 Jump the low lasers! Stay down for the high ones!", punch: "⚔️ It's down! Hit it!",
       yarn: "🧶 Jump the yarn balls!", fish: "🐟 It's raining fish! Get off the red marks!", nap: "⚔️ It's asleep! Hit it!" }[b.stage], y + h + 10, b.open ? "#8ff09a" : "#ffffff", 18);
   };
 

@@ -72,7 +72,7 @@ window.BDPlayBosses = (S, P, BD) => {
     for (const [cx, cy] of b.cells) if (baseOf(b.grid[cy][cx]) === b.kind) b.grid[cy][cx] = AIR; // used up: they won't send you in again
     b.grid[b.y][b.x] = AIR;
     S.checkpoint = { x: b.x + 1, y: b.y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys,
-      fish: S.fish, grid: b.grid, looks: b.looks, notes: b.notes, bg: b.bg, coolFall: S.coolFall, catTalk: S.catTalk, yarn: b.yarn };
+      fish: S.fish, grid: b.grid, looks: b.looks, notes: b.notes, bg: b.bg, coolFall: S.coolFall, catTalk: S.catTalk, heroPart: S.heroPart, yarn: b.yarn };
     S.bossesBeaten = (S.bossesBeaten || 0) + 1;
     S.attempts--; // coming back isn't a new attempt
     reset();
@@ -84,7 +84,7 @@ window.BDPlayBosses = (S, P, BD) => {
     setPlace(g, key);
     S.width = g[0].length; // the crash arena can be longer than one screen
     S.spawn = findSpawn(S.template);
-    S.checkpoint = { x: S.spawn.x, y: S.spawn.y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.template.map((r) => r.slice()), looks: S.startLooks, notes: S.startNotes, coolFall: S.coolFall, catTalk: S.catTalk };
+    S.checkpoint = { x: S.spawn.x, y: S.spawn.y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.template.map((r) => r.slice()), looks: S.startLooks, notes: S.startNotes, coolFall: S.coolFall, catTalk: S.catTalk, heroPart: S.heroPart };
     S.inBoss = true;
     S.attempts--; // stepping through the portal isn't a new attempt
     reset();

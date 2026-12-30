@@ -122,6 +122,7 @@
     "\u023e": { name: "Far Away circles", solid: true },
     "\u023f": { name: "Far Away window", solid: true },
     "\u0236": { name: "Mega cat boss" }, // (the Mega cat block is an ordinary mega: see BDArt.MEGA) (blockdash-play-megacat.js)
+    "\u0241": { name: "Herobrine boss" }, // (blockdash-play-herobrine.js)
     "\u0235": { name: "Giant robot" }, // a boss (blockdash-play-giantbot.js)
     "\u0230": { name: "Normal bot" }, // walks after you: two stomps
     "\u0231": { name: "Advanced bot" }, // chases you over holes and walls, shooting lasers: three stomps
@@ -441,6 +442,7 @@
   const STAMPER = "\u0233", BELT = "\u0234";
   const GIANT_BOT = "\u0235", GIANT_W = 4, GIANT_H = 5;
   const MEGA_CAT = "\u0236", MEGA_CAT_SIZE = 3;
+  const HEROBRINE = "\u0241"; // the boss in four parts: him, the Ender Dragon, the code monster, then him
   const TALL_BOTS = [NORMAL_BOT, ADV_BOT];
   const CAT_MOBS = [SLEEPY_CAT, CAT_MOB, MINI_BOT]; // the friendly ones: they stroll about and never hurt you
   const CAT_LEAVES = "\u01bb";
@@ -490,16 +492,16 @@
   const CAT_BED_BOUNCE = 1.42; // times a jump's speed: twice as high
   const CLIMB_V = 5, CAT_SPEED = 1.2;
   const NINE_SAFE = 1.2; // seconds you can't be hurt again after a life saves you
-  const CRITTERS = [SLIME_MOB, SKELETON, TNT_SOLDIER, ...CAT_MOBS, VACUUM, VILLAGER, BAD_BOT, NORMAL_BOT, ADV_BOT, DRONE_BOT, GIANT_BOT, MEGA_CAT];
+  const CRITTERS = [SLIME_MOB, SKELETON, TNT_SOLDIER, ...CAT_MOBS, VACUUM, VILLAGER, BAD_BOT, NORMAL_BOT, ADV_BOT, DRONE_BOT, GIANT_BOT, MEGA_CAT, HEROBRINE];
   // mobs that can be placed tiny in the Tiny arena (not the giant vacuum: it takes you somewhere else)
-  const MINI_MOBS = ["W", "Y", "V", "Q", "N", ...CRITTERS.filter((c) => c !== VACUUM && c !== GIANT_BOT && c !== MEGA_CAT), FLY_CAT];
+  const MINI_MOBS = ["W", "Y", "V", "Q", "N", ...CRITTERS.filter((c) => c !== VACUUM && c !== GIANT_BOT && c !== MEGA_CAT && c !== HEROBRINE), FLY_CAT];
   const SLIME_SIZES = [null, [0.55, 0.45], [0.9, 0.75], [1.4, 1.1]]; // tiny, medium, big: [w, h]
   const SKELETON_SPEED = 1.5, SKELETON_SHOOT = 2, ARROW_SPEED = 8;
   const SOLDIER_SPEED = 1.8, SOLDIER_FUSE = 1.2, SOLDIER_BLAST = 2.2;
   const HEALTH_MAX = 4, HURT_SAFE = 1.2; // your health against them, and the safe moment after a hit
   const makeCritter = (ch, x, y) => {
     const kind = baseOf(ch);
-    const [w, h] = kind === SLIME_MOB ? SLIME_SIZES[3] : kind === SKELETON ? [0.8, 1.8] : kind === GIANT_BOT ? [GIANT_W, GIANT_H] : kind === MEGA_CAT ? [MEGA_CAT_SIZE, MEGA_CAT_SIZE] : kind === MINI_BOT || kind === BAD_BOT ? [0.8, 0.8] : TALL_BOTS.includes(kind) ? [0.9, 1.8] : CAT_MOBS.includes(kind) || kind === DRONE_BOT ? [1, 0.75] : kind === VACUUM ? [VAC_SIZE, VAC_SIZE] : kind === VILLAGER ? [0.8, 1.8] : [0.8, 1.6];
+    const [w, h] = kind === SLIME_MOB ? SLIME_SIZES[3] : kind === SKELETON ? [0.8, 1.8] : kind === GIANT_BOT ? [GIANT_W, GIANT_H] : kind === MEGA_CAT ? [MEGA_CAT_SIZE, MEGA_CAT_SIZE] : kind === HEROBRINE ? [1, 2] : kind === MINI_BOT || kind === BAD_BOT ? [0.8, 0.8] : TALL_BOTS.includes(kind) ? [0.9, 1.8] : CAT_MOBS.includes(kind) || kind === DRONE_BOT ? [1, 0.75] : kind === VACUUM ? [VAC_SIZE, VAC_SIZE] : kind === VILLAGER ? [0.8, 1.8] : [0.8, 1.6];
     return { kind, ch, x: x + (1 - w) / 2, y: y + 1 - h, w, h, vy: 0, vx: 0, onGround: false, awake: false,
       size: 3, t: 0.6, fuse: 0, shootT: 1, gone: false,
       mood: kind === SLEEPY_CAT ? "sleep" : "walk", face: -1, meowT: 0, step: 0, spd: 1.5, hp: kind === NORMAL_BOT ? 2 : VILLAGER_HP, hurtT: 0 };
@@ -546,7 +548,7 @@
     beach: ["🏖 Beach", [SAND, SANDSTONE, CACTUS, MAGMA, WATER]],
     ice: ["🧊 Ice", [ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE]],
     // the newest blocks: when new ones are added, put them here and take the oldest out
-    new: ["🆕 New", [CAT_FRIEND, SOFT_SPIKE, ...FAR_AWAY, MEGA_CAT, GIANT_BOT, STAMPER, BELT, ...Object.keys(BOTS), ...FACTORY_BLOCKS, BG_DOWN, NEW_AREA, COOL_FALL, SCREEN, CODE_SCREEN, ...LIMINAL, ...LIMINAL_DECOR, LINK, CUTSCENE, LAG, CODE0, POTION, GROW_POTION, FLY_CAT]],
+    new: ["🆕 New", [HEROBRINE, CAT_FRIEND, SOFT_SPIKE, ...FAR_AWAY, MEGA_CAT, GIANT_BOT, STAMPER, BELT, ...Object.keys(BOTS), ...FACTORY_BLOCKS, BG_DOWN, NEW_AREA, COOL_FALL, SCREEN, CODE_SCREEN, ...LIMINAL, ...LIMINAL_DECOR, LINK, CUTSCENE, LAG, CODE0, POTION, GROW_POTION, FLY_CAT]],
   };
   // Texture packs (his idea): each theme is a pack you tick to get its blocks.
   // Everything else is the Default pack, always there. So are these, which
@@ -564,7 +566,7 @@
     castle: [CHEST_OPEN, FLIPPED],
   };
   const PLAYER_ART = ["player", "playerSide", "playerGalaxy", "playerMowMow", "armorSuit", "armorCat", "wingsWorn", "swordStone", "swordIron", "swordDiamond", "shield"];
-  const MOB_ART = ["W", "watcherClosed", "Y", "V", "Q", "N", ...CRITTERS, FLY_CAT, SOUL, "catWalk2", "catScared", ...Object.values(BOTS), "giantBot2", "giantBotDown", "giantBotUp", "megaCatNap", "flyCat2", "vacuumLow", "vacuumHandleDown",
+  const MOB_ART = ["W", "watcherClosed", "Y", "V", "Q", "N", ...CRITTERS, FLY_CAT, SOUL, "catWalk2", "catScared", ...Object.values(BOTS), "giantBot2", "giantBotDown", "giantBotUp", "megaCatNap", "codeMonster", "codeMonster2", "flyCat2", "vacuumLow", "vacuumHandleDown",
     "blaze", "zombie", "boss", "dragon", "galaxyMonster"];
   // The background layer: blocks drawn darker behind the level, just for
   // looks. Nothing in it is solid or does anything. The foreground layer (his
@@ -612,7 +614,7 @@
   // The boss arena is drawn in the same editor as the level, with a slightly
   // different set of blocks: no portals or save points in the arena, and Boss
   // platforms only there. (Dialog, Stop and Lag work in there too: his ask, 2026-12-25)
-  const LEVEL_ONLY = "MGECHR" + CAT_FRIEND + CRASH + CODE0 + CUTSCENE + LINK + CODE_SCREEN + GROW_POTION; // (the Grow potion only goes in the Tiny arena)
+  const LEVEL_ONLY = "MGECHR" + HEROBRINE + CAT_FRIEND + CRASH + CODE0 + CUTSCENE + LINK + CODE_SCREEN + GROW_POTION; // (the Grow potion only goes in the Tiny arena)
   // the fake crash's arena: like the boss arena, but End portals (the way
   // out) instead of Boss platforms
   const CRASH_HIDE = LEVEL_ONLY.replace("E", "") + "J";
@@ -6841,7 +6843,7 @@
               Art.drawSprite(ctx, ch, x * TS + TS * 0.05, (y - 0.8) * TS, TS * 0.9, TS * 1.8);
             } else if (CAT_MOBS.includes(baseOf(ch)) || baseOf(ch) === DRONE_BOT) {
               Art.drawSprite(ctx, ch, x * TS, y * TS + TS * 0.25, TS, TS * 0.75);
-            } else if (isMob(ch) || [SKELETON, TNT_SOLDIER, VILLAGER].includes(baseOf(ch))) {
+            } else if (isMob(ch) || [SKELETON, TNT_SOLDIER, VILLAGER, HEROBRINE].includes(baseOf(ch))) {
               Art.drawSprite(ctx, ch, x * TS + TS * 0.05, (y - 1) * TS, TS * 0.9, TS * 2);
             } else if (isTall(ch)) {
               Art.drawSprite(ctx, ch, x * TS, (y - 1) * TS, TS, TS * 2);
@@ -7073,7 +7075,7 @@
     BLINK_TIME, blinkOn, BLOCK_STEP, BOSS_BODY, BOSS_HP, BOSS_PX, BOSS_SHOT_SPEED,
     BOSS_STAGE, BOSS_TOP, BOSS_X, BOUNCE_V, BOX, BOX_OPEN, boxArenaGrid, builtinLevels,
     BULLET_LIFE, BULLET_SPEED, BULLET_TURN, BUTTON, BUTTON_ON, CARDBOARD, CASTLE_WALL,
-    CAT_BED, CAT_BED_BOUNCE, CAT_DOOR, CAT_LOOK, CAT_MOB, CAT_MOBS, STAMPER, BELT, MEGA_CAT, YARN, GIANT_BOT, GIANT_W, GIANT_H, BOTS, TALL_BOTS, BAD_BOT, NORMAL_BOT, ADV_BOT, DRONE_BOT, CAT_SPEED, CATNIP, FISH, FLY_CAT, GROW_POTION, POTION, TINY_BG, TINY_PX,
+    CAT_BED, CAT_BED_BOUNCE, CAT_DOOR, CAT_LOOK, CAT_MOB, CAT_MOBS, STAMPER, BELT, MEGA_CAT, HEROBRINE, YARN, GIANT_BOT, GIANT_W, GIANT_H, BOTS, TALL_BOTS, BAD_BOT, NORMAL_BOT, ADV_BOT, DRONE_BOT, CAT_SPEED, CATNIP, FISH, FLY_CAT, GROW_POTION, POTION, TINY_BG, TINY_PX,
     BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, SOFT_SPIKE, SOFT_UP, SOFT_BACK,
     CHASE_SPEED, CHEST, CHEST_OPEN, clamp, CLIMB_V, CLIMBABLE, COBWEB, COIN_VALUE, CONCRETES,
     COYOTE, CRASH, crashArenaGrid, crashBgOf, CRITTERS, CUT_END, dailyLevelDone, dailyNote,
@@ -7623,6 +7625,7 @@
       S.bgSplit = !!(S.checkpoint && S.checkpoint.bgSplit); // one of those blocks is on screen
       S.coolFall = !!(S.checkpoint && S.checkpoint.coolFall); // touched a Cool fall block
       S.catTalk = S.checkpoint ? S.checkpoint.catTalk || null : null; // the words of the Cat friend you've met
+      S.heroPart = S.checkpoint ? S.checkpoint.heroPart || null : null; // how far you got with each Herobrine
       S.fallTop = null; // your highest point since you last stood on something
       S.face = 1; // which way you last ran: 1 right, -1 left
       S.running = false; // on the ground and moving: your legs go
@@ -7782,6 +7785,8 @@
     Object.assign(P, window.BDPlayGiantBot(S, P, BD));
     // the Mega cat block (blockdash-play-megacat.js)
     Object.assign(P, window.BDPlayMegaCat(S, P, BD));
+    // Herobrine (blockdash-play-herobrine.js)
+    Object.assign(P, window.BDPlayHerobrine(S, P, BD));
     if (P.swordBtn) padRow.appendChild(P.swordBtn);
     // the Stamper and the Conveyor belt (blockdash-play-stamper.js)
     Object.assign(P, window.BDPlayStamper(S, P, BD));

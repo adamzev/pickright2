@@ -755,12 +755,7 @@ window.BDPlayPhysics = (S, P, BD) => {
           for (const c of fight) c.boss.free = false;
           if (!fight.length) setFree(false);
           S.grid[y][x] = "checkpointOn";
-          S.checkpoint = { x, y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.grid.map((r) => r.slice()), looks: { ...S.looks }, notes: { ...S.notes }, bg: S.bgNow, bgLeft: S.bgLeft, bgSplit: S.bgSplit, coolFall: S.coolFall, catTalk: S.catTalk, yarn: S.yarnGot };
-          // glitchy iron still falling goes back where it is, to fall again after a respawn
-          for (const f of S.fallers) {
-            const fy = Math.floor(f.y);
-            if (fy >= 0 && fy < S.grid.length && S.checkpoint.grid[fy][f.x] === AIR) S.checkpoint.grid[fy][f.x] = f.ch;
-          }
+          saveHere(x, y);
           toast("Checkpoint!");
         }
         if (COIN_VALUE[ch]) {
@@ -892,7 +887,17 @@ window.BDPlayPhysics = (S, P, BD) => {
     pctEl.textContent = level.endless ? "🏃 " + Math.floor(S.player.x) : pct + "%";
   };
 
+  // makes x, y your save point, with the level as it is now
+  const saveHere = (x, y) => {
+    S.checkpoint = { x, y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.grid.map((r) => r.slice()), looks: { ...S.looks }, notes: { ...S.notes }, bg: S.bgNow, bgLeft: S.bgLeft, bgSplit: S.bgSplit, coolFall: S.coolFall, catTalk: S.catTalk, heroPart: S.heroPart, yarn: S.yarnGot };
+    // glitchy iron still falling goes back where it is, to fall again after a respawn
+    for (const f of S.fallers) {
+      const fy = Math.floor(f.y);
+      if (fy >= 0 && fy < S.grid.length && S.checkpoint.grid[fy][f.x] === AIR) S.checkpoint.grid[fy][f.x] = f.ch;
+    }
+  };
+
   return {
-    pressJump, solidAt, onMovingElevator, update
+    pressJump, saveHere, solidAt, onMovingElevator, update
   };
 };

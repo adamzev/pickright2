@@ -637,6 +637,126 @@ test('The Mega cat boss: wakes, throws yarn, rains fish, naps, only the nap hurt
     awake: 100, nap: 96, tamed: true, pet: ['petMegaCat'], open: true, follows: true, gentle: true, hurts: true })
 })
 
+test('Herobrine: eyes in the dark, then the Ender Dragon, the code monster and him, each one a save point', async ({ page }, info) => {
+  test.setTimeout(120000)
+  await page.goto(home)
+  await playCreative(page)
+  await page.evaluate(() => BDGame.showMenu())
+  await page.evaluate(() => {
+    localStorage.blockdash_creative_v1 = JSON.stringify({ on: false, unlocked: true })
+    const rows = Array.from({ length: 12 }, (_, y) => (y === 11 ? 'g' : '.').repeat(60))
+    rows[10] = '..P' + '.'.repeat(17) + '\u0241' + '.'.repeat(30) + 'E' + '.'.repeat(8)
+    window.T = {
+      wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+      until: async (ok, ms = 9000) => { const end = performance.now() + ms; while (!ok() && performance.now() < end) await T.wait(8); return !!ok() },
+      play: () => { BDGame.showPlay({ name: 'Tap check', rows }, BDGame.showMenu, false); T.s = window.testGame.s; T.p = window.testGame.p },
+      c: () => T.s.critters.find((c) => c.kind === '\u0241' && !c.gone),
+      stage: () => T.c()?.boss?.stage,
+      safe: () => { T.s.hurtT = 9; T.s.hp = 4 },
+      swing: () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', bubbles: true, cancelable: true })),
+      // stands next to it and swings until this part is won
+      win: async (part) => T.until(() => {
+        const c = T.c()
+        if (!c || c.boss.part !== part) return true
+        T.safe()
+        if (!c.boss.open) { c.boss.t = Math.min(c.boss.t, 0.05); return false }
+        c.boss.t = Math.max(c.boss.t, 1)
+        c.boss.hp = Math.min(c.boss.hp, 20) // (four swings instead of twenty-five)
+        Object.assign(T.s.player, { x: c.x > 21 ? c.x - 1.4 : c.x + c.w + 0.6, y: 10.1, vy: 0 })
+        T.swing()
+        return false
+      }, 25000),
+    }
+    T.play()
+  })
+  const shot = (name) => page.locator('#play-canvas').screenshot({ path: info.outputPath(name + '.png') })
+  const see = (stage, ms = 14000) => page.evaluate(([stage, ms]) => T.until(() => { T.safe(); return T.stage() === stage }, ms), [stage, ms])
+  // 1: the eyes. A swing does nothing
+  expect(await page.evaluate(async () => {
+    await T.until(() => T.s.state === 'run')
+    const asleep = !T.c().boss
+    await T.until(() => { T.s.player.x = Math.max(T.s.player.x, 12.5); return !!T.c().boss })
+    await T.wait(2300)
+    T.s.player.x = T.c().x - 1.4; T.swing()
+    await T.wait(50)
+    const r = [asleep, T.s.free, T.stage(), T.c().boss.hp]
+    T.s.player.x = 13
+    return r
+  })).toEqual([true, true, 'eyes', 100])
+  await shot('1-eyes')
+  // 2: the dragon drops fire, lands and rests
+  expect(await see('fly')).toBe(true)
+  await page.waitForTimeout(2600)
+  await shot('2-dragon')
+  expect(await see('drop')).toBe(true)
+  await page.evaluate(() => { T.s.player.x = 45 })
+  await page.waitForTimeout(80)
+  expect(await page.evaluate(() => T.s.player.x < 30)).toBe(true) // the wall
+  await page.evaluate(() => { T.s.player.x = 14 })
+  expect(await see('rest')).toBe(true)
+  await page.waitForTimeout(300)
+  await shot('3-dragon-rest')
+  expect(await page.evaluate(() => [T.c().boss.waves.length > 0, Math.abs(T.c().y + T.c().h - 11) < 0.01])).toEqual([true, true])
+  // the save point: losing now brings you back to the dragon, not the eyes
+  expect(await page.evaluate(async () => {
+    T.p.reset(false)
+    await T.until(() => T.c()?.boss)
+    return [T.c().boss.part, T.s.player.x > 9]
+  })).toEqual(['dragon', true])
+  await page.evaluate(() => T.win('dragon'))
+  // 3: the code monster
+  expect(await page.evaluate(() => T.c().boss.part)).toBe('code')
+  await page.evaluate(() => { T.s.player.x = 14 })
+  expect(await see('throw')).toBe(true)
+  const lanes = await page.evaluate(async () => {
+    const seen = new Set()
+    await T.until(() => { T.safe(); for (const n of T.c().boss.nums) seen.add(n.ch); return seen.size === 2 })
+    return [...seen].sort()
+  })
+  expect(lanes).toEqual(['0', '1'])
+  await shot('4-code')
+  expect(await see('crash')).toBe(true)
+  await shot('5-code-crash')
+  await page.evaluate(() => T.win('code'))
+  // 4: him
+  expect(await page.evaluate(() => T.c().boss.part)).toBe('hero')
+  await page.evaluate(() => { T.s.player.x = 16 })
+  expect(await see('hunt')).toBe(true)
+  expect(await page.evaluate(() => T.until(() => { T.safe(); return T.c().boss.drops.some((d) => d.wait <= 0) }))).toBe(true)
+  await shot('6-herobrine')
+  expect(await see('tired')).toBe(true)
+  await page.waitForTimeout(300)
+  await shot('7-tired')
+  await page.evaluate(() => T.win('hero'))
+  // beaten: the way is open, and he stays beaten if you lose further on
+  expect(await page.evaluate(async () => {
+    const r = [!T.c(), T.s.state, T.s.free]
+    T.s.player.x = 40
+    await T.wait(60)
+    r.push(T.s.player.x > 35)
+    T.p.reset(false)
+    await T.wait(200)
+    r.push(!T.c(), T.s.state)
+    T.p.reset(true) // but starting over brings him back
+    await T.wait(100)
+    r.push(!!T.c())
+    return r
+  })).toEqual([true, 'run', false, true, true, 'run', true])
+  // and each part really can hurt you, standing still
+  expect(await page.evaluate(async () => {
+    const out = {}
+    for (const part of ['dragon', 'code', 'hero']) {
+      T.play()
+      await T.until(() => T.s.state === 'run')
+      T.s.heroPart = { '20,10': part }
+      await T.until(() => { T.s.player.x = Math.max(T.s.player.x, 14); return !!T.c()?.boss })
+      out[part] = await T.until(() => T.s.hp < 4 || T.s.state === 'dead', 14000)
+    }
+    BDGame.showMenu()
+    return out
+  })).toEqual({ dragon: true, code: true, hero: true })
+})
+
 test('The Mega cat block is a mega block like the others: in the Mega tab, solid, and purple', async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 1000 })
   await page.goto(home)

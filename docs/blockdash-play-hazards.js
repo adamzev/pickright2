@@ -8,7 +8,7 @@ window.BDPlayHazards = (S, P, BD) => {
   const {
     AIR, APPLE_DETECTOR_ON, ARROW_SPEED, baseOf, BG_CHANGE, COOL_FALL, BLAZE_DRIFT, BLAZE_MAX,
     BLAZE_REACH, BLAZE_SHOOT, BLOCK_STEP, BOSS_SHOT_SPEED, BULLET_LIFE, BULLET_SPEED,
-    BULLET_TURN, BUTTON_ON, CAT_MOBS, BOTS, GIANT_BOT, MEGA_CAT, TALL_BOTS, BAD_BOT, NORMAL_BOT, ADV_BOT, DRONE_BOT, CAT_SPEED, CHASE_SPEED, clamp, ELEV_DOOR,
+    BULLET_TURN, BUTTON_ON, CAT_MOBS, BOTS, GIANT_BOT, MEGA_CAT, HEROBRINE, TALL_BOTS, BAD_BOT, NORMAL_BOT, ADV_BOT, DRONE_BOT, CAT_SPEED, CHASE_SPEED, clamp, ELEV_DOOR,
     ELEV_DOOR_OPEN, ELEVATOR_BOOST, ENDER_AHEAD, ENDER_BULLET_SPEED, ENDER_NOTICE, ENTER,
     ENTER_DONE, FALL_ACCEL, FALL_MAX, FALL_PUSH, FIREBALL_SPEED, FLIP, FLIP_OPEN,
     FLIP_WOBBLE, FLIPPED, FLOWED, GLITCH_EVERY, GLITCH_HOP, GLITCH_IRON, GRAVITY, H,
@@ -288,6 +288,7 @@ window.BDPlayHazards = (S, P, BD) => {
     for (const c of S.critters) {
       if (c.gone) continue;
       if (c.kind === MEGA_CAT) { if (P.megaCatStep(c, dt, { hurt, touches })) return true; continue; }
+      if (c.kind === HEROBRINE) { if (P.heroStep(c, dt, { hurt, touches })) return true; continue; }
       if (c.kind === GIANT_BOT) { if (P.giantStep(c, dt, { hurt, touches, born })) return true; continue; }
       // awake once any part is on screen; the giant vacuum also comes after
       // you from off the screen, when you're anywhere near

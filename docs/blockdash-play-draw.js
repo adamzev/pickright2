@@ -7,7 +7,7 @@ window.BDPlayDraw = (S, P, BD) => {
   "use strict";
   const {
     AIR, BG_CHANGE, BG_DOWN, ELEVATOR, UP_DOOR, UP_LIFT, UP_LIFT_SHORT, CACTUS, HARM_VOID, ICE_CRYSTAL, isLava, MAGMA, arenaBgOf, Art, baseOf, bgOf, BLINK_TIME, blinkOn, BOSS_PX, BOSS_TOP, CAT_LOOK,
-    CAT_MOB, CAT_MOBS, BOTS, GIANT_BOT, MEGA_CAT, clamp, crashBgOf, DOOR_SWING, drawBackLayer, drawFrontLayer, drawCone, drawExplosion,
+    CAT_MOB, CAT_MOBS, BOTS, GIANT_BOT, MEGA_CAT, HEROBRINE, clamp, crashBgOf, DOOR_SWING, drawBackLayer, drawFrontLayer, drawCone, drawExplosion,
     drawMiniQuarter, drawPlayer, drawTile, drawTree, el, ELEV_DOOR, ELEV_DOOR_OPEN, FAN,
     FLIP, FLOWED, FLYING_PETS, GALAXY_H, GALAXY_LOOK, GALAXY_W, GHOST_EVERY, GLITCH_COLORS,
     GLITCH_SIZE, GLITCH_STONE, glitchLookOn, H, HEALTH_MAX, isDoor, isHidden, isLogged,
@@ -1086,6 +1086,7 @@ window.BDPlayDraw = (S, P, BD) => {
     P.drawSift(); // corrupted mobs' glow (under them) and the souls
     for (const c of S.critters) {
       if (CAT_MOBS.includes(c.kind) || BOTS[c.kind]) { drawCat(c); continue; }
+      if (c.kind === HEROBRINE) { P.drawHero(c); continue; }
       if (c.kind === GIANT_BOT) { P.drawGiant(c); continue; }
       if (c.kind === MEGA_CAT) { P.drawMegaCat(c); continue; }
       if (c.kind === VACUUM) { drawVacuum(c); continue; }
