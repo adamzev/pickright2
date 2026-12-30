@@ -7,6 +7,8 @@
 //             then it crashes: hit it. (Its picture is a stand-in until he shows us his)
 //   4 hero:   Herobrine himself. He teleports (his eyes show where first) and calls lightning
 //             (the spot glows first), then he's out of power: hit him
+// At 0 health he doesn't die, he gets away (his idea): he flies up, lightning strikes him,
+// and he teleports away in a purple swirl. Nothing can hurt you while you watch.
 //
 // Each part is a save point. It's one creature all through: c.x, c.y, c.w and c.h are
 // whichever of them you're fighting, and c.boss.part says which. He watches from the air
@@ -42,6 +44,7 @@ window.BDPlayHerobrine = (S, P, BD) => {
     hunt: [6, "tired", "⚡ Lightning! Get off the glowing spots!"],
     tired: [3.8, "hunt", "⚔️ He's out of power! Hit him!"],
   };
+  const AWAY = { up: 1.2, bolts: 1, swirl: 2.1, goes: 3, shut: 4.2, end: 4.8 }; // the ending, in seconds: when each bit starts (up: when he's all the way up)
   const OPEN = ["rest", "crash", "tired"];
 
   // the first ground at or under this spot, or null
@@ -101,15 +104,42 @@ window.BDPlayHerobrine = (S, P, BD) => {
   };
   const beaten = (c) => {
     const b = c.boss, k = PARTS[b.part];
+    if (k.next === "done") { getAway(c); return; }
     for (let i = 0; i < 5; i++) explode(c.x + (i + 0.5) * c.w / 5, c.y + c.h * (i % 2 ? 0.25 : 0.7), [k.color, "#ffffff", "#8ff4ff", "#1a1a22"]);
     window.BDMusic.sfx("boom");
-    if (k.next === "done") {
-      c.gone = true;
-      P.setFree(b.free);
-      toast("🏆 YOU BEAT HEROBRINE!");
-    } else toast(k.bye);
+    toast(k.bye);
     save(c, k.next);
-    if (k.next !== "done") startPart(c, k.next);
+    startPart(c, k.next);
+  };
+  // The ending. (Saved first: you've won, whatever happens while you watch.)
+  // over: no sword and no health bar any more (blockdash-play-giantbot.js)
+  const getAway = (c) => {
+    const b = c.boss, mid = Math.floor(c.x + c.w / 2);
+    save(c, "done");
+    Object.assign(b, { over: true, open: false, age: 0, drops: [], waves: [], nums: [], strike: 0, from: c.y, to: c.y });
+    for (let i = 0; i < 5 && b.to > 1.5 && !P.solidAt(mid, Math.floor(b.to - 1)); i++) b.to--; // up, but not into a roof
+    window.BDMusic.sfx("thud");
+  };
+  const ease = (k) => k * k * (3 - 2 * k);
+  const during = (b, from, to) => clamp((b.age - from) / (to - from), 0, 1);
+  const awayStep = (c, dt) => {
+    const b = c.boss, was = b.age, now = (at) => was < at && b.age >= at;
+    b.age += dt;
+    c.y = b.from + (b.to - b.from) * ease(during(b, 0, AWAY.up));
+    b.strike -= dt;
+    if (b.age > AWAY.bolts && b.age < AWAY.goes && b.strike <= 0) { // (two a second at most: no fast flashing)
+      b.strike = calm() ? 0.9 : 0.5;
+      b.boltT = BOLT;
+      window.BDMusic.sfx("crackle");
+      sparkle(c.x + c.w / 2, c.y + 0.4, ["#ffffff", "#8ff4ff", "#fff4b4"]);
+    }
+    if (b.boltT > 0) b.boltT -= dt;
+    if (now(AWAY.swirl)) window.BDMusic.sfx("galaxy");
+    if (now(AWAY.shut)) { window.BDMusic.sfx("pop"); sparkle(c.x + c.w / 2, c.y + 1, ["#b46bff", "#7a2fd0", "#f4e8ff"]); }
+    if (b.age < AWAY.end) return;
+    c.gone = true;
+    P.setFree(b.free);
+    toast("👀 You won! But Herobrine got away…");
   };
   const wake = (c) => {
     const p = S.player, home = c.x + c.w / 2, floor = groundAt(home, c.y + c.h - 0.5) ?? c.y + c.h;
@@ -135,7 +165,7 @@ window.BDPlayHerobrine = (S, P, BD) => {
   const heroStep = (c, dt, { hurt, touches }) => {
     const p = S.player, me = p.x + PLAYER_W / 2;
     c.homeKey = c.homeKey || noteKey(Math.floor(c.x + c.w / 2), Math.floor(c.y + c.h - 0.5));
-    if (S.heroPart && S.heroPart[c.homeKey] === "done") { c.gone = true; return false; } // beaten before your last save point
+    if (!c.boss && S.heroPart && S.heroPart[c.homeKey] === "done") { c.gone = true; return false; } // beaten before your last save point
     if (!c.boss) { // (he waits until you're on the ground: that's where you'll come back to)
       if (Math.abs(me - c.x - c.w / 2) < WAKE && Math.abs(p.y + PLAYER_H - c.y - c.h) < 6 && p.onGround) wake(c);
       return false;
@@ -147,6 +177,7 @@ window.BDPlayHerobrine = (S, P, BD) => {
     if (S.swingWait > 0) S.swingWait -= dt;
     if (b.shown > b.hp) b.shown = Math.max(b.hp, b.shown - 25 * dt);
     if (p.x + PLAYER_W > b.wall) p.x = b.wall - PLAYER_W;
+    if (b.over) { awayStep(c, dt); return false; }
     b.t -= dt;
     b.next -= dt;
     c.face = b.part === "dragon" && b.stage === "fly" ? c.face : dir;
@@ -259,15 +290,45 @@ window.BDPlayHerobrine = (S, P, BD) => {
       ctx.fillStyle = "#ffffff"; ctx.fillRect(x + side - TS * 0.1, y, TS * 0.2, h);
     }
   };
+  // a purple swirl of squares: three arms, turning. k: how open it is, 0 to 1
+  const PURPLES = ["#f4c8ff", "#d05bff", "#b46bff", "#7a2fd0", "#4a1a90"];
+  const drawSwirl = (mx, my, k) => {
+    const R = TS * 2.3 * k, bit = TS / 8, snap = (v) => Math.round(v / bit) * bit, spin = S.time * (calm() ? 1.2 : 4);
+    if (k <= 0) return;
+    for (const [out, col] of [[1, "rgba(122, 47, 208, 0.3)"], [0.62, "rgba(74, 26, 144, 0.6)"], [0.3, "#12041f"]]) {
+      const r = snap(R * out); // a blocky round: two boxes across each other
+      ctx.fillStyle = col;
+      ctx.fillRect(mx - r, my - r * 0.6, r * 2, r * 1.2); ctx.fillRect(mx - r * 0.6, my - r, r * 1.2, r * 2);
+    }
+    for (let arm = 0; arm < 3; arm++) for (let i = 1; i <= 12; i++) {
+      const r = R * i / 12, a = arm * Math.PI * 2 / 3 + i * 0.42 - spin, size = snap(TS * (0.14 + 0.02 * i) * Math.max(k, 0.4));
+      ctx.fillStyle = PURPLES[Math.floor(i / 2.6)];
+      ctx.fillRect(mx + snap(Math.cos(a) * r) - size / 2, my + snap(Math.sin(a) * r) - size / 2, size, size);
+    }
+  };
+  const drawAway = (c) => {
+    const b = c.boss, mx = X(c.x + c.w / 2), my = (c.y + c.h / 2) * TS, k = ease(during(b, AWAY.goes, AWAY.shut)); // k: how far into the swirl he is
+    drawSwirl(mx, my, ease(during(b, AWAY.swirl, AWAY.goes)) * (1 - during(b, AWAY.shut, AWAY.end)));
+    if (b.boltT > 0) drawBolt({ x: c.x + c.w / 2, top: S.camY, land: c.y + 0.3 });
+    if (k >= 1) return;
+    ctx.save();
+    ctx.translate(mx, my);
+    ctx.rotate(-k * Math.PI * (calm() ? 1 : 4));
+    ctx.scale(1 - k, 1 - k);
+    drawHim(-c.w * TS / 2, -c.h * TS / 2, c.w * TS, c.h * TS);
+    ctx.restore();
+  };
   const drawHero = (c) => {
     const b = c.boss, x = X(c.x), y = c.y * TS, w = c.w * TS, h = c.h * TS;
     if (!b) { Art.drawSprite(ctx, c.ch, x, y, w, h); drawEyes(x, y, w, h); return; }
-    // the dark, over the level but not over you or them
-    ctx.fillStyle = `rgba(4, 4, 14, ${((b.part === "arrive" ? 0.9 : 0.45) * b.dark).toFixed(3)})`;
+    // the dark, over the level but not over you or them (darker as he goes, then the light comes back)
+    const dark = b.over ? (0.45 + 0.25 * during(b, 0, AWAY.up)) * (1 - during(b, AWAY.shut, AWAY.end)) : b.part === "arrive" ? 0.9 : 0.45;
+    ctx.fillStyle = `rgba(4, 4, 14, ${(dark * b.dark).toFixed(3)})`;
     ctx.fillRect(-TS, (S.camY - 1) * TS, canvas.width / S.zoom + TS * 2, canvas.height / S.zoom + TS * 2);
     const wx = X(b.wall), top = (b.floor - 12) * TS;
     ctx.fillStyle = "rgba(255, 255, 255, 0.2)"; ctx.fillRect(wx, top, TS * 0.3, 12 * TS);
     ctx.fillStyle = "#e8fbff"; ctx.fillRect(wx + TS * 0.11, top, TS * 0.08, 12 * TS);
+    if (b.over) { drawAway(c); return; }
     if (b.part === "arrive") { // eyes first, then a little of him
       const k = clamp(b.dark * 1.4, 0, 1);
       ctx.globalAlpha = 0.14 * clamp((3.4 - b.t - 1.6) / 1.4, 0, 1);

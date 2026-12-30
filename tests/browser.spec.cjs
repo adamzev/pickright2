@@ -657,7 +657,7 @@ test('Herobrine: eyes in the dark, then the Ender Dragon, the code monster and h
       // stands next to it and swings until this part is won
       win: async (part) => T.until(() => {
         const c = T.c()
-        if (!c || c.boss.part !== part) return true
+        if (!c || c.boss.over || c.boss.part !== part) return true
         T.safe()
         if (!c.boss.open) { c.boss.t = Math.min(c.boss.t, 0.05); return false }
         c.boss.t = Math.max(c.boss.t, 1)
@@ -728,6 +728,14 @@ test('Herobrine: eyes in the dark, then the Ender Dragon, the code monster and h
   await page.waitForTimeout(300)
   await shot('7-tired')
   await page.evaluate(() => T.win('hero'))
+  // at 0 he gets away: up he flies, lightning strikes him, and a purple swirl takes him. Nothing hurts you
+  const away = (at) => page.evaluate((at) => T.until(() => !T.c() || T.c().boss.age >= at), at)
+  expect(await page.evaluate(() => { T.s.hurtT = 0; T.s.hp = 4; T.at = T.c().y; T.s.player.x = Math.max(9, T.c().x - 4); return [T.c().boss.over, T.s.free] })).toEqual([true, true])
+  await away(1.1); await shot('8-away-lightning')
+  expect(await page.evaluate(() => [T.at - T.c().y > 3, document.querySelector('.sword-btn').style.display])).toEqual([true, 'none'])
+  await away(2.9); await shot('9-away-swirl')
+  await away(3.6); await shot('10-away-going')
+  expect(await page.evaluate(async () => { await T.until(() => !T.c()); return T.s.hp })).toBe(4)
   // beaten: the way is open, and he stays beaten if you lose further on
   expect(await page.evaluate(async () => {
     const r = [!T.c(), T.s.state, T.s.free]

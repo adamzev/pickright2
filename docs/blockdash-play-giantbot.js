@@ -121,7 +121,7 @@ window.BDPlayGiantBot = (S, P, BD) => {
   };
 
   // the boss you're fighting: the Giant robot, the Mega cat (blockdash-play-megacat.js) or Herobrine (blockdash-play-herobrine.js)
-  const giant = () => S.critters.find((c) => [GIANT_BOT, MEGA_CAT, HEROBRINE].includes(c.kind) && c.boss && !c.gone);
+  const giant = () => S.critters.find((c) => [GIANT_BOT, MEGA_CAT, HEROBRINE].includes(c.kind) && c.boss && !c.boss.over && !c.gone);
   const gapTo = (c) => Math.max(c.x - (S.player.x + PLAYER_W), S.player.x - (c.x + c.w), 0);
   const inReach = (c) => gapTo(c) <= REACH && S.player.y + PLAYER_H >= c.y - 1.2;
   // While it's down: a big sign over it and yellow corners round it, so you can't miss that it's
