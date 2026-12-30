@@ -4,7 +4,7 @@
 //   2 dragon: he brings back the Ender Dragon. It drops fire (a mark shows where), then
 //             lands with a shockwave each way (jump it) and rests: hit it
 //   3 code:   he summons the code monster. It throws 0s low (jump) and 1s high (stay down),
-//             then it crashes: hit it. (Its picture is a stand-in until he shows us his)
+//             then it crashes: hit it. It's a stick figure with 2 swords and code flying around it
 //   4 hero:   Herobrine himself. He teleports (his eyes show where first) and calls lightning
 //             (the spot glows first), then he's out of power: hit him
 // At 0 health he doesn't die, he gets away (his idea): he flies up, lightning strikes him,
@@ -377,13 +377,51 @@ window.BDPlayHerobrine = (S, P, BD) => {
     if (b.part === "dragon") {
       const flap = b.stage === "rest" ? 0.94 : 1 + Math.sin(S.time * (calm() ? 4 : 11)) * 0.1;
       Art.drawSprite(ctx, "dragon", -w / 2, -h * flap, w, h * flap); // his own drawing
-    } else Art.drawSprite(ctx, b.stage === "crash" ? "codeMonster2" : "codeMonster", -w / 2, -h, w, h);
+    } else drawCodeMonster(b, w, h);
     ctx.restore();
     if (b.stage === "crash") {
       ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#ff5a5a";
       ctx.font = `bold ${Math.round(TS * 0.7)}px ui-monospace, monospace`;
-      ctx.fillText("ERROR!", x + w / 2, y + h * 0.86);
+      ctx.lineWidth = 5; ctx.strokeStyle = "#06210c"; ctx.strokeText("ERROR!", x + w / 2, y + h * 0.6);
+      ctx.fillText("ERROR!", x + w / 2, y + h * 0.6);
     }
+  };
+
+  // The code monster, standing at 0, 0: the stick figure, a sword in each hand, and code
+  // flying around it (behind it, then in front). The code is just for looks: smaller and
+  // dimmer than the numbers it throws. When it crashes, the swords droop and the code falls
+  const CODE_BITS = 14;
+  const drawCodeMonster = (b, w, h) => {
+    const crashed = b.stage === "crash", fell = crashed ? clamp((STAGES.crash[0] - b.t) / 0.6, 0, 1) : 0;
+    const px = w / 32, spin = S.time * (calm() ? 0.5 : 1.6);
+    const code = (front) => {
+      ctx.save();
+      if (ctx.getTransform().a < 0) ctx.scale(-1, 1); // so the numbers aren't backwards
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = `bold ${Math.round(TS * 0.5)}px ui-monospace, monospace`;
+      const alpha = ctx.globalAlpha;
+      for (let i = 0; i < CODE_BITS; i++) {
+        const a = i / CODE_BITS * Math.PI * 2 + (crashed ? 0 : spin), near = Math.sin(a);
+        if (near >= 0 !== front) continue;
+        const y = -h * (0.25 + (i * 5 % CODE_BITS) / CODE_BITS * 0.6) + near * h * 0.08;
+        ctx.globalAlpha = alpha * (front ? 1 : 0.6);
+        ctx.fillStyle = "#3fdc5e"; ctx.strokeStyle = "#06210c"; ctx.lineWidth = 3;
+        const ch = i % 2 ? "1" : "0", bx = Math.cos(a) * w * 0.7, by = y + (-TS * 0.2 - y) * fell * fell;
+        ctx.strokeText(ch, bx, by); ctx.fillText(ch, bx, by);
+      }
+      ctx.restore();
+    };
+    code(false);
+    for (const side of [-1, 1]) { // his sword drawing points up and to the right, and its handle is at 4, 11
+      ctx.save();
+      ctx.translate(side * (crashed ? 8 : 10) * px, (crashed ? -8 : -17) * px);
+      ctx.scale(side, 1);
+      ctx.rotate(crashed ? 1.75 * fell : calm() ? -0.3 : -0.3 + Math.sin(S.time * 5 + side) * 0.15);
+      Art.drawSprite(ctx, "swordDiamond", -4 * px, -11 * px, 16 * px, 16 * px);
+      ctx.restore();
+    }
+    Art.drawSprite(ctx, crashed ? "codeMonster2" : "codeMonster", -w / 2, -h, w, h);
+    code(true);
   };
 
   return { drawHero, heroStep };

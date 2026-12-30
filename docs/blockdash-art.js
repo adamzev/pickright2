@@ -2190,26 +2190,28 @@ window.BDArt = (() => {
     "....ggGGggGG....",
   ], { h: "#2b1d10", s: "#b98a68", S: "#96694c", w: "#ffffff", n: "#7d4f38", b: "#5a3520",
     c: "#1aa5a5", C: "#137b7b", j: "#443a9c", J: "#342c7a", g: "#5c5c5c", G: "#454545" });
-  // The code monster: a stand-in until he shows us his picture. Then it crashes: X eyes
-  const codeMonsterLook = (eyes) => paintMap([
-    "kk....kkkk....kk",
-    "kgk.kkkkkkkk.kgk",
-    ".kgkkgkkgkkgkgk.",
-    "..kkkkkkkkkkkk..",
-    ".kk" + eyes[0] + "kk" + eyes[0] + "kk.",
-    ".kk" + eyes[1] + "kk" + eyes[1] + "kk.",
-    ".kk" + eyes[2] + "kk" + eyes[2] + "kk.",
-    "kkkkkkkkkkkkkkkk",
-    "kGkgGgGgGgGgGkGk",
-    "kgkkkkkkkkkkkkgk",
-    "kGkgkGGkgkGGkkGk",
-    "kgkgkGGkgkGGkkgk",
-    "kGkkkkkkkkkkkkGk",
-    "gg.kgkk..kkgk.gg",
-    "...kkgk..kgkk...",
-    "..ggggg..ggggg..",
-  ], { k: "#0c1a10", g: "#2fbf4a", G: "#6dff7a", r: "#ff3b3b", w: "#ffffff" });
-  const codeMonster = codeMonsterLook(["GGG", "GwG", "GGG"]), codeMonster2 = codeMonsterLook(["rkr", "krk", "rkr"]);
+  // The code monster, his idea: a stick figure with 2 swords and code flying around it.
+  // This is just the figure: the swords (his sword drawing) and the code are added in play
+  // (blockdash-play-herobrine.js). When it crashes: X eyes, and its arms hang down
+  const codeMonsterLook = (crashed) => mk(32, 32, (c) => {
+    const line = (x0, y0, x1, y1) => { // [the pixels of a line, 2 thick]
+      const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)), out = [];
+      for (let i = 0; i <= n; i++) out.push([Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), 2, 2]);
+      return out;
+    };
+    const arms = crashed ? [[15, 15, 9, 18], [9, 18, 7, 23], [15, 15, 21, 18], [21, 18, 23, 23]] : [[15, 15, 9, 18], [9, 18, 5, 14], [15, 15, 21, 18], [21, 18, 25, 14]];
+    const body = [[15, 12, 15, 21], [15, 21, 9, 29], [15, 21, 21, 29], ...arms].flatMap((l) => line(...l));
+    const head = [[12, 1, 8, 12], [11, 2, 10, 10], [10, 3, 12, 8]];
+    for (const [x, y, w, h] of [...body, ...head]) rect(c, x - 1, y - 1, w + 2, h + 2, "#06210c");
+    for (const [x, y, w, h] of [...body, ...head]) rect(c, x, y, w, h, "#6dff7a");
+    rect(c, 12, 3, 8, 8, "#0c1a10"); // a screen for a face
+    for (const x of [12, 17]) {
+      if (crashed) for (const [dx, dy] of [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]]) rect(c, x + dx, 4 + dy, 1, 1, "#ff3b3b");
+      else { rect(c, x, 5, 3, 2, "#6dff7a"); rect(c, x + 1, 5, 1, 1, "#ffffff"); }
+    }
+    rect(c, 13, crashed ? 9 : 8, 6, 1, crashed ? "#ff3b3b" : "#6dff7a");
+  });
+  const codeMonster = codeMonsterLook(false), codeMonster2 = codeMonsterLook(true);
   const giantBot = paintMap([
     "..........y..........y..........",
     "..........d..........d..........",

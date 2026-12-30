@@ -716,6 +716,7 @@ test('Herobrine: eyes in the dark, then the Ender Dragon, the code monster and h
   expect(lanes).toEqual(['0', '1'])
   await shot('4-code')
   expect(await see('crash')).toBe(true)
+  await page.waitForTimeout(900) // (the swords droop and the code falls)
   await shot('5-code-crash')
   await page.evaluate(() => T.win('code'))
   // 4: him
