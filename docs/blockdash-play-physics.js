@@ -9,7 +9,7 @@ window.BDPlayPhysics = (S, P, BD) => {
   const BIG_FALL = 3; // blocks you fall before the Cool fall starts
   const SPACE_FLY_V = 6; // how fast you float up or down in Meteor dodge
   const {
-    AIR, baseOf, BG_CHANGE, COOL_FALL, NEW_AREA, CAT_FRIEND, BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, SOFT_SPIKE, SOFT_UP, SOFT_BACK, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
+    AIR, baseOf, BG_CHANGE, COOL_FALL, NEW_AREA, CAT_FRIEND, DOWN_DEVICE, BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, SOFT_SPIKE, SOFT_UP, SOFT_BACK, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
     CAT_BED_BOUNCE, CAT_DOOR, CATNIP, CHEST, CHEST_OPEN, clamp, CLIMB_V, CLIMBABLE, COBWEB,
     COIN_VALUE, COYOTE, FISH, LAG, LAG_DEFAULT, CODE0, CRASH, dailyNote, DEEP_PORTAL, DOOR_REACH, EFFECT_TIME, ELEV_DOOR,
     ELEVATOR, FLIP, FLY_THRUST, FLY_UP_V, GLIDE_FALL, GLITCH_END, GLITCH_STONE, GOLD_APPLE,
@@ -221,6 +221,10 @@ window.BDPlayPhysics = (S, P, BD) => {
       const ease = k * k * (3 - 2 * k);
       const to = clamp(S.player.x - VIEW_COLS * 0.32, 0, Math.max(0, S.width - VIEW_COLS));
       S.camX = S.warp.from + (to - S.warp.from) * ease;
+      if (S.warp.fromY != null && S.grid.length > H) { // the Down device: up and down too
+        const toY = clamp(S.player.y - H / 2, 0, S.grid.length - H);
+        S.camY = S.warp.fromY + (toY - S.warp.fromY) * ease;
+      }
       if (k >= 1) {
         S.warp = null;
         sparkle(S.player.x + PLAYER_W / 2, S.player.y + PLAYER_H / 2, ["#b46bff", "#f4f0ff"]);
@@ -704,6 +708,7 @@ window.BDPlayPhysics = (S, P, BD) => {
           window.BDMusic.sfx("cat");
           continue;
         }
+        if (ch === DOWN_DEVICE) { S.grid[y][x] = AIR; P.gotDevice(x, y); continue; }
         if (ch === NEW_AREA) {
           S.grid[y][x] = AIR;
           const name = S.notes[noteKey(x, y)] || "Secret place";
@@ -889,7 +894,7 @@ window.BDPlayPhysics = (S, P, BD) => {
 
   // makes x, y your save point, with the level as it is now
   const saveHere = (x, y) => {
-    S.checkpoint = { x, y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.grid.map((r) => r.slice()), looks: { ...S.looks }, notes: { ...S.notes }, bg: S.bgNow, bgLeft: S.bgLeft, bgSplit: S.bgSplit, coolFall: S.coolFall, catTalk: S.catTalk, heroPart: S.heroPart, yarn: S.yarnGot };
+    S.checkpoint = { x, y, score: S.score, megas: S.megas, rods: S.rods, pearls: S.pearls, eyes: S.eyes, keys: S.keys, fish: S.fish, grid: S.grid.map((r) => r.slice()), looks: { ...S.looks }, notes: { ...S.notes }, bg: S.bgNow, bgLeft: S.bgLeft, bgSplit: S.bgSplit, coolFall: S.coolFall, catTalk: S.catTalk, heroPart: S.heroPart, device: S.device && { ...S.device }, yarn: S.yarnGot };
     // glitchy iron still falling goes back where it is, to fall again after a respawn
     for (const f of S.fallers) {
       const fy = Math.floor(f.y);

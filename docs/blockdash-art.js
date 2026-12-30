@@ -2154,6 +2154,25 @@ window.BDArt = (() => {
   ], BAD_BOT_COLORS);
   // The Giant robot, a boss (his idea): standing, shooting, and bent down to punch the ground
   const GIANT_COLORS = { ...BOT_COLORS, c: "#ff3b3b", M: "#8794a3", L: "#c3ccd6", D: "#5a6472", r: "#a8541c" };
+  // Down device: a metal machine with a glowing arrow pointing down
+  const downDevice = paintMap([
+    "......kkkk......",
+    "......kyyk......",
+    "..kkkkkkkkkkkk..",
+    ".kLLLLLLLLLLLLk.",
+    ".kLMMMMMMMMMMDk.",
+    ".kLMkkkkkkkkMDk.",
+    ".kLMkkCCCCkkMDk.",
+    ".kLMkkCwwCkkMDk.",
+    ".kLMkkCwwCkkMDk.",
+    ".kLMCCCCCCCCMDk.",
+    ".kLMkCCCCCCkMDk.",
+    ".kLMkkCCCCkkMDk.",
+    ".kLMkkkCCkkkMDk.",
+    ".kLMkkkkkkkkMDk.",
+    ".kDDDDDDDDDDDDk.",
+    "..kkkkkkkkkkkk..",
+  ], { k: "#101820", L: "#c3ccd6", M: "#8794a3", D: "#5a6675", C: "#4fe0ff", w: "#ffffff", y: "#ffd54a", r: "#ff5a4a", g: "#5fd35f" });
   // Herobrine: a blocky person with white eyes. 16 by 32 (his eyes glow in play)
   const herobrine = paintMap([
     "....hhhhhhhh....",
@@ -5151,6 +5170,7 @@ window.BDArt = (() => {
     advancedBot2,
     "\u0232": droneBot,
     droneBot2,
+    "\u0242": downDevice,
     "\u0241": herobrine,
     codeMonster,
     codeMonster2,
@@ -5472,6 +5492,7 @@ window.BDArt = (() => {
     { key: "\u020c", label: "Mysterious potion" },
     { key: "\u020d", label: "Grow potion" },
     { key: "\u01b3", label: "Wall jump power" },
+    { key: "\u0242", label: "Down device" },
     { key: "\u01b4", label: "Nine lives power" },
     { key: "\u01b5", label: "Fish" },
     { key: "\u01b6", label: "Yarn ball" },

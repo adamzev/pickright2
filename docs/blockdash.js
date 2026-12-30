@@ -122,6 +122,7 @@
     "\u023e": { name: "Far Away circles", solid: true },
     "\u023f": { name: "Far Away window", solid: true },
     "\u0236": { name: "Mega cat boss" }, // (the Mega cat block is an ordinary mega: see BDArt.MEGA) (blockdash-play-megacat.js)
+    "\u0242": { name: "Down device" }, // carry it: Enter takes you down, and back up (blockdash-play-device.js)
     "\u0241": { name: "Herobrine boss" }, // (blockdash-play-herobrine.js)
     "\u0235": { name: "Giant robot" }, // a boss (blockdash-play-giantbot.js)
     "\u0230": { name: "Normal bot" }, // walks after you: two stomps
@@ -442,6 +443,7 @@
   const STAMPER = "\u0233", BELT = "\u0234";
   const GIANT_BOT = "\u0235", GIANT_W = 4, GIANT_H = 5;
   const MEGA_CAT = "\u0236", MEGA_CAT_SIZE = 3;
+  const DOWN_DEVICE = "\u0242";
   const HEROBRINE = "\u0241"; // the boss in four parts: him, the Ender Dragon, the code monster, then him
   const TALL_BOTS = [NORMAL_BOT, ADV_BOT];
   const CAT_MOBS = [SLEEPY_CAT, CAT_MOB, MINI_BOT]; // the friendly ones: they stroll about and never hurt you
@@ -548,7 +550,7 @@
     beach: ["🏖 Beach", [SAND, SANDSTONE, CACTUS, MAGMA, WATER]],
     ice: ["🧊 Ice", [ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE]],
     // the newest blocks: when new ones are added, put them here and take the oldest out
-    new: ["🆕 New", [HEROBRINE, CAT_FRIEND, SOFT_SPIKE, ...FAR_AWAY, MEGA_CAT, GIANT_BOT, STAMPER, BELT, ...Object.keys(BOTS), ...FACTORY_BLOCKS, BG_DOWN, NEW_AREA, COOL_FALL, SCREEN, CODE_SCREEN, ...LIMINAL, ...LIMINAL_DECOR, LINK, CUTSCENE, LAG, CODE0, POTION, GROW_POTION, FLY_CAT]],
+    new: ["🆕 New", [DOWN_DEVICE, HEROBRINE, CAT_FRIEND, SOFT_SPIKE, ...FAR_AWAY, MEGA_CAT, GIANT_BOT, STAMPER, BELT, ...Object.keys(BOTS), ...FACTORY_BLOCKS, BG_DOWN, NEW_AREA, COOL_FALL, SCREEN, CODE_SCREEN, ...LIMINAL, ...LIMINAL_DECOR, LINK, CUTSCENE, LAG, CODE0, POTION, GROW_POTION, FLY_CAT]],
   };
   // Texture packs (his idea): each theme is a pack you tick to get its blocks.
   // Everything else is the Default pack, always there. So are these, which
@@ -571,7 +573,7 @@
   // The background layer: blocks drawn darker behind the level, just for
   // looks. Nothing in it is solid or does anything. The foreground layer (his
   // idea) is the opposite: in front of the level and of you. These can't go in either.
-  const BACK_HIDE = "PKOMhCGE" + NEW_AREA + CAT_FRIEND + CRASH + CUTSCENE + LINK + CODE_SCREEN;
+  const BACK_HIDE = "PKOMhCGE" + DOWN_DEVICE + NEW_AREA + CAT_FRIEND + CRASH + CUTSCENE + LINK + CODE_SCREEN;
   const BLOCK_STEP = 0.06; // seconds for a pushed, shoved or dropping block to move one square
   const GALAXY_KEY = "blockdash_galaxy"; // "1" once you've escaped: armor and the skin are yours
   const galaxyWon = () => {
@@ -609,12 +611,12 @@
   const MEGA_PICK = "~"; // likewise, the palette button that opens the mega blocks
 
   const PALETTE = ["g", "s", "p", "n", "k", "e", "m", "t", "T", "h", "A", SOFT_SPIKE, "L", "U", "D", "F", "S", "Z",
-    "W", "Y", "V", "Q", "N", "I", "C", "d", "+", "$", "@", "r", "9", "o", "H", "R", "b", "%", "w", "f", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "E", "G", "J", "B", IRON, GLITCH_STONE, GLITCH_IRON, WATER, CRASH, CODE0, GLITCH_END, DEEP_PORTAL, SIFT_PORTAL, ...SIFT_BLOCKS, SOUL, TELEPORT, ELEVATOR, LIFT, ELEV_DOOR, UP_DOOR, UP_LIFT, UP_LIFT_SHORT, BG_CHANGE, BG_DOWN, COOL_FALL, NEW_AREA, MINIGAME, CAT_BED, SCRATCH_POST, WALL_JUMP, NINE_LIVES, FISH, YARN, CAT_LEAVES, BOX, CATNIP, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, ...SHINY_BLOCKS, STAMPER, BELT, ...FACTORY_BLOCKS, ...FAR_AWAY, CAT_DOOR, ...TREE_PARTS, VOID, HARM_VOID, FAN, CASTLE_WALL, BATTLEMENTS, ...CONCRETES, CHEST, PLAT_SIDE, PLAT_UPDOWN, FLIP, COBWEB, SAND, SANDSTONE, MAGMA, CACTUS, ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE, ...LIMINAL, REINFORCED, "\u01fb", SCULK, SCULK_SENSOR, APPLE_DETECTOR, GOLD_APPLE, PISTON, RED_ENERGY, ...CRITTERS, CAT_FRIEND, FLY_CAT, POTION, GROW_POTION, PUSH, SHOVE, ENTER, ...WIRES, BUTTON, LEVER, LAMP, ZOMBIE_TRAP, ...DECOR, ...DOORS, KEY, "P", ERASER];
+    "W", "Y", "V", "Q", "N", "I", "C", "d", "+", "$", "@", "r", "9", "o", "H", "R", "b", "%", "w", "f", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "E", "G", "J", "B", IRON, GLITCH_STONE, GLITCH_IRON, WATER, CRASH, CODE0, GLITCH_END, DEEP_PORTAL, SIFT_PORTAL, ...SIFT_BLOCKS, SOUL, TELEPORT, ELEVATOR, LIFT, ELEV_DOOR, UP_DOOR, UP_LIFT, UP_LIFT_SHORT, BG_CHANGE, BG_DOWN, COOL_FALL, NEW_AREA, MINIGAME, CAT_BED, SCRATCH_POST, WALL_JUMP, DOWN_DEVICE, NINE_LIVES, FISH, YARN, CAT_LEAVES, BOX, CATNIP, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, ...SHINY_BLOCKS, STAMPER, BELT, ...FACTORY_BLOCKS, ...FAR_AWAY, CAT_DOOR, ...TREE_PARTS, VOID, HARM_VOID, FAN, CASTLE_WALL, BATTLEMENTS, ...CONCRETES, CHEST, PLAT_SIDE, PLAT_UPDOWN, FLIP, COBWEB, SAND, SANDSTONE, MAGMA, CACTUS, ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE, ...LIMINAL, REINFORCED, "\u01fb", SCULK, SCULK_SENSOR, APPLE_DETECTOR, GOLD_APPLE, PISTON, RED_ENERGY, ...CRITTERS, CAT_FRIEND, FLY_CAT, POTION, GROW_POTION, PUSH, SHOVE, ENTER, ...WIRES, BUTTON, LEVER, LAMP, ZOMBIE_TRAP, ...DECOR, ...DOORS, KEY, "P", ERASER];
 
   // The boss arena is drawn in the same editor as the level, with a slightly
   // different set of blocks: no portals or save points in the arena, and Boss
   // platforms only there. (Dialog, Stop and Lag work in there too: his ask, 2026-12-25)
-  const LEVEL_ONLY = "MGECHR" + HEROBRINE + CAT_FRIEND + CRASH + CODE0 + CUTSCENE + LINK + CODE_SCREEN + GROW_POTION; // (the Grow potion only goes in the Tiny arena)
+  const LEVEL_ONLY = "MGECHR" + DOWN_DEVICE + HEROBRINE + CAT_FRIEND + CRASH + CODE0 + CUTSCENE + LINK + CODE_SCREEN + GROW_POTION; // (the Grow potion only goes in the Tiny arena)
   // the fake crash's arena: like the boss arena, but End portals (the way
   // out) instead of Boss platforms
   const CRASH_HIDE = LEVEL_ONLY.replace("E", "") + "J";
@@ -5737,7 +5739,7 @@
     // They filter together with the search box.
     const DANGER = ["t", "T", "h", "A", "L", "U", "D", "F", "S", "Z", "8", HARM_VOID, FLIP, COBWEB, MAGMA, CACTUS, ICE_CRYSTAL, BRITTLE_ICE];
     const MOBS = ["W", "Y", "V", "Q", "N", ...CRITTERS, CAT_FRIEND, FLY_CAT, SOUL];
-    const ITEMS = ["d", "b", "w", POTION, GROW_POTION, "f", "r", "o", "9", "$", "+", "@", "%", KEY, FISH, YARN, CATNIP, WALL_JUMP, NINE_LIVES, CHEST, GOLD_APPLE];
+    const ITEMS = ["d", "b", "w", POTION, GROW_POTION, "f", "r", "o", "9", "$", "+", "@", "%", KEY, FISH, YARN, CATNIP, DOWN_DEVICE, WALL_JUMP, NINE_LIVES, CHEST, GOLD_APPLE];
     const MACHINES = [STAMPER, BELT, ELEVATOR, LIFT, ELEV_DOOR, UP_LIFT, UP_LIFT_SHORT, UP_DOOR, PUSH, SHOVE, ...WIRES, BUTTON, LEVER, LAMP,
       PLAT_SIDE, PLAT_UPDOWN, TELEPORT, ...DOORS, "I", "m", "0", CAT_BED, SCRATCH_POST, CAT_LEAVES, "\u01c6", "\u01ca", "\u01cb", APPLE_DETECTOR, PISTON, RED_ENERGY];
     const SPECIAL = [SOFT_SPIKE, "P", "E", "C", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "G", "R", "H", "J", BG_CHANGE, BG_DOWN, COOL_FALL, NEW_AREA, MINIGAME, BOX, CAT_DOOR, ZOMBIE_TRAP, ENTER, FAN, CRASH, GLITCH_END, ESSENCE, DEEP_PORTAL, SIFT_PORTAL, SCULK_SENSOR, CODE0];
@@ -7075,7 +7077,7 @@
     BLINK_TIME, blinkOn, BLOCK_STEP, BOSS_BODY, BOSS_HP, BOSS_PX, BOSS_SHOT_SPEED,
     BOSS_STAGE, BOSS_TOP, BOSS_X, BOUNCE_V, BOX, BOX_OPEN, boxArenaGrid, builtinLevels,
     BULLET_LIFE, BULLET_SPEED, BULLET_TURN, BUTTON, BUTTON_ON, CARDBOARD, CASTLE_WALL,
-    CAT_BED, CAT_BED_BOUNCE, CAT_DOOR, CAT_LOOK, CAT_MOB, CAT_MOBS, STAMPER, BELT, MEGA_CAT, HEROBRINE, YARN, GIANT_BOT, GIANT_W, GIANT_H, BOTS, TALL_BOTS, BAD_BOT, NORMAL_BOT, ADV_BOT, DRONE_BOT, CAT_SPEED, CATNIP, FISH, FLY_CAT, GROW_POTION, POTION, TINY_BG, TINY_PX,
+    CAT_BED, CAT_BED_BOUNCE, CAT_DOOR, CAT_LOOK, CAT_MOB, CAT_MOBS, STAMPER, BELT, MEGA_CAT, HEROBRINE, DOWN_DEVICE, DECOR, YARN, GIANT_BOT, GIANT_W, GIANT_H, BOTS, TALL_BOTS, BAD_BOT, NORMAL_BOT, ADV_BOT, DRONE_BOT, CAT_SPEED, CATNIP, FISH, FLY_CAT, GROW_POTION, POTION, TINY_BG, TINY_PX,
     BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, SOFT_SPIKE, SOFT_UP, SOFT_BACK,
     CHASE_SPEED, CHEST, CHEST_OPEN, clamp, CLIMB_V, CLIMBABLE, COBWEB, COIN_VALUE, CONCRETES,
     COYOTE, CRASH, crashArenaGrid, crashBgOf, CRITTERS, CUT_END, dailyLevelDone, dailyNote,
@@ -7626,6 +7628,7 @@
       S.coolFall = !!(S.checkpoint && S.checkpoint.coolFall); // touched a Cool fall block
       S.catTalk = S.checkpoint ? S.checkpoint.catTalk || null : null; // the words of the Cat friend you've met
       S.heroPart = S.checkpoint ? S.checkpoint.heroPart || null : null; // how far you got with each Herobrine
+      S.device = S.checkpoint && S.checkpoint.device ? { ...S.checkpoint.device } : null; // the Down device you carry
       S.fallTop = null; // your highest point since you last stood on something
       S.face = 1; // which way you last ran: 1 right, -1 left
       S.running = false; // on the ground and moving: your legs go
@@ -7787,6 +7790,9 @@
     Object.assign(P, window.BDPlayMegaCat(S, P, BD));
     // Herobrine (blockdash-play-herobrine.js)
     Object.assign(P, window.BDPlayHerobrine(S, P, BD));
+    // the Down device (blockdash-play-device.js)
+    Object.assign(P, window.BDPlayDevice(S, P, BD));
+    if (P.deviceBtn) padRow.appendChild(P.deviceBtn);
     if (P.swordBtn) padRow.appendChild(P.swordBtn);
     // the Stamper and the Conveyor belt (blockdash-play-stamper.js)
     Object.assign(P, window.BDPlayStamper(S, P, BD));
@@ -7919,6 +7925,7 @@
       if ((e.key === "e" || e.key === "E" || e.key === "Enter") && !e.repeat && P.throwFish()) { e.preventDefault(); return; }
       if ((e.key === "s" || e.key === "S") && !e.repeat && P.swingAtGiant()) { e.preventDefault(); return; } // S for sword
       if ((e.key === "t" || e.key === "T") && !e.repeat && P.friend?.open()) { e.preventDefault(); return; }
+      if (e.key === "Enter" && S.device && !e.repeat && P.useDevice()) { e.preventDefault(); return; }
       if (S.creative && P.creativeKey(e)) return;
       if (e.key === " " || e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
         e.preventDefault();

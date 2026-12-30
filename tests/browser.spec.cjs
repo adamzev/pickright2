@@ -766,6 +766,98 @@ test('Herobrine: eyes in the dark, then the Ender Dragon, the code monster and h
   })).toEqual({ dragon: true, code: true, hero: true })
 })
 
+test('The Down device: touch it to carry it, Enter takes you to the bottom somewhere safe, Enter again takes you back up', async ({ page }, info) => {
+  test.setTimeout(60000)
+  await page.goto(home)
+  await playCreative(page)
+  await page.evaluate(() => BDGame.showMenu())
+  await page.evaluate(async () => {
+    localStorage.blockdash_creative_v1 = JSON.stringify({ on: false, unlocked: true })
+    const rows = Array.from({ length: 40 }, () => '.'.repeat(60))
+    rows[9] = '..P..\u0242' + '.'.repeat(54)
+    rows[10] = 'g'.repeat(60) // the top floor
+    rows[25] = '.'.repeat(4) + 's'.repeat(20) + '.'.repeat(36) // one in the middle: it goes through that too
+    rows[39] = 'g'.repeat(8) + 'L'.repeat(8) + 'g'.repeat(44) // lava under you at the bottom
+    window.T = {
+      wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+      until: async (ok, ms = 9000) => { const end = performance.now() + ms; while (!ok() && performance.now() < end) await T.wait(8); return !!ok() },
+      enter: async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await T.until(() => !T.s.warp) },
+      go: (change) => { BDGame.showPlay({ name: 'Tap check', rows: change ? change(rows) : rows }, BDGame.showMenu, false); T.s = window.testGame.s; T.p = window.testGame.p },
+    }
+    T.go()
+    await T.until(() => T.s.state === 'run')
+  })
+  const { x, ...got } = await page.evaluate(async () => {
+    const s = T.s, out = {}
+    await T.enter()
+    out.none = [!!s.device, s.player.y < 11]
+    await T.until(() => !!s.device)
+    out.held = [!!s.device, s.grid[9][5]]
+    await T.until(() => s.player.x > 9)
+    const x = s.player.x
+    await T.enter()
+    out.down = [s.state, s.player.y > 37, Math.abs(s.player.x - x) < 12, s.camY > 20, s.grid[39][Math.floor(s.player.x + 0.35)]]
+    await T.wait(700) // (it runs on, and there's no lava just ahead)
+    out.lives = s.state
+    return { ...out, x }
+  })
+  expect(got).toEqual({ none: [false, true], held: [true, '.'], down: ['run', true, true, true, 'g'], lives: 'run' })
+  await page.locator('#play-canvas').screenshot({ path: info.outputPath('down.png') })
+  expect(await page.evaluate(async (x) => {
+    const s = T.s
+    await T.enter()
+    const out = [s.state, s.player.y < 11, Math.abs(s.player.x - x) < 2, s.camY < 8]
+    await T.wait(100)
+    return [...out, s.state]
+  }, x)).toEqual(['run', true, true, true, 'run'])
+  await page.locator('#play-canvas').screenshot({ path: info.outputPath('up.png') })
+  // a save point remembers it, starting over doesn't, and with only lava below you stay put
+  expect(await page.evaluate(async () => {
+    const s = T.s
+    T.p.saveHere(20, 9)
+    T.p.reset(false)
+    const kept = !!s.device
+    T.p.reset(true)
+    const fresh = !s.device
+    T.go((rows) => rows.map((r, y) => y === 39 ? 'L'.repeat(60) : y === 25 ? '.'.repeat(60) : r))
+    await T.until(() => T.s.state === 'run' && T.s.device)
+    await T.enter()
+    const stays = T.s.player.y < 11 && T.s.state === 'run'
+    BDGame.showMenu()
+    return [kept, fresh, stays]
+  })).toEqual([true, true, true])
+})
+
+test('The Down device has a button on a touch screen, only while you carry it', async ({ browser }, info) => {
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 }, serviceWorkers: 'block' })
+  const page = await context.newPage()
+  await page.route('**/*', (route) => {
+    const file = path.resolve(docs, '.' + decodeURIComponent(new URL(route.request().url()).pathname))
+    return fs.statSync(file, { throwIfNoEntry: false })?.isFile() ? route.fulfill({ path: file }) : route.abort()
+  })
+  await page.addInitScript(() => { Element.prototype.requestFullscreen = undefined; window.BD_NO_TITLE = true })
+  await page.goto(home)
+  await playCreative(page)
+  await page.evaluate(() => {
+    BDGame.showMenu()
+    localStorage.blockdash_creative_v1 = JSON.stringify({ on: false, unlocked: true })
+    const rows = Array.from({ length: 30 }, (_, y) => (y === 10 || y === 29 ? 'g' : '.').repeat(200))
+    rows[9] = '..P.......\u0242' + '.'.repeat(189)
+    BDGame.showPlay({ name: 'Tap check', rows }, BDGame.showMenu, false)
+  })
+  const button = page.locator('.device-btn')
+  await expect(button).toBeHidden()
+  await expect(button).toBeVisible()
+  await expect(button).toHaveText('Down')
+  await button.tap()
+  await expect(button).toHaveText('Up')
+  await page.waitForTimeout(600)
+  await page.screenshot({ path: info.outputPath('phone.png') })
+  await button.tap()
+  await expect(button).toHaveText('Down')
+  await context.close()
+})
+
 test('The Mega cat block is a mega block like the others: in the Mega tab, solid, and purple', async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 1000 })
   await page.goto(home)

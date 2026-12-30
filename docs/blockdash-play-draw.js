@@ -1228,6 +1228,7 @@ window.BDPlayDraw = (S, P, BD) => {
         }
         if (glitchFx) drawGlitchFx(S.rot, pw, ph);
         P.drawGiantSword();
+        P.drawDevice();
         // sword in hand for the boss fight
         if (S.inBoss && sword) {
           const hx = (S.player.x + PLAYER_W * 0.55 - S.camX) * TS, hy = (S.player.y - 0.05) * TS;
