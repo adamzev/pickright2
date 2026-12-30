@@ -353,16 +353,19 @@ window.BDPlayHerobrine = (S, P, BD) => {
       ctx.fillStyle = "#b46bff"; ctx.fillRect(X(v.x) - TS * 0.3, v.y * TS - TS * 0.3, TS * 0.6, TS * 0.3);
       ctx.fillStyle = "#f4e8ff"; ctx.fillRect(X(v.x) - TS * 0.12, v.y * TS - TS * 0.55, TS * 0.24, TS * 0.55);
     }
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.font = `bold ${Math.round(TS * 0.85)}px ui-monospace, monospace`;
-    ctx.lineWidth = 5; ctx.strokeStyle = "#06210c";
-    for (const n of b.nums) { ctx.strokeText(n.ch, X(n.x), n.y * TS); ctx.fillStyle = "#6dff7a"; ctx.fillText(n.ch, X(n.x), n.y * TS); }
+    const drawNums = () => {
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = `bold ${Math.round(TS * 0.85)}px ui-monospace, monospace`;
+      ctx.lineWidth = 5; ctx.strokeStyle = "#06210c"; ctx.fillStyle = "#6dff7a";
+      for (const n of b.nums) { ctx.strokeText(n.ch, X(n.x), n.y * TS); ctx.fillText(n.ch, X(n.x), n.y * TS); }
+    };
+    if (b.part !== "code") drawNums(); // (the code monster's go on top of its big swords, so you see them coming)
     if (b.part !== "hero") { // he watches from the air
       const wy = (b.floor - 6 + (calm() ? 0 : Math.sin(S.time * 2) * 0.15)) * TS;
       drawHim(X(b.wall - 2), wy, TS, TS * 2, 0.8);
     }
     if (b.open && S.state === "run") P.drawHitMe(c);
-    if (b.hurtT > 0 && !calm() && Math.floor(b.hurtT * 14) % 2) return; // flashes when hit
+    if (b.hurtT > 0 && !calm() && Math.floor(b.hurtT * 14) % 2) { if (b.part === "code") drawNums(); return; } // flashes when hit
     const coming = b.stage === "comes" ? clamp(1 - b.t / 1.6, 0.1, 1) : 1;
     if (b.part === "hero") {
       if (b.soft > 0 && !b.open) drawEyes(x, y, w, h); // just his eyes, before he's there
@@ -379,6 +382,7 @@ window.BDPlayHerobrine = (S, P, BD) => {
       Art.drawSprite(ctx, "dragon", -w / 2, -h * flap, w, h * flap); // his own drawing
     } else drawCodeMonster(b, w, h);
     ctx.restore();
+    if (b.part === "code") drawNums();
     if (b.stage === "crash") {
       ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#ff5a5a";
       ctx.font = `bold ${Math.round(TS * 0.7)}px ui-monospace, monospace`;
@@ -390,7 +394,24 @@ window.BDPlayHerobrine = (S, P, BD) => {
   // The code monster, standing at 0, 0: the stick figure, a sword in each hand, and code
   // flying around it (behind it, then in front). The code is just for looks: smaller and
   // dimmer than the numbers it throws. When it crashes, the swords droop and the code falls
-  const CODE_BITS = 14;
+  const CODE_BITS = 14, SWORD = 28; // SWORD: how big its swords are (the monster is 32)
+  // his sword drawing with a green blade: the handle keeps its browns and golds
+  let greenSword = null;
+  const codeSword = () => {
+    if (greenSword) return greenSword;
+    greenSword = document.createElement("canvas");
+    greenSword.width = greenSword.height = 16;
+    const g = greenSword.getContext("2d");
+    Art.drawSprite(g, "swordDiamond", 0, 0, 16, 16);
+    const img = g.getImageData(0, 0, 16, 16), d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3] || d[i + 2] < d[i]) continue; // not blue: the handle
+      const light = d[i] > 140;
+      d[i] = light ? 224 : 57; d[i + 1] = 255; d[i + 2] = light ? 208 : 20;
+    }
+    g.putImageData(img, 0, 0);
+    return greenSword;
+  };
   const drawCodeMonster = (b, w, h) => {
     const crashed = b.stage === "crash", fell = crashed ? clamp((STAGES.crash[0] - b.t) / 0.6, 0, 1) : 0;
     const px = w / 32, spin = S.time * (calm() ? 0.5 : 1.6);
@@ -416,8 +437,13 @@ window.BDPlayHerobrine = (S, P, BD) => {
       ctx.save();
       ctx.translate(side * (crashed ? 8 : 10) * px, (crashed ? -8 : -17) * px);
       ctx.scale(side, 1);
-      ctx.rotate(crashed ? 1.75 * fell : calm() ? -0.3 : -0.3 + Math.sin(S.time * 5 + side) * 0.15);
-      Art.drawSprite(ctx, "swordDiamond", -4 * px, -11 * px, 16 * px, 16 * px);
+      ctx.rotate(crashed ? 1.1 * fell : calm() ? -0.3 : -0.3 + Math.sin(S.time * 5 + side) * 0.15);
+      ctx.imageSmoothingEnabled = false;
+      ctx.shadowColor = "#39ff14"; // the glow goes out when it crashes
+      ctx.shadowBlur = TS * (calm() ? 0.6 : 0.6 + Math.sin(S.time * 4) * 0.3) * (1 - fell);
+      const at = [-SWORD / 4 * px, -SWORD * 11 / 16 * px, SWORD * px, SWORD * px];
+      if (fell < 1) ctx.drawImage(codeSword(), ...at); // (twice, for a stronger glow)
+      ctx.drawImage(codeSword(), ...at);
       ctx.restore();
     }
     Art.drawSprite(ctx, crashed ? "codeMonster2" : "codeMonster", -w / 2, -h, w, h);
