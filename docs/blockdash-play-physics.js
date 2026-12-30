@@ -9,7 +9,7 @@ window.BDPlayPhysics = (S, P, BD) => {
   const BIG_FALL = 3; // blocks you fall before the Cool fall starts
   const SPACE_FLY_V = 6; // how fast you float up or down in Meteor dodge
   const {
-    AIR, baseOf, BG_CHANGE, COOL_FALL, NEW_AREA, CAT_FRIEND, DOWN_DEVICE, BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, SOFT_SPIKE, SOFT_UP, SOFT_BACK, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
+    AIR, baseOf, BG_CHANGE, COOL_FALL, NEW_AREA, CAT_FRIEND, DOWN_DEVICE, FAR_BUTTON, BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, SOFT_SPIKE, SOFT_UP, SOFT_BACK, blinkOn, BOSS_X, BOUNCE_V, BOX, BUTTON, BUTTON_ON, CAT_BED,
     CAT_BED_BOUNCE, CAT_DOOR, CATNIP, CHEST, CHEST_OPEN, clamp, CLIMB_V, CLIMBABLE, COBWEB,
     COIN_VALUE, COYOTE, FISH, LAG, LAG_DEFAULT, CODE0, CRASH, dailyNote, DEEP_PORTAL, DOOR_REACH, EFFECT_TIME, ELEV_DOOR,
     ELEVATOR, FLIP, FLY_THRUST, FLY_UP_V, GLIDE_FALL, GLITCH_END, GLITCH_STONE, GOLD_APPLE,
@@ -39,6 +39,7 @@ window.BDPlayPhysics = (S, P, BD) => {
         if (!isDoor(ch) || y - 1 > y1 || y < y0) continue;
         const gap = x >= S.player.x + PLAYER_W ? x - (S.player.x + PLAYER_W) : S.player.x - (x + 1);
         if (gap > TILES[ch].reach) continue;
+        if (TILES[ch].code) { tellOnce("code", "This door needs a secret code"); continue; }
         if (TILES[ch].locked) {
           if (S.keys < 1) { tellOnce("lock", "This door is locked. Find a 🔑 key!"); continue; }
           S.keys--;
@@ -596,6 +597,10 @@ window.BDPlayPhysics = (S, P, BD) => {
       const [tx, ty] = S.tpSkip.split(",").map(Number);
       if (!(tx >= ix0 && tx <= ix1 && ty >= iy0 && ty <= iy1)) S.tpSkip = null;
     }
+    if (S.farAt) { // and so does a Far Away button
+      const [fx, fy] = S.farAt.split(",").map(Number);
+      if (!(fx >= ix0 && fx <= ix1 && fy >= iy0 && fy <= iy1)) S.farAt = null;
+    }
     // A Soft spike set into the ground still pokes you if you just run over it: a
     // one-block hole is too short to fall into. (Landing next to one is fine.)
     if (!S.soft && !S.player.onGround && S.player.vy >= 0 && S.player.vy < 4) {
@@ -707,6 +712,11 @@ window.BDPlayPhysics = (S, P, BD) => {
           S.catTalk = S.notes[noteKey(x, y)] || "Meow!";
           window.BDMusic.sfx("cat");
           continue;
+        }
+        if (ch === FAR_BUTTON) {
+          if (S.farAt === noteKey(x, y) || onMovingElevator()) continue;
+          P.farCode?.open(x, y);
+          return;
         }
         if (ch === DOWN_DEVICE) { S.grid[y][x] = AIR; P.gotDevice(x, y); continue; }
         if (ch === NEW_AREA) {

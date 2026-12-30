@@ -235,6 +235,34 @@ check('A Cat friend keeps what it says and your answers, follows you once you to
   s.checkpoint={x:8,y:10,score:0,megas:0,rods:0,pearls:0,eyes:0,grid:s.grid,looks:{},notes:{},catTalk:'Hi'}
   p.reset();assert.equal(s.catTalk,'Hi')
 })
+check('A Far Away button keeps the code you pick, and only the right one opens the closest Far Away door, even past a save point',({w,g,doc,edit,tap,saved,play})=>{
+  edit(level([[14,10,'\u0244'],[25,10,'\u0244']]))
+  ;[...doc.querySelectorAll('.pal-item')].find(b=>b.textContent.trim()==='Far Away button').click()
+  tap(5,10)
+  const sign=i=>doc.querySelectorAll('.dialog-row .far-sign')[i-1].click()
+  assert.equal(saved().notes['5,10'],'123')
+  sign(7);sign(3);assert.equal(saved().notes['5,10'],'73')
+  for(let i=0;i<9;i++)sign(1)
+  assert.equal(saved().notes['5,10'],'731111111','No more than nine')
+  ;[...doc.querySelectorAll('.dialog-row button')].find(b=>b.textContent==='Clear').click()
+  assert.equal(saved().notes['5,10'],'731111111');sign(7);sign(3);assert.equal(saved().notes['5,10'],'73')
+  assert.equal(g.normalizeLevel(g.decodeLevel(g.encodeLevel(saved()))).notes['5,10'],'73')
+  assert.equal(g.normalizeLevel({...saved(),notes:{'5,10':'<b>'}}).notes?.['5,10'],undefined)
+  const {s,p}=play(saved()), panel=()=>doc.querySelector('.far-code'), click=i=>panel().querySelectorAll('.far-sign')[i-1].click()
+  let later=null;const real=w.setTimeout;w.setTimeout=(f)=>{later=f;return 1}
+  const timers=()=>{const f=later;later=null;f&&f()}
+  try{
+    s.player.x=5;p.update(1/60);assert(panel(),'Touching it opens the panel')
+    assert.equal(panel().querySelectorAll('.far-picked .far-slot').length,2)
+    click(3);click(7);timers();assert(panel());assert.equal(s.grid[10][14],'\u0244')
+    ;[...panel().querySelectorAll('button')].find(b=>b.textContent==='Leave').click();assert.equal(panel(),null)
+    p.update(1/60);assert.equal(panel(),null,'It opened again while you were still on it')
+    s.player.x=8;p.update(1/60);s.player.x=5;p.update(1/60);assert(panel(),'You can come back to it')
+    click(7);click(3);timers();assert.equal(panel(),null)
+    assert.equal(s.grid[10][14],'/\u0244');assert.equal(s.grid[10][25],'\u0244');assert.equal(s.grid[10][5],'\u0245')
+    p.saveHere(8,10);p.reset();assert.equal(s.grid[10][14],'/\u0244');assert.equal(s.grid[10][5],'\u0245')
+  }finally{w.setTimeout=real}
+})
 check('A level keeps its Finish screen, in saves, codes and play, and only that level goes dark',({w,g,doc,edit,saved,play})=>{
   edit(level([]))
   const pick=[...doc.querySelectorAll('select')].find(s=>s.getAttribute('aria-label')==='Finish screen')

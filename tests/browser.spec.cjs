@@ -858,6 +858,56 @@ test('The Down device has a button on a touch screen, only while you carry it', 
   await context.close()
 })
 
+test('Far Away button: pick a code in the Level Maker, click it in play with a mouse or on a phone, and the door lets you by', async ({ page }, info) => {
+  test.setTimeout(60000)
+  await page.setViewportSize({ width: 1300, height: 1000 })
+  await page.goto(home + '?edit')
+  const rows = Array.from({ length: 12 }, (_, y) => (y === 11 ? 'g' : '.').repeat(40))
+  rows[10] = '..P.......\u0243.........\u0244' + '.'.repeat(19)
+  await page.evaluate((rows) => { BDGame.saveLevels([{ name: 'Tap check', rows }]); BDGame.showMenu() }, rows)
+  await page.locator('.my-level button', { hasText: '✏ Edit' }).first().click()
+  await page.getByPlaceholder(/Search blocks/).fill('far away button')
+  await page.getByText('Far Away button', { exact: true }).filter({ visible: true }).first().click()
+  await expect(page.locator('.far-form').first()).toBeVisible()
+  await page.locator('#editor-canvas').evaluate((c) => {
+    const r = c.getBoundingClientRect()
+    c.setPointerCapture = () => {}
+    for (const type of ['pointerdown', 'pointerup']) c.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, pointerId: 1, pointerType: 'mouse', clientX: r.left + 10.5 * r.width / 40, clientY: r.top + 10.5 * r.height / 12
+    }))
+  })
+  for (const n of [6, 2, 4]) await page.locator('.dialog-row .far-sign').nth(n).click()
+  await expect.poll(() => page.evaluate(() => BDGame.loadLevels()[0].notes['10,10'])).toBe('735')
+  await page.screenshot({ path: info.outputPath('maker.png') })
+  await page.evaluate(() => {
+    BDGame.showMenu()
+    const original = window.BDPlayPhysics
+    window.BDPlayPhysics = (s, p, b) => { if (p.level.name === 'Tap check') window.testGame = { s, p }; return original(s, p, b) }
+  })
+  const play = () => page.evaluate((rows) => BDGame.showPlay({ name: 'Tap check', rows, notes: { '10,10': '73' } }, BDGame.showMenu, false), rows)
+  const signs = page.locator('.far-code .far-sign')
+  await play()
+  await expect(signs).toHaveCount(9)
+  const at = await page.evaluate(() => testGame.s.player.x)
+  await signs.nth(2).click()
+  await page.screenshot({ path: info.outputPath('panel.png') })
+  await signs.nth(6).click()
+  await expect(page.locator('.far-says')).toHaveText('Nope! Try again')
+  await expect(page.locator('.far-slot canvas')).toHaveCount(0)
+  expect(await page.evaluate(() => testGame.s.player.x)).toBe(at) // the game waits
+  await page.keyboard.press('7')
+  await page.keyboard.press('3')
+  await expect(signs).toHaveCount(0)
+  await page.locator('#play-canvas').screenshot({ path: info.outputPath('open.png') })
+  await expect.poll(() => page.evaluate(() => testGame.s.player.x)).toBeGreaterThan(22) // through the open door
+  expect(await page.evaluate(() => testGame.s.state)).toBe('run')
+  // leaving without the code: the door stays shut
+  await play()
+  await expect(signs).toHaveCount(9)
+  await page.getByRole('button', { name: 'Leave', exact: true }).click()
+  await expect.poll(() => page.evaluate(() => testGame.s.state)).toBe('dead')
+})
+
 test('The Mega cat block is a mega block like the others: in the Mega tab, solid, and purple', async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 1000 })
   await page.goto(home)
@@ -874,6 +924,28 @@ test('The Mega cat block is a mega block like the others: in the Mega tab, solid
   expect(px).not.toContain('#ff9800')
 })
 
+test('Far Away button on a phone on its side: every sign and Leave fit on the screen', async ({ browser }, info) => {
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 740, height: 360 }, serviceWorkers: 'block' })
+  const page = await context.newPage()
+  await page.route('**/*', (route) => {
+    const file = path.resolve(docs, '.' + decodeURIComponent(new URL(route.request().url()).pathname))
+    return fs.statSync(file, { throwIfNoEntry: false })?.isFile() ? route.fulfill({ path: file }) : route.abort()
+  })
+  await page.addInitScript(() => { Element.prototype.requestFullscreen = undefined; window.BD_NO_TITLE = true })
+  await page.goto(home)
+  await page.evaluate(() => {
+    const rows = Array.from({ length: 12 }, (_, y) => (y === 11 ? 'g' : '.').repeat(200))
+    rows[10] = '..P.......\u0243' + '.'.repeat(189)
+    BDGame.showPlay({ name: 'Tap check', rows, notes: { '10,10': '737373737' } }, BDGame.showMenu, false)
+  })
+  await expect(page.locator('.far-code .far-sign')).toHaveCount(9)
+  await page.screenshot({ path: info.outputPath('phone.png') })
+  for (const b of await page.locator('.far-code button, .far-code .far-slot').all()) await expect(b).toBeInViewport({ ratio: 1 })
+  await page.getByRole('button', { name: 'Leave', exact: true }).tap()
+  await expect(page.locator('.far-code')).toHaveCount(0)
+  await context.close()
+})
+
 test('Far Away blocks: nine signs in the Level Maker, all different and solid, and their names keep the secret', async ({ page }, info) => {
   await page.setViewportSize({ width: 1300, height: 1300 })
   await page.goto(home)
@@ -881,7 +953,7 @@ test('Far Away blocks: nine signs in the Level Maker, all different and solid, a
   await page.evaluate((rows) => { BDGame.saveLevels([{ name: 'Tap check', rows }]); BDGame.showMenu() }, flat())
   await page.locator('.my-level button', { hasText: '✏ Edit' }).first().click()
   await page.getByPlaceholder(/Search blocks/).fill('far away')
-  const names = page.getByText(/^Far Away \w+$/).filter({ visible: true })
+  const names = page.getByText(/^Far Away (?!button|door)\w+$/).filter({ visible: true })
   await expect(names).toHaveCount(9)
   for (const n of await names.allTextContents()) expect(n).not.toMatch(/ [A-I]$/i)
   await names.first().click()

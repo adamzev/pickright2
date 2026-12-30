@@ -502,6 +502,28 @@ button.tool-btn.sel {
 .cat-pair { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .cat-pair[hidden], .talk-btn.talk-btn[hidden] { display: none; }
 .talk-btn.talk-btn { margin: 0 26px; }
+/* the Far Away button's secret code (blockdash-farcode.js) */
+.far-signs { display: grid; grid-template-columns: repeat(3, 72px); gap: 8px; justify-content: center; margin: 10px 0; }
+.far-sign { margin: 0; padding: 2px; width: 72px; height: 72px; background: #1b1826; }
+.far-sign canvas, .far-slot canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.far-picked { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.far-slot { width: 44px; height: 44px; border: 2px solid #a8935c; background: #0c0a12; box-sizing: border-box; }
+.far-picked.right .far-slot { border-color: #6dff7a; }
+.far-picked.wrong .far-slot { border-color: #ff5a5a; }
+.far-says { min-height: 1.4em; margin: 6px 0 0; text-align: center; }
+.far-code .overlay-msg { max-width: 420px; max-height: 100%; overflow: auto; text-align: center; }
+.far-form { flex: 1 1 100%; }
+.far-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.far-form .far-signs { grid-template-columns: repeat(9, 48px); gap: 6px; justify-content: start; }
+.far-form .far-sign { width: 48px; height: 48px; }
+@media (max-width: 560px) { .far-form .far-signs { grid-template-columns: repeat(5, 48px); } }
+@media (max-height: 480px) { /* a phone on its side: the signs in one row less */
+  .far-code .overlay-msg { max-width: 600px; padding: 8px; }
+  .far-code .far-signs { grid-template-columns: repeat(5, 60px); gap: 6px; margin: 6px 0; }
+  .far-code .far-sign { width: 60px; height: 60px; }
+  .far-code .far-slot { width: 36px; height: 36px; }
+  .far-code .far-says { margin: 2px 0 0; }
+}
 .pause-small { font-size: 0.75rem; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; }
 .pause-help { font-size: 0.8rem; color: var(--dim); margin: 10px 0; }
 .play-pause .play-stats { justify-content: center; margin: 6px 0 10px; }

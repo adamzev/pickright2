@@ -641,7 +641,7 @@ window.BDPlayHazards = (S, P, BD) => {
         if (baseOf(ch) === ZOMBIE_TRAP) { g[ny][nx] = ZOMBIE_TRAP_USED; S.zombieQueued = true; S.zombieFight = BD.fightAt(P.notes, nx, ny); }
         // a door's letter is in its bottom square; the square above it is door too
         const dy2 = isDoor(ch) ? ny : at(nx, ny + 1) && isDoor(at(nx, ny + 1)) ? ny + 1 : null;
-        if (dy2 !== null) {
+        if (dy2 !== null && g[dy2][nx] !== BD.FAR_DOOR) { // (a Far Away door only opens for its code)
           g[dy2][nx] = "/" + g[dy2][nx];
           S.doorT[noteKey(nx, dy2)] = S.time;
         }

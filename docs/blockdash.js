@@ -122,6 +122,9 @@
     "\u023e": { name: "Far Away circles", solid: true },
     "\u023f": { name: "Far Away window", solid: true },
     "\u0236": { name: "Mega cat boss" }, // (the Mega cat block is an ordinary mega: see BDArt.MEGA) (blockdash-play-megacat.js)
+    "\u0243": { name: "Far Away button" }, // a secret code lock (blockdash-farcode.js)
+    "\u0244": { name: "Far Away door", solid: true, door: true, reach: 0.4, code: true }, // only the button opens it
+    "\u0245": { name: "Far Away button (done)" }, // only ever made in play
     "\u0242": { name: "Down device" }, // carry it: Enter takes you down, and back up (blockdash-play-device.js)
     "\u0241": { name: "Herobrine boss" }, // (blockdash-play-herobrine.js)
     "\u0235": { name: "Giant robot" }, // a boss (blockdash-play-giantbot.js)
@@ -281,6 +284,7 @@
     "\u01a3": { name: "Zombie trap (used)", solid: true }, // only ever made in play
   };
   const KEY = "\u0186";
+  const FAR_BUTTON = "\u0243", FAR_DOOR = "\u0244", FAR_BUTTON_ON = "\u0245";
   const DOORS = ["\u0180", "\u0181", "\u0182", "\u0183", "\u0184", "\u0185"];
   const isDoor = (ch) => !!(TILES[ch] && TILES[ch].door);
   // Glitchy stone blinks: there for BLINK_TIME seconds, then gone (you fall
@@ -361,8 +365,9 @@
   // Cat friend (his idea): touch it and it follows you. What it says, and what you can answer, is
   // typed on the block: see make() in blockdash-catfriend.js
   const CAT_FRIEND = "\u0240";
+  const FAR_AWAY_SIGNS = ["\u0237", "\u0238", "\u0239", "\u023a", "\u023b", "\u023c", "\u023d", "\u023e", "\u023f"];
   // the blocks you type words on, and what they say until you do
-  const WORDS = { K: "Hello!", [NEW_AREA]: "Secret place", [CAT_FRIEND]: "Meow!" };
+  const WORDS = { K: "Hello!", [NEW_AREA]: "Secret place", [CAT_FRIEND]: "Meow!", [FAR_BUTTON]: window.BDFarCode.START };
   // Soft spike (his idea): a lighter Spike that doesn't hurt. It squishes and
   // throws you back a few blocks, so you can try the jump again.
   const SOFT_SPIKE = "\u0260";
@@ -482,6 +487,7 @@
   const FLIP = "\u01e9", FLIPPED = "\u01ea", FLIP_WOBBLE = 0.35, FLIP_OPEN = 1.6;
   // Decorations: a big tree drawn TREE_W wide and TREE_H tall from one square,
   // hanging vines and tall grass
+  const farSigns = { Art: window.BDArt, signs: FAR_AWAY_SIGNS, nameOf: (ch) => TILES[ch].name }; // for blockdash-farcode.js
   const TREE = "\u01eb", TREE_W = 3, TREE_H = 4, VINES = "\u01ec", TALL_GRASS = "\u01ed";
   // The giant vacuum is a boss (the son's design), fought right in the level.
   // Three stages, round and round: 1, it rolls after you and sucks (catch you
@@ -522,7 +528,7 @@
     CAT_DOOR, VACUUM, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, MEGA_CAT, "\u01ba", ...TREE_PARTS, CAT_FLAP];
   // Themes (his idea): everything for one kind of place together. A block can
   // be in more than one theme, and still has its "what it does" tab too.
-  const FAR_AWAY = ["\u0237", "\u0238", "\u0239", "\u023a", "\u023b", "\u023c", "\u023d", "\u023e", "\u023f"]; // the Far Away language (his secret alphabet), just for building: see blockdash-art.js
+  const FAR_AWAY = FAR_AWAY_SIGNS; // the Far Away language (his secret alphabet), just for building: see blockdash-art.js
   const FACTORY_BLOCKS = ["\u022a", "\u022b", "\u022c", "\u022d", "\u0228", "\u0229"]; // just for building: a factory's outside, and two machines
   const TECH_TOO = ["\u0197", "\u019d", "\u019e", "\u019f", "\u0198", "\u0199", "\u019a", "\u01ff"]; // wires, button, lever, lamp, piston
   // What un-technofying (the Secret code screen) turns things into: his list.
@@ -550,7 +556,7 @@
     beach: ["🏖 Beach", [SAND, SANDSTONE, CACTUS, MAGMA, WATER]],
     ice: ["🧊 Ice", [ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE]],
     // the newest blocks: when new ones are added, put them here and take the oldest out
-    new: ["🆕 New", [DOWN_DEVICE, HEROBRINE, CAT_FRIEND, SOFT_SPIKE, ...FAR_AWAY, MEGA_CAT, GIANT_BOT, STAMPER, BELT, ...Object.keys(BOTS), ...FACTORY_BLOCKS, BG_DOWN, NEW_AREA, COOL_FALL, SCREEN, CODE_SCREEN, ...LIMINAL, ...LIMINAL_DECOR, LINK, CUTSCENE, LAG, CODE0, POTION, GROW_POTION, FLY_CAT]],
+    new: ["🆕 New", [FAR_BUTTON, FAR_DOOR, DOWN_DEVICE, HEROBRINE, CAT_FRIEND, SOFT_SPIKE, ...FAR_AWAY, MEGA_CAT, GIANT_BOT, STAMPER, BELT, ...Object.keys(BOTS), ...FACTORY_BLOCKS, BG_DOWN, NEW_AREA, COOL_FALL, SCREEN, CODE_SCREEN, ...LIMINAL, ...LIMINAL_DECOR, LINK, CUTSCENE, LAG, CODE0, POTION, GROW_POTION, FLY_CAT]],
   };
   // Texture packs (his idea): each theme is a pack you tick to get its blocks.
   // Everything else is the Default pack, always there. So are these, which
@@ -573,7 +579,7 @@
   // The background layer: blocks drawn darker behind the level, just for
   // looks. Nothing in it is solid or does anything. The foreground layer (his
   // idea) is the opposite: in front of the level and of you. These can't go in either.
-  const BACK_HIDE = "PKOMhCGE" + DOWN_DEVICE + NEW_AREA + CAT_FRIEND + CRASH + CUTSCENE + LINK + CODE_SCREEN;
+  const BACK_HIDE = "PKOMhCGE" + FAR_BUTTON + FAR_DOOR + DOWN_DEVICE + NEW_AREA + CAT_FRIEND + CRASH + CUTSCENE + LINK + CODE_SCREEN;
   const BLOCK_STEP = 0.06; // seconds for a pushed, shoved or dropping block to move one square
   const GALAXY_KEY = "blockdash_galaxy"; // "1" once you've escaped: armor and the skin are yours
   const galaxyWon = () => {
@@ -611,12 +617,12 @@
   const MEGA_PICK = "~"; // likewise, the palette button that opens the mega blocks
 
   const PALETTE = ["g", "s", "p", "n", "k", "e", "m", "t", "T", "h", "A", SOFT_SPIKE, "L", "U", "D", "F", "S", "Z",
-    "W", "Y", "V", "Q", "N", "I", "C", "d", "+", "$", "@", "r", "9", "o", "H", "R", "b", "%", "w", "f", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "E", "G", "J", "B", IRON, GLITCH_STONE, GLITCH_IRON, WATER, CRASH, CODE0, GLITCH_END, DEEP_PORTAL, SIFT_PORTAL, ...SIFT_BLOCKS, SOUL, TELEPORT, ELEVATOR, LIFT, ELEV_DOOR, UP_DOOR, UP_LIFT, UP_LIFT_SHORT, BG_CHANGE, BG_DOWN, COOL_FALL, NEW_AREA, MINIGAME, CAT_BED, SCRATCH_POST, WALL_JUMP, DOWN_DEVICE, NINE_LIVES, FISH, YARN, CAT_LEAVES, BOX, CATNIP, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, ...SHINY_BLOCKS, STAMPER, BELT, ...FACTORY_BLOCKS, ...FAR_AWAY, CAT_DOOR, ...TREE_PARTS, VOID, HARM_VOID, FAN, CASTLE_WALL, BATTLEMENTS, ...CONCRETES, CHEST, PLAT_SIDE, PLAT_UPDOWN, FLIP, COBWEB, SAND, SANDSTONE, MAGMA, CACTUS, ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE, ...LIMINAL, REINFORCED, "\u01fb", SCULK, SCULK_SENSOR, APPLE_DETECTOR, GOLD_APPLE, PISTON, RED_ENERGY, ...CRITTERS, CAT_FRIEND, FLY_CAT, POTION, GROW_POTION, PUSH, SHOVE, ENTER, ...WIRES, BUTTON, LEVER, LAMP, ZOMBIE_TRAP, ...DECOR, ...DOORS, KEY, "P", ERASER];
+    "W", "Y", "V", "Q", "N", "I", "C", "d", "+", "$", "@", "r", "9", "o", "H", "R", "b", "%", "w", "f", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "E", "G", "J", "B", IRON, GLITCH_STONE, GLITCH_IRON, WATER, CRASH, CODE0, GLITCH_END, DEEP_PORTAL, SIFT_PORTAL, ...SIFT_BLOCKS, SOUL, TELEPORT, ELEVATOR, LIFT, ELEV_DOOR, UP_DOOR, UP_LIFT, UP_LIFT_SHORT, BG_CHANGE, BG_DOWN, COOL_FALL, NEW_AREA, MINIGAME, CAT_BED, SCRATCH_POST, WALL_JUMP, DOWN_DEVICE, NINE_LIVES, FISH, YARN, CAT_LEAVES, BOX, CATNIP, WALLPAPER, CARDBOARD, ...CAT_BLOCKS, ...SHINY_BLOCKS, STAMPER, BELT, ...FACTORY_BLOCKS, ...FAR_AWAY, FAR_BUTTON, FAR_DOOR, CAT_DOOR, ...TREE_PARTS, VOID, HARM_VOID, FAN, CASTLE_WALL, BATTLEMENTS, ...CONCRETES, CHEST, PLAT_SIDE, PLAT_UPDOWN, FLIP, COBWEB, SAND, SANDSTONE, MAGMA, CACTUS, ICE, ICICLE, ICE_CRYSTAL, BRITTLE_ICE, ...LIMINAL, REINFORCED, "\u01fb", SCULK, SCULK_SENSOR, APPLE_DETECTOR, GOLD_APPLE, PISTON, RED_ENERGY, ...CRITTERS, CAT_FRIEND, FLY_CAT, POTION, GROW_POTION, PUSH, SHOVE, ENTER, ...WIRES, BUTTON, LEVER, LAMP, ZOMBIE_TRAP, ...DECOR, ...DOORS, KEY, "P", ERASER];
 
   // The boss arena is drawn in the same editor as the level, with a slightly
   // different set of blocks: no portals or save points in the arena, and Boss
   // platforms only there. (Dialog, Stop and Lag work in there too: his ask, 2026-12-25)
-  const LEVEL_ONLY = "MGECHR" + DOWN_DEVICE + HEROBRINE + CAT_FRIEND + CRASH + CODE0 + CUTSCENE + LINK + CODE_SCREEN + GROW_POTION; // (the Grow potion only goes in the Tiny arena)
+  const LEVEL_ONLY = "MGECHR" + FAR_BUTTON + FAR_DOOR + DOWN_DEVICE + HEROBRINE + CAT_FRIEND + CRASH + CODE0 + CUTSCENE + LINK + CODE_SCREEN + GROW_POTION; // (the Grow potion only goes in the Tiny arena)
   // the fake crash's arena: like the boss arena, but End portals (the way
   // out) instead of Boss platforms
   const CRASH_HIDE = LEVEL_ONLY.replace("E", "") + "J";
@@ -1902,6 +1908,7 @@
       const ch = baseOf(rows[y] && rows[y][x]);
       if (ch === "K" && typeof v === "string" && v.trim()) out[k] = v.slice(0, 200);
       else if (ch === CAT_FRIEND && typeof v === "string" && v.trim()) out[k] = window.BDCatFriend.clean(v);
+      else if (ch === FAR_BUTTON && window.BDFarCode.valid(v)) out[k] = v;
       else if (ch === NEW_AREA && typeof v === "string" && v.trim()) out[k] = v.trim().slice(0, window.BDAreas.MAX);
       else if (ch === "O" && +v > 0) out[k] = clamp(+v, STOP_MIN, 30);
       else if (ch === LAG && +v > 0) out[k] = clamp(+v, 0.5, 10);
@@ -5741,7 +5748,7 @@
     const MOBS = ["W", "Y", "V", "Q", "N", ...CRITTERS, CAT_FRIEND, FLY_CAT, SOUL];
     const ITEMS = ["d", "b", "w", POTION, GROW_POTION, "f", "r", "o", "9", "$", "+", "@", "%", KEY, FISH, YARN, CATNIP, DOWN_DEVICE, WALL_JUMP, NINE_LIVES, CHEST, GOLD_APPLE];
     const MACHINES = [STAMPER, BELT, ELEVATOR, LIFT, ELEV_DOOR, UP_LIFT, UP_LIFT_SHORT, UP_DOOR, PUSH, SHOVE, ...WIRES, BUTTON, LEVER, LAMP,
-      PLAT_SIDE, PLAT_UPDOWN, TELEPORT, ...DOORS, "I", "m", "0", CAT_BED, SCRATCH_POST, CAT_LEAVES, "\u01c6", "\u01ca", "\u01cb", APPLE_DETECTOR, PISTON, RED_ENERGY];
+      PLAT_SIDE, PLAT_UPDOWN, TELEPORT, ...DOORS, FAR_BUTTON, FAR_DOOR, "I", "m", "0", CAT_BED, SCRATCH_POST, CAT_LEAVES, "\u01c6", "\u01ca", "\u01cb", APPLE_DETECTOR, PISTON, RED_ENERGY];
     const SPECIAL = [SOFT_SPIKE, "P", "E", "C", "K", "O", LAG, CUTSCENE, LINK, CODE_SCREEN, "M", "G", "R", "H", "J", BG_CHANGE, BG_DOWN, COOL_FALL, NEW_AREA, MINIGAME, BOX, CAT_DOOR, ZOMBIE_TRAP, ENTER, FAN, CRASH, GLITCH_END, ESSENCE, DEEP_PORTAL, SIFT_PORTAL, SCULK_SENSOR, CODE0];
     // Texture packs: tick one to get its blocks (THEMES and PACKS are up top)
     const PACKS_KEY = "blockdash_packs"; // the ticked ones, for every level
@@ -5909,12 +5916,21 @@
         where.append(window.BDCatFriend.form(dialogText, (words) => { dialogInput.value = dialogText = words; typedDialog(); }), dialogHint);
         return;
       }
+      if (wordsKind() === FAR_BUTTON) {
+        where.append(window.BDFarCode.form(farSigns, dialogText, (code) => { dialogInput.value = dialogText = code; typedDialog(); }), dialogHint);
+        return;
+      }
       const area = wordsKind() === NEW_AREA;
       dialogInput.maxLength = area ? window.BDAreas.MAX : 200;
       dialogInput.placeholder = area ? "What's this place called?" : "What should it say?";
       where.append(el("span", "hint", area ? "Area name:" : "Says:"), dialogInput, dialogHint);
     };
     const showDialogHint = () => {
+      if (wordsKind() === FAR_BUTTON) {
+        dialogHint.textContent = dialogAt ? "The one with the yellow frame. Click the signs in order, up to 9. It saves as you click."
+          : "Tap the grid, then click the signs in order. The right code opens the closest Far Away door.";
+        return;
+      }
       dialogHint.textContent = wordsKind() === CAT_FRIEND ? (dialogAt ? "This is the one with the yellow frame. It saves as you type."
         : "Tap the grid, then type. It follows you when you touch it. Tap one to change its words.") : dialogAt ? "The one with the yellow frame. It saves as you type." : (wordsKind() === NEW_AREA
         ? "Tap the grid, then type. Players unlock it when they touch it. Tap one to change its name."
@@ -5931,6 +5947,7 @@
       dialogRow.hidden = false;
       render(); // (it gets a yellow frame)
       const first = dialogRow.querySelector("input");
+      if (!first) return; // (a Far Away button: signs to click, nothing to type)
       first.focus({ preventScroll: true });
       if (dialogText === WORDS[kind]) first.select();
     };
@@ -6974,6 +6991,7 @@
           if (ch !== "O" && ch !== LAG && !WORDS[ch] && ch !== UP_LIFT_SHORT && !isBgChange(ch) && ch !== MINIGAME) continue;
           if (ch === MINIGAME && miniQuarter(grid, x, y).join() !== "0,0") continue;
           const n = notes[noteKey(x, y)];
+          if (ch === FAR_BUTTON) { window.BDFarCode.drawCode(ctx, farSigns, n, x * TS, y * TS - TS * 0.45, TS * 0.42); continue; }
           let label = ch === "O" ? (n || STOP_DEFAULT) + "s" : ch === LAG ? (n || LAG_DEFAULT) + "s" : ch === UP_LIFT_SHORT ? "↑" + (n || UP_DEFAULT)
             : isBgChange(ch) ? (ch === BG_DOWN ? "↓" : "") + ((Art.BACKGROUNDS.find((b) => b.key === n) || {}).label || "?").split(" ")[0]
             : ch === MINIGAME ? ({ meteor: "☄️", pvp: "⚔️" }[String(n || MINI_DEFAULT).split(":")[0]] || "⚡") + (String(n || MINI_DEFAULT).endsWith("2p") ? "👥" : "🤖")
@@ -7077,7 +7095,7 @@
     BLINK_TIME, blinkOn, BLOCK_STEP, BOSS_BODY, BOSS_HP, BOSS_PX, BOSS_SHOT_SPEED,
     BOSS_STAGE, BOSS_TOP, BOSS_X, BOUNCE_V, BOX, BOX_OPEN, boxArenaGrid, builtinLevels,
     BULLET_LIFE, BULLET_SPEED, BULLET_TURN, BUTTON, BUTTON_ON, CARDBOARD, CASTLE_WALL,
-    CAT_BED, CAT_BED_BOUNCE, CAT_DOOR, CAT_LOOK, CAT_MOB, CAT_MOBS, STAMPER, BELT, MEGA_CAT, HEROBRINE, DOWN_DEVICE, DECOR, YARN, GIANT_BOT, GIANT_W, GIANT_H, BOTS, TALL_BOTS, BAD_BOT, NORMAL_BOT, ADV_BOT, DRONE_BOT, CAT_SPEED, CATNIP, FISH, FLY_CAT, GROW_POTION, POTION, TINY_BG, TINY_PX,
+    CAT_BED, CAT_BED_BOUNCE, CAT_DOOR, CAT_LOOK, CAT_MOB, CAT_MOBS, STAMPER, BELT, MEGA_CAT, HEROBRINE, DOWN_DEVICE, FAR_BUTTON, FAR_DOOR, DECOR, YARN, GIANT_BOT, GIANT_W, GIANT_H, BOTS, TALL_BOTS, BAD_BOT, NORMAL_BOT, ADV_BOT, DRONE_BOT, CAT_SPEED, CATNIP, FISH, FLY_CAT, GROW_POTION, POTION, TINY_BG, TINY_PX,
     BRITTLE_ICE, BRITTLE_TIME, CACTUS, ICE_CRYSTAL, MAGMA, SOFT_SPIKE, SOFT_UP, SOFT_BACK,
     CHASE_SPEED, CHEST, CHEST_OPEN, clamp, CLIMB_V, CLIMBABLE, COBWEB, COIN_VALUE, CONCRETES,
     COYOTE, CRASH, crashArenaGrid, crashBgOf, CRITTERS, CUT_END, dailyLevelDone, dailyNote,
@@ -7111,7 +7129,7 @@
     // only work when the level starts (mobs, movers, shooters, portals and
     // other blocks that carry settings)
     CREATIVE_BLOCKS: PALETTE.filter((ch) => ch !== "P" && ch !== ERASER && !isMob(ch) && !CRITTERS.includes(ch) &&
-      !"UDSZWYJCKOMGHRE".includes(ch) && ![PLAT_SIDE, PLAT_UPDOWN, ZOMBIE_TRAP, MINIGAME, BG_CHANGE, BG_DOWN, COOL_FALL, NEW_AREA, CAT_FRIEND, LAG, CUTSCENE, LINK, CODE_SCREEN, DEEP_PORTAL,
+      !"UDSZWYJCKOMGHRE".includes(ch) && ![PLAT_SIDE, PLAT_UPDOWN, ZOMBIE_TRAP, MINIGAME, BG_CHANGE, BG_DOWN, COOL_FALL, NEW_AREA, CAT_FRIEND, FAR_BUTTON, FAR_DOOR, LAG, CUTSCENE, LINK, CODE_SCREEN, DEEP_PORTAL,
       SIFT_PORTAL, CRASH, GLITCH_END, ESSENCE, SOUL, FLY_CAT, POTION, GROW_POTION].includes(ch)),
   };
 
@@ -7680,6 +7698,7 @@
       S.slides = [];
       S.blockT = 0;
       S.tpSkip = null;
+      S.farAt = null; // the Far Away button you're standing on
       S.entersLeft = S.grid.reduce((n, row) => n + row.filter((ch) => baseOf(ch) === ENTER).length, 0);
       S.pistons = {}; // each piston starts pulled in
       P.takeSouls();
@@ -7744,6 +7763,9 @@
     P.friend = official < 0 && !has(CAT_FRIEND) ? null : window.BDCatFriend.forPlay(S, level, official, { Art, look: CAT_MOB, step: "catWalk2", stage, TS, PLAYER_W, PLAYER_H,
       pause: (on) => { paused = on; S.holding = S.moveL = S.moveR = false; } });
     if (P.friend) padRow.appendChild(P.friend.button);
+    // the Far Away button's secret code (blockdash-farcode.js)
+    P.farCode = !has(FAR_BUTTON) ? null : window.BDFarCode.forPlay(S, { ...farSigns, BUTTON: FAR_BUTTON, ON: FAR_BUTTON_ON, DOOR: FAR_DOOR, stage, noteKey, toast,
+      sparkle: (x, y, colors) => P.sparkle(x, y, colors), pause: (on) => { paused = on; S.holding = S.moveL = S.moveR = false; } });
 
     Object.assign(P, {
       bag, bossMax, canvas, chain, ctx, endlessOver, endRun, fill, fromEditor, hasEyes,
@@ -7910,6 +7932,7 @@
     const onKeyDown = (e) => {
       // P or Esc: pause and go on
       if (P.friend?.key(e)) return; // talking to the cat
+      if (P.farCode?.key(e)) return; // clicking a secret code
       if ((e.key === "p" || e.key === "P" || e.key === "Escape") && !e.repeat && S.state !== "win") {
         e.preventDefault();
         setPaused(!paused, "key");

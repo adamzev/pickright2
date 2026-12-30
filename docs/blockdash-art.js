@@ -2173,6 +2173,26 @@ window.BDArt = (() => {
     ".kDDDDDDDDDDDDk.",
     "..kkkkkkkkkkkk..",
   ], { k: "#101820", L: "#c3ccd6", M: "#8794a3", D: "#5a6675", C: "#4fe0ff", w: "#ffffff", y: "#ffd54a", r: "#ff5a4a", g: "#5fd35f" });
+  // Far Away button: nine little signs to press, on old stone. Then lit green, once its code is right
+  const farButtonLook = (dot, glow) => paintMap([
+    "................",
+    ".kkkkkkkkkkkkkk.",
+    ".kLLLLLLLLLLLLk.",
+    ".kLMMMMMMMMMMDk.",
+    ".kLddMMddMMddDk.",
+    ".kLddMMddMMddDk.",
+    ".kLggMMggMMggDk.",
+    ".kLMMMMMMMMMMDk.",
+    ".kLddMMddMMddDk.",
+    ".kLggMMggMMggDk.",
+    ".kLMMMMMMMMMMDk.",
+    ".kLddMMddMMddDk.",
+    ".kLggMMggMMggDk.",
+    ".kDDDDDDDDDDDDk.",
+    ".kkkkkkkkkkkkkk.",
+    "................",
+  ], { k: "#0c0a12", L: "#8a8496", M: "#4c475a", D: "#353142", d: dot, g: glow });
+  const farButton = farButtonLook("#e8d9b0", "#a8935c"), farButtonOn = farButtonLook("#8cff9a", "#2fbf4a");
   // Herobrine: a blocky person with white eyes. 16 by 32 (his eyes glow in play)
   const herobrine = paintMap([
     "....hhhhhhhh....",
@@ -5170,6 +5190,9 @@ window.BDArt = (() => {
     advancedBot2,
     "\u0232": droneBot,
     droneBot2,
+    "\u0243": farButton,
+    "\u0245": farButtonOn,
+    "\u0244": doorLocked, // the Far Away door: made from the signs (see syncDerived)
     "\u0242": downDevice,
     "\u0241": herobrine,
     codeMonster,
@@ -5486,6 +5509,9 @@ window.BDArt = (() => {
     { key: "\u023d", label: "Far Away sprout" },
     { key: "\u023e", label: "Far Away circles" },
     { key: "\u023f", label: "Far Away window" },
+    { key: "\u0243", label: "Far Away button" },
+    { key: "\u0245", label: "Far Away button (done)" },
+    { key: "\u0244", label: "Far Away door" },
     { key: "megaCatNap", label: "Mega cat boss (asleep)" },
     { key: "\u020b", label: "Flying cat" },
     { key: "flyCat2", label: "Flying cat (wings down)" },
@@ -5732,6 +5758,14 @@ window.BDArt = (() => {
     c.fillStyle = "#0c0a12"; for (const [x, y] of all) c.fillRect(x + 1, y + 1, 1, 1); // the carved edge
     c.fillStyle = "#e8d9b0"; for (const [x, y] of all) c.fillRect(x, y, 1, 1);
   });
+  // The Far Away door: two of his signs, carved in a dark stone door with a pale edge
+  const farDoor = () => mk(32, 64, (c) => {
+    c.imageSmoothingEnabled = false;
+    for (const [key, y] of [["\u0237", 0], ["\u023f", 32]]) c.drawImage(SPRITES[key], 0, y, 32, 32);
+    c.fillStyle = "rgba(60, 20, 110, 0.3)"; c.fillRect(0, 0, 32, 64);
+    c.fillStyle = "#0c0a12"; for (const r of [[0, 0, 32, 2], [0, 62, 32, 2], [0, 0, 2, 64], [30, 0, 2, 64], [2, 31, 28, 2]]) c.fillRect(...r);
+    c.fillStyle = "#a8935c"; for (const r of [[2, 2, 28, 1], [2, 61, 28, 1], [2, 2, 1, 60], [29, 2, 1, 60]]) c.fillRect(...r);
+  });
   // The Mega cat boss: exactly his Cat face block, just giant (no mega border: it hid
   // the ears and the bottom of his drawing), and the same with its eyes shut
   const megaCat = (nap) => {
@@ -5753,6 +5787,7 @@ window.BDArt = (() => {
   SPRITES.megaCatNap = megaCat(true);
   SPRITES.petMegaCat = megaCat(false);
   for (const key of Object.keys(FAR_AWAY)) SPRITES[key] = farAway(key);
+  SPRITES["\u0244"] = farDoor();
   for (const [b, m] of Object.entries(MEGA)) {
     SPRITES[m] = b === "\u01b7" ? megaCatBlock() : megaLook(SPRITES[b]);
     const info = SPRITE_INFO.find((x) => x.key === b);
@@ -6030,6 +6065,7 @@ window.BDArt = (() => {
     for (const [b, m] of Object.entries(MEGA)) if (!(m in own)) SPRITES[m] = b === "\u01b7" ? megaCatBlock() : megaLook(SPRITES[b]);
     if (!("\u0236" in own)) SPRITES["\u0236"] = megaCat(false);
     for (const key of Object.keys(FAR_AWAY)) if (!(key in own)) SPRITES[key] = farAway(key);
+    if (!("\u0244" in own)) SPRITES["\u0244"] = farDoor();
     if (!("petMegaCat" in own)) SPRITES.petMegaCat = megaCat(false);
     if (!("megaCatNap" in own)) SPRITES.megaCatNap = megaCat(true);
   };
