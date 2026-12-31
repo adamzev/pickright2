@@ -390,8 +390,8 @@
       out.push({
         id: "pic " + id,
         label: `Level picture: ${lvl ? lvl.name : id}`,
-        known: !!lvl,
-        draw: () => Pics().draw(pic),
+        known: !!lvl && Pics().knows(pic),
+        draw: () => (Pics().knows(pic) ? Pics().draw(pic) : document.createElement("canvas")),
         clash: () => Pics().changed(lvl),
         copy: () => { if (!Pics().bringIn(lvl, pic)) throw new Stop("This browser is full: that picture didn't fit"); },
       });
@@ -701,11 +701,12 @@
   };
   // The same for drawings, at the bottom of the Art Studio (null until this
   // computer is let in). bring(pack, key): how the Art Studio puts a drawing in,
-  // so its Undo works. after(key): it's in (no key: a level picture).
-  let art = null; // { box, bring, after }
-  const drawings = (bring, after) => {
+  // so its Undo works. after(key): it's in (not for a level picture).
+  // undo: can a copy be undone? If not, the warning says so.
+  let art = null; // { box, bring, after, undo }
+  const drawings = (bring, after, undo) => {
     if (!possible() || !connected()) return null;
-    art = { box: el("div"), bring, after };
+    art = { box: el("div"), bring, after, undo };
     fillDrawings();
     setTimeout(auto, 0);
     return art.box;
@@ -727,7 +728,7 @@
     }
     if (art === at) at.box.replaceChildren(...(sections.length || !message.startsWith("⚠") ? sections : [el("p", "hint", message)]));
   };
-  const drawingSection = (pc, name, all, { bring, after }) => {
+  const drawingSection = (pc, name, all, { bring, after, undo }) => {
     const box = el("details", "panel drawings-from"), key = "art " + pc;
     box.open = opened.has(key);
     box.ontoggle = () => { if (box.open) opened.add(key); else opened.delete(key); };
@@ -743,7 +744,7 @@
       const copy = el("button", "small", "⬅ Copy here");
       copy.disabled = !d.known;
       copy.onclick = () => {
-        if (d.clash() && !confirm(`You already changed "${d.label}" on this computer. Replace yours with the one from ${name}?`)) return;
+        if (d.clash() && !confirm(`You already changed "${d.label}" on this computer. Replace yours with the one from ${name}?${undo ? "" : " You can't undo this."}`)) return;
         try { d.copy(bring); } catch (e) {
           if (!(e instanceof Stop)) console.error(e);
           note.textContent = e instanceof Stop ? e.message : "That didn't work. Try again";

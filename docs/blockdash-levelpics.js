@@ -640,6 +640,9 @@
   };
 
   // ---- pictures from another computer (blockdash-sync.js) ----
+  const knows = (pic) => { // a newer version may save them another way
+    try { const p = unpack(pic), n = colorsOf(p).length; return p.px.length === p.w * p.h && p.px.every((i) => i >= 0 && i < n); } catch (e) { return false; }
+  };
   const draw = (pic) => { const c = document.createElement("canvas"); paint(unpack(pic), c); return c; };
   // has this level got a picture, or a photo frame, that was made here?
   const changed = (lvl) => !!(load()[idOf(lvl)] || loadFrames()[idOf(lvl)]);
@@ -652,5 +655,5 @@
     return true;
   };
 
-  window.BDLevelPics = { all: load, draw, changed, bringIn, url, frameOf, framePhoto, studio, toPixels, KEY };
+  window.BDLevelPics = { all: load, knows, draw, changed, bringIn, url, frameOf, framePhoto, studio, toPixels, KEY };
 })();

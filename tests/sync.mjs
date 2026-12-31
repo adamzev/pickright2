@@ -271,7 +271,7 @@ try {
   const LEVEL = await A.js("const l = BDGame.builtinLevels()[0]; return { id: l.statId || l.name, name: l.name }");
   await A.js(`BDArt.applyPack({ "\ue200": { w: 1, h: 1, px: ["#abcdef"], name: "Lonely", base: "s" } }, true)`); // in no level
   await paint(A, "g", "#010203");
-  await A.js(`localStorage.blockdash_levelpics_v1 = JSON.stringify({ ${JSON.stringify(LEVEL.id)}: { w: 3, h: 1, px: [0, 1, 2] } })`);
+  await A.js(`localStorage.blockdash_levelpics_v1 = JSON.stringify({ ${JSON.stringify(LEVEL.id)}: { w: 120, h: 40, px: Array(4800).fill(2) }, future: { w: 2, h: 1, zz: 1 } })`);
   await A.sync();
   saves = await server("saves");
   await A.sync();
@@ -297,15 +297,20 @@ try {
   await B.js("window.confirm = window.realConfirm");
   await B.press("Copy here", DRAWN, grass);
   check("it warns before replacing one changed here", B.asked.length === asks + 1 && B.asked.at(-1).includes(grass) && (await colour(B, "g")) === "#010203", B.asked.at(-1));
-  await B.press("Undo");
-  check("and Undo brings yours back", (await colour(B, "g")) === "#040506");
+  const UNDO = await B.js("return !!BDLevelPics.frameOf"); // the version with photo frames has the better Undo too
+  check("the warning says when there's no Undo", B.asked.at(-1).includes("can't undo") === !UNDO);
+  if (UNDO) {
+    await B.press("Undo");
+    check("and Undo brings yours back", (await colour(B, "g")) === "#040506");
+  }
   await until(() => listed(B, PIC));
-  await B.js(`localStorage.blockdash_levelframes_v1 = JSON.stringify({ ${JSON.stringify(LEVEL.id)}: { x: 0, y: 0, w: 9 } })`);
+  if (UNDO) await B.js(`localStorage.blockdash_levelframes_v1 = JSON.stringify({ ${JSON.stringify(LEVEL.id)}: { x: 0, y: 0, w: 9 } })`);
   asks = B.asked.length;
   await B.press("Copy here", DRAWN, PIC);
-  check("a level picture copies, with a warning for a photo made here", B.asked.length === asks + 1
-    && (await B.js(`return JSON.parse(localStorage.blockdash_levelpics_v1)[${JSON.stringify(LEVEL.id)}].px.join()`)) === "0,1,2"
-    && (await B.js("return localStorage.blockdash_levelframes_v1")) === "{}");
+  check("a level picture copies, with a warning for a photo made here", B.asked.length === asks + (UNDO ? 1 : 0)
+    && (await B.js(`return JSON.parse(localStorage.blockdash_levelpics_v1)[${JSON.stringify(LEVEL.id)}].px.length`)) === 4800
+    && (!UNDO || (await B.js("return localStorage.blockdash_levelframes_v1")) === "{}"));
+  check("a level picture from a newer version is listed but can't be copied", await until(() => B.js(`const c = [...document.querySelectorAll("${DRAWN}")].find((c) => c.textContent.includes("Level picture: future")); return !!c && c.querySelector("button").disabled`)));
   await A.js(`const s = JSON.parse(localStorage.blockdash_art_v1); s.futureThing = { w: 1, h: 1, px: ["#ffffff"] }; localStorage.blockdash_art_v1 = JSON.stringify(s)`);
   await A.sync(); await studio(B);
   check("a drawing this version doesn't know can't be copied", await until(() => B.js(`const c = [...document.querySelectorAll("${DRAWN}")].find((c) => c.textContent.includes("futureThing")); return !!c && c.querySelector("button").disabled`)));
