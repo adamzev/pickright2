@@ -14,7 +14,13 @@
 // other players' way. (It also shows on localhost, and with ?sync.)
 //
 // What goes along: the player's own blocks and painted backgrounds a level
-// uses. Not repaints of the game's own blocks, coins or scores.
+// uses. Not coins or scores.
+//
+// Drawings (everything painted in the Art Studio, and level pictures) are
+// listed by computer too, at the bottom of the Art Studio. Nothing arrives by
+// itself: "Copy here" copies one, and asks first if it would replace something
+// painted on this computer. The other computer keeps its own, as its levels
+// may use it.
 //
 // Nothing is lost by accident:
 //   - the backend counts each level's changes, and refuses a save that started
@@ -309,6 +315,90 @@
     }
   };
 
+  // ---- drawings ----
+  // Each computer sends all of its own as one bundle, that only it can change:
+  // { art: what the Art Studio saved, pics: the level pictures }
+
+  const Pics = () => window.BDLevelPics;
+  const drawingsHere = () => ({ art: Art().customArt(), pics: Pics().all() });
+  const zipped = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+  const packDrawings = async () => {
+    const all = drawingsHere(), bytes = new TextEncoder().encode(JSON.stringify(sorted(all)));
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+    return { bytes, any: Object.values(all).some((o) => Object.keys(o).length), hash: [...digest].map((b) => b.toString(16).padStart(2, "0")).join("") };
+  };
+  // Sends this computer's drawings if they changed. Gives what went wrong, or "".
+  const sendDrawings = async (code, got) => {
+    if (!got.drawings || typeof CompressionStream === "undefined") return ""; // a backend from before drawings
+    const p = await packDrawings(), was = got.drawings.find((d) => d.pc === got.me);
+    if (was ? was.hash === p.hash : !p.any) return "";
+    let s = "";
+    for (const b of await zipped(p.bytes, new CompressionStream("gzip"))) s += String.fromCharCode(b);
+    if (state().code !== code) return "";
+    const res = await call(code, "POST", "/sync/art", { base: 0, hash: p.hash, art: "D1:" + btoa(s) });
+    // too many for the backend, or for its front door (413, or no readable answer)
+    if (res.status === 400 || res.status === 413) return "Your drawings couldn't be synced: there may be too many";
+    must(res);
+    return "";
+  };
+  const fetched = new Map(); // computer -> { hash, art, pics }
+  const fetchDrawings = async (code, { pc, hash }) => {
+    const had = fetched.get(pc);
+    if (had && had.hash === hash) return had;
+    const got = must(await call(code, "GET", "/sync/art-" + pc));
+    const bytes = Uint8Array.from(atob(got.art.slice(3)), (c) => c.charCodeAt(0));
+    const all = JSON.parse(new TextDecoder().decode(await zipped(bytes, new DecompressionStream("gzip"))));
+    fetched.set(pc, Object.assign(all, { hash: got.hash }));
+    return all;
+  };
+
+  // The ones that look different here (or aren't here), ready to list:
+  // { id, label, known, draw(), clash(), copy(bring) }
+  //   known: this version of the game has a place for it
+  //   clash: copying would replace something painted on this computer
+  const differentHere = ({ art, pics }) => {
+    const A = Art(), blocks = A.customBlocks(), out = [];
+    const names = new Map([...A.SPRITE_INFO, ...A.ICONS].map((i) => [i.key, i.label || i.name]));
+    for (const [key, saved] of Object.entries(art)) {
+      if (!saved || !Array.isArray(saved.px)) continue;
+      const look = Object.assign({}, saved, { px: saved.px.flat().map((c) => (c ? String(c).toLowerCase() : null)) });
+      const own = A.isMine(key), block = blocks.find((b) => b.key === key);
+      const fits = (b) => (b.shipped || (b.label === look.name && b.base === look.base)) && samePicture(A.getPixels(b.key), look);
+      if (own ? (block && fits(block)) || blocks.some((b) => !b.shipped && fits(b)) : samePicture(A.getPixels(key), look)) continue;
+      out.push({
+        id: key,
+        label: (own ? look.name : names.get(key)) || key,
+        known: own ? look.base === A.BG_BASE || !!A.getPixels(look.base) : !!A.getPixels(key),
+        draw: () => {
+          const c = document.createElement("canvas"), cx = c.getContext("2d");
+          c.width = look.w; c.height = look.h;
+          look.px.forEach((p, i) => { if (p) { cx.fillStyle = p; cx.fillRect(i % look.w, Math.floor(i / look.w), 1, 1); } });
+          return c;
+        },
+        clash: () => key in A.customArt(),
+        copy: (bring) => {
+          bring({ [key]: look }, key);
+          const kept = A.customArt()[key];
+          if (!kept || !samePicture(kept, look)) throw new Stop("This browser is full: that drawing didn't fit");
+        },
+      });
+    }
+    const here = Pics().all(), levels = G().builtinLevels();
+    for (const [id, pic] of Object.entries(pics)) {
+      if (JSON.stringify(sorted(here[id])) === JSON.stringify(sorted(pic))) continue;
+      const lvl = levels.find((l) => (l.statId || l.name) === id);
+      out.push({
+        id: "pic " + id,
+        label: `Level picture: ${lvl ? lvl.name : id}`,
+        known: !!lvl,
+        draw: () => Pics().draw(pic),
+        clash: () => Pics().changed(lvl),
+        copy: () => { if (!Pics().bringIn(lvl, pic)) throw new Stop("This browser is full: that picture didn't fit"); },
+      });
+    }
+    return out;
+  };
+
   // ---- one sync ----
 
   let cloud = null; // the last answer to GET /sync, for the other computers' sections
@@ -454,6 +544,8 @@
       }
       if (menuShowing()) moved += await bringIn(code, gots);
     }
+    const sad = await sendDrawings(code, got);
+    if (sad && !trouble) trouble = sad;
     // after the changes above, so the sections are right
     if (sends.length || claims.length) cloud.levels = [...there.values()];
     if (!trouble && tooNew) trouble = `${tooNew} level${tooNew > 1 ? "s need" : " needs"} a newer version of the game than this computer has. The rest are synced`;
@@ -465,7 +557,7 @@
 
   let running = null, again = false, tries = 0, lastRun = 0, lastRaw = null, message = "", timer = null;
   let line = null; // where the menu shows how it's going
-  const rawLevels = () => JSON.stringify(G().loadLevels());
+  const rawLevels = () => JSON.stringify([G().loadLevels(), drawingsHere()]);
   const menuShowing = () => !!(line && line.isConnected);
   const say = (text) => { message = text; if (line) line.textContent = text; };
   // one at a time, in all this browser's tabs together
@@ -497,6 +589,7 @@
       if (menuShowing()) {
         if (moved) G().showMenu(); else fillSections();
       }
+      fillDrawings();
       return ok;
     })();
     return running;
@@ -605,6 +698,65 @@
       box.append(top, el("p", "hint", `These levels live on ${name}. Move one here to edit it.`), list);
       sections.appendChild(box);
     }
+  };
+  // The same for drawings, at the bottom of the Art Studio (null until this
+  // computer is let in). bring(pack, key): how the Art Studio puts a drawing in,
+  // so its Undo works. after(key): it's in (no key: a level picture).
+  let art = null; // { box, bring, after }
+  const drawings = (bring, after) => {
+    if (!possible() || !connected()) return null;
+    art = { box: el("div"), bring, after };
+    fillDrawings();
+    setTimeout(auto, 0);
+    return art.box;
+  };
+  const fillDrawings = async () => {
+    const at = art, { code } = state();
+    if (!at) return;
+    const sections = [];
+    for (const [pc, name] of labels()) {
+      const d = cloud && cloud.me !== pc && (cloud.drawings || []).find((x) => x.pc === pc);
+      if (!d) continue;
+      try {
+        const all = differentHere(await fetchDrawings(code, d));
+        if (all.length) sections.push(drawingSection(pc, name, all, at));
+      } catch (e) {
+        if (!(e instanceof Stop)) console.error(e);
+        sections.push(el("p", "hint", `⚠ Can't get the drawings from ${name} right now`));
+      }
+    }
+    if (art === at) at.box.replaceChildren(...(sections.length || !message.startsWith("⚠") ? sections : [el("p", "hint", message)]));
+  };
+  const drawingSection = (pc, name, all, { bring, after }) => {
+    const box = el("details", "panel drawings-from"), key = "art " + pc;
+    box.open = opened.has(key);
+    box.ontoggle = () => { if (box.open) opened.add(key); else opened.delete(key); };
+    const top = el("summary", null, `💻 Drawings from ${name} (${all.length})`);
+    top.style.cursor = "pointer";
+    const list = el("div", "row");
+    list.style.cssText = "flex-direction:column;align-items:stretch;margin-top:8px";
+    for (const d of all.sort((a, b) => a.label.localeCompare(b.label))) {
+      const c = el("div", "level-card"), pic = d.draw();
+      pic.style.cssText = "width:96px;height:48px;object-fit:contain;image-rendering:pixelated;flex:none";
+      const title = el("div", "name", d.label), note = el("span", "meta", d.known ? "" : "This needs a newer version of the game");
+      title.appendChild(note);
+      const copy = el("button", "small", "⬅ Copy here");
+      copy.disabled = !d.known;
+      copy.onclick = () => {
+        if (d.clash() && !confirm(`You already changed "${d.label}" on this computer. Replace yours with the one from ${name}?`)) return;
+        try { d.copy(bring); } catch (e) {
+          if (!(e instanceof Stop)) console.error(e);
+          note.textContent = e instanceof Stop ? e.message : "That didn't work. Try again";
+          return;
+        }
+        G().toast(`Copied "${d.label}"`);
+        if (d.id.startsWith("pic ")) fillDrawings(); else after(d.id);
+      };
+      c.append(pic, title, copy);
+      list.appendChild(c);
+    }
+    box.append(top, el("p", "hint", `These look different on ${name}. Copy one to use it here too.`), list);
+    return box;
   };
   const card = (r, name) => {
     const c = el("div", "level-card");
@@ -732,5 +884,5 @@
     return true;
   };
 
-  window.BDSync = { typed, panel, statusLine, others, newId, withIds, editing, mayEdit, copyOf, connected, changed, deleted, run };
+  window.BDSync = { typed, panel, statusLine, others, drawings, newId, withIds, editing, mayEdit, copyOf, connected, changed, deleted, run };
 })();

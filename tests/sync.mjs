@@ -258,6 +258,59 @@ try {
   const old = await B.find("a banana");
   check("the oldest blocks travel, and words and cracks stay as they were", !!old && old.tinyCracks["1,1"] === crack && (await colour(B, old.arena2.flatMap((r) => [...r]).find((c) => c >= "\ue000"))) === "#0000ff", JSON.stringify(old && [old.name, old.tinyCracks, old.arena2]));
 
+  // ---- drawings, listed by computer ----
+  const DRAWN = ".drawings-from .level-card";
+  const paint = (tab, key, c) => tab.js(`BDArt.setPixels(${JSON.stringify(key)}, { w: 1, h: 1, px: ["${c}"] })`);
+  const studio = async (tab) => {
+    await tab.js("BDGame.showMenu(); await BDSync.run()"); await tab.sync();
+    await tab.press("Art", ".menu-more");
+    await until(() => tab.js(`return !!document.querySelector("${DRAWN}")`), 6000);
+    await tab.js("document.querySelectorAll('.drawings-from').forEach((d) => { d.open = true; })");
+  };
+  const listed = (tab, name) => tab.js(`return [...document.querySelectorAll("${DRAWN} .name")].some((n) => n.firstChild.textContent === ${JSON.stringify(name)})`);
+  const LEVEL = await A.js("const l = BDGame.builtinLevels()[0]; return { id: l.statId || l.name, name: l.name }");
+  await A.js(`BDArt.applyPack({ "\ue200": { w: 1, h: 1, px: ["#abcdef"], name: "Lonely", base: "s" } }, true)`); // in no level
+  await paint(A, "g", "#010203");
+  await A.js(`localStorage.blockdash_levelpics_v1 = JSON.stringify({ ${JSON.stringify(LEVEL.id)}: { w: 3, h: 1, px: [0, 1, 2] } })`);
+  await A.sync();
+  saves = await server("saves");
+  await A.sync();
+  check("drawings are sent once", (await server("saves")) === saves);
+  const grassWas = await colour(B, "g");
+  await studio(B);
+  const grass = await B.js("return BDArt.SPRITE_INFO.find((i) => i.key === 'g').label"), PIC = "Level picture: " + LEVEL.name;
+  check("drawings are listed by computer", await listed(B, "Lonely") && await listed(B, grass) && await listed(B, PIC),
+    await B.js(`return [...document.querySelectorAll("${DRAWN}")].map((n) => n.textContent).join()`));
+  check("and nothing arrives by itself", (await colour(B, "g")) === grassWas && !(await colour(B, "\ue200")));
+  await B.js("document.querySelector('.drawings-from').scrollIntoView()");
+  await B.shot("drawings");
+  let asks = B.asked.length;
+  await B.press("Copy here", DRAWN, "Lonely");
+  check("a new one copies without asking", (await colour(B, "\ue200")) === "#abcdef" && B.asked.length === asks);
+  check("and leaves the list, but stays on its own computer", await until(async () => !(await listed(B, "Lonely"))) && (await colour(A, "\ue200")) === "#abcdef");
+  await paint(B, "g", "#040506");
+  await studio(B);
+  asks = B.asked.length;
+  await B.js("window.realConfirm = window.confirm; window.confirm = () => false");
+  await B.press("Copy here", DRAWN, grass);
+  check("saying no to the warning keeps yours", (await colour(B, "g")) === "#040506");
+  await B.js("window.confirm = window.realConfirm");
+  await B.press("Copy here", DRAWN, grass);
+  check("it warns before replacing one changed here", B.asked.length === asks + 1 && B.asked.at(-1).includes(grass) && (await colour(B, "g")) === "#010203", B.asked.at(-1));
+  await B.press("Undo");
+  check("and Undo brings yours back", (await colour(B, "g")) === "#040506");
+  await until(() => listed(B, PIC));
+  await B.js(`localStorage.blockdash_levelframes_v1 = JSON.stringify({ ${JSON.stringify(LEVEL.id)}: { x: 0, y: 0, w: 9 } })`);
+  asks = B.asked.length;
+  await B.press("Copy here", DRAWN, PIC);
+  check("a level picture copies, with a warning for a photo made here", B.asked.length === asks + 1
+    && (await B.js(`return JSON.parse(localStorage.blockdash_levelpics_v1)[${JSON.stringify(LEVEL.id)}].px.join()`)) === "0,1,2"
+    && (await B.js("return localStorage.blockdash_levelframes_v1")) === "{}");
+  await A.js(`const s = JSON.parse(localStorage.blockdash_art_v1); s.futureThing = { w: 1, h: 1, px: ["#ffffff"] }; localStorage.blockdash_art_v1 = JSON.stringify(s)`);
+  await A.sync(); await studio(B);
+  check("a drawing this version doesn't know can't be copied", await until(() => B.js(`const c = [...document.querySelectorAll("${DRAWN}")].find((c) => c.textContent.includes("futureThing")); return !!c && c.querySelector("button").disabled`)));
+  await A.sync(); await B.press("My Levels", TABS); await B.sync();
+
   // ---- versions of the game ----
   await A.js(`const l = BDGame.loadLevels(), x = l.find((l) => l.name === "Better yet (copy)"); x.arenaBg = "\ue999"; BDGame.saveLevels(l)`);
   check("a deleted painted background isn't a newer version", await A.sync(), await A.js("return document.querySelector('.hint')?.textContent"));

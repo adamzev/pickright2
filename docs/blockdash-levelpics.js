@@ -22,7 +22,7 @@
 
   const G = () => window.BDGame;
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
-  const save = (all) => { try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) { G().toast("Couldn't save: the browser is full"); } };
+  const save = (all) => { try { localStorage.setItem(KEY, JSON.stringify(all)); window.BDSync?.changed(); } catch (e) { G().toast("Couldn't save: the browser is full"); } };
   const idOf = (lvl) => (lvl && lvl.builtin ? lvl.statId || lvl.name : null);
   // this browser's picture wins over the game's, like the Art Studio's art
   const pictureOf = (lvl) => { const id = idOf(lvl); return id ? unpack(load()[id] || PACK[id] || null) : null; };
@@ -639,5 +639,18 @@
     root.appendChild(fromRow);
   };
 
-  window.BDLevelPics = { url, frameOf, framePhoto, studio, toPixels, KEY };
+  // ---- pictures from another computer (blockdash-sync.js) ----
+  const draw = (pic) => { const c = document.createElement("canvas"); paint(unpack(pic), c); return c; };
+  // has this level got a picture, or a photo frame, that was made here?
+  const changed = (lvl) => !!(load()[idOf(lvl)] || loadFrames()[idOf(lvl)]);
+  // false: it didn't fit. Undo on the level's page takes it back.
+  const bringIn = (lvl, pic) => {
+    remember(lvl, true);
+    savePic(lvl, pic);
+    if (JSON.stringify(load()[idOf(lvl)]) !== JSON.stringify(pack(pic))) return false;
+    saveFrame(lvl, null); // a frame would win over it
+    return true;
+  };
+
+  window.BDLevelPics = { all: load, draw, changed, bringIn, url, frameOf, framePhoto, studio, toPixels, KEY };
 })();
