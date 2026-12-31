@@ -4320,6 +4320,10 @@
       });
     };
 
+    // ---- drawings from your other computers, if this one syncs (blockdash-sync.js) ----
+    const others = window.BDSync.drawings((pack) => Art.applyPack(pack, true), reopen, false);
+    if (others) root.appendChild(others);
+
     // ---- saving, sharing, starting over ----
     const filePanel = el("details", "panel");
     const sum = el("summary", null, "Art pack tools");

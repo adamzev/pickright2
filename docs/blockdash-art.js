@@ -4973,6 +4973,7 @@ window.BDArt = (() => {
     try {
       if (Object.keys(obj).length) localStorage.setItem(ART_KEY, JSON.stringify(obj));
       else localStorage.removeItem(ART_KEY);
+      window.BDSync?.changed(); // its other computers list his drawings
       return true;
     } catch (e) {
       return false;

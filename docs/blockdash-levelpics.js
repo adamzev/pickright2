@@ -11,7 +11,7 @@
 
   const G = () => window.BDGame;
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
-  const save = (all) => { try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) { G().toast("Couldn't save: the browser is full"); } };
+  const save = (all) => { try { localStorage.setItem(KEY, JSON.stringify(all)); window.BDSync?.changed(); } catch (e) { G().toast("Couldn't save: the browser is full"); } };
   const idOf = (lvl) => (lvl && lvl.builtin ? lvl.statId || lvl.name : null);
   // this browser's picture wins over the game's, like the Art Studio's art
   const pictureOf = (lvl) => { const id = idOf(lvl); return id ? load()[id] || PACK[id] || null : null; };
@@ -257,5 +257,18 @@
     root.appendChild(fromRow);
   };
 
-  window.BDLevelPics = { url, studio, toPixels, KEY };
+  // ---- pictures from another computer (blockdash-sync.js) ----
+  const knows = (pic) => !!pic && pic.w === W && pic.h === H && !pic.more && Array.isArray(pic.px) // a newer version saves some another way
+    && pic.px.length === W * H && pic.px.every((i) => i >= 0 && i < G().ART_COLORS.length);
+  const draw = (pic) => { const c = document.createElement("canvas"); paint(pic, c); return c; };
+  // has this level got a picture that was made here?
+  const changed = (lvl) => !!load()[idOf(lvl)];
+  const bringIn = (lvl, pic) => { // false: it didn't fit
+    const all = load();
+    all[idOf(lvl)] = pic;
+    save(all);
+    return JSON.stringify(load()[idOf(lvl)]) === JSON.stringify(pic);
+  };
+
+  window.BDLevelPics = { all: load, knows, draw, changed, bringIn, url, studio, toPixels, KEY };
 })();
