@@ -1330,3 +1330,44 @@ test('A title with something new waits for a press, not in the first second; tol
   await open(1)
   await expect.poll(going, { timeout: 5000 }).toBe(true)
 })
+
+test('My Levels: take a picture of any level, see it on the card, paint on it, take it off', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1200, height: 900 })
+  await page.goto(home + '?edit')
+  await page.evaluate(() => { // a flat one, and a tall wide one
+    BDGame.saveLevels([{ ...BDLearn[0], statId: undefined, sid: 'aaaaaaaaaaaaaaaa' }, { ...BDLearn[2], statId: undefined, sid: 'bbbbbbbbbbbbbbbb' }])
+    BDGame.showTab('mine')
+  })
+  const cards = page.locator('.level-card.my-level'), pics = cards.locator('.level-pic img')
+  await expect(cards).toHaveCount(2)
+  await expect(cards.locator('.level-pic')).toHaveCount(0) // none until you take one
+  await page.getByRole('button', { name: 'Take a picture of Mine entrance' }).click()
+  await page.screenshot({ path: info.outputPath('camera.png') })
+  await page.locator('.photo-level').click({ position: { x: 300, y: 100 } })
+  await page.getByRole('button', { name: '✔ Use this photo' }).click()
+  await expect(pics).toHaveCount(1)
+  await expect(cards.nth(1).locator('.level-pic img')).toHaveCount(1)
+  await page.screenshot({ path: info.outputPath('card.png') })
+  await page.reload()
+  await expect(pics).toHaveCount(1) // it's kept
+  // paint on the other one's
+  await page.getByRole('button', { name: 'Take a picture of Flat world' }).click()
+  await page.getByRole('button', { name: '✏ Paint on it' }).click()
+  await expect(page.getByText('Your own picture for Flat world')).toBeVisible()
+  await page.screenshot({ path: info.outputPath('paint.png') })
+  await page.getByRole('button', { name: '← My Levels' }).click()
+  await expect(pics).toHaveCount(2)
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.screenshot({ path: info.outputPath('phone.png') })
+  await page.setViewportSize({ width: 1200, height: 900 })
+  await page.getByRole('button', { name: 'Take a picture of Flat world' }).click()
+  await page.getByRole('button', { name: '🗑 No picture' }).click()
+  await expect(pics).toHaveCount(1)
+  // deleting the level takes its picture with it
+  await cards.nth(1).getByRole('button', { name: '🗑 Delete' }).click()
+  await expect(cards).toHaveCount(1)
+  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.blockdash_levelframes_v1)))).toEqual([])
+  // the official levels still have theirs
+  await page.evaluate(() => BDGame.showTab('pictures'))
+  await expect(page.getByText('Your own picture for each official level')).toBeVisible()
+})

@@ -218,6 +218,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
    left, Delete apart at the far end behind a line (his pick, 2026-12-18) */
 .level-card.my-level { flex-wrap: nowrap; gap: 6px; }
 .level-card.my-level .name { min-width: 0; }
+.level-card.my-level .level-pic { width: 105px; max-width: calc(100% - 4px); margin-bottom: 5px; }
 .level-card.my-level button { flex: none; white-space: nowrap; padding-left: 9px; padding-right: 9px; }
 .card-move { display: flex; flex-direction: column; gap: 2px; flex: none; }
 .card-move button { margin: 0; padding: 1px 7px !important; font-size: 0.6rem; min-height: 0; line-height: 1.2; }

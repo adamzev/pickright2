@@ -1,5 +1,6 @@
 // Level pictures: your own pictures for the official levels, shown on the
-// level list instead of the photo the game takes of each level's start.
+// level list instead of the photo the game takes of each level's start. And for
+// My Levels (the 📷 on each card): those have no picture until you take one.
 // Start from any picture (an AI one, say), then paint on it here. It's
 // shrunk to blocky pixels in the Art Studio's colours, so it looks like the
 // game. Saved in this browser; the ones promoted to the game live in PACK.
@@ -23,7 +24,27 @@
   const G = () => window.BDGame;
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
   const save = (all) => { try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) { G().toast("Couldn't save: the browser is full"); } };
-  const idOf = (lvl) => (lvl && lvl.builtin ? lvl.statId || lvl.name : null);
+  // what a level's pictures are saved under: an official one's statId, or "s:" and the id of one of My Levels
+  const idOf = (lvl) => (!lvl ? null : lvl.builtin ? lvl.statId || lvl.name : lvl.sid ? "s:" + lvl.sid : null);
+  const isMine = (lvl) => !lvl.builtin;
+  // one of My Levels, ready to draw, as it is saved now
+  const mineLevel = (sid) => {
+    const l = G().loadLevels().find((x) => x.sid === sid);
+    return l ? { ...G().normalizeLevel(JSON.parse(JSON.stringify(l)), l.name), sid } : null;
+  };
+  const takeMine = (sid) => { const lvl = mineLevel(sid); if (lvl) camera(lvl); };
+  const has = (lvl) => !!(frameOf(lvl) || pictureOf(lvl));
+  // a deleted level's pictures go too, so they don't fill up the browser
+  const forget = (sid) => {
+    const id = "s:" + sid;
+    for (const key of [KEY, FRAME_KEY, UNDO_KEY]) {
+      try {
+        const all = JSON.parse(localStorage.getItem(key)) || {};
+        if (id in all) { delete all[id]; localStorage.setItem(key, JSON.stringify(all)); }
+      } catch (e) { /* nothing saved */ }
+    }
+    for (const m of [undos, redos, cameras]) m.delete(id);
+  };
   // this browser's picture wins over the game's, like the Art Studio's art
   const pictureOf = (lvl) => { const id = idOf(lvl); return id ? unpack(load()[id] || PACK[id] || null) : null; };
 
@@ -248,7 +269,8 @@
     window.BDStats?.screen("level pictures");
     clear("level pictures");
     const root = G().root;
-    menuTop("pictures");
+    menuTop(isMine(lvl) ? "mine" : "pictures");
+    const leave = () => (isMine(lvl) ? G().showTab("mine") : studio(idOf(lvl)));
     root.appendChild(el("p", "sub", `Take a photo of ${lvl.name}: drag the frame to the part you want to show.`));
 
     const { pic, cols, rows } = wholeLevel(lvl);
@@ -289,7 +311,7 @@
 
     const buttons = el("div", "row");
     const use = el("button", "green", "✔ Use this photo");
-    use.onclick = () => { remember(lvl, true); saveFrame(lvl, frame); cam.saved = frameOf(lvl); toast("📷 It's on the level list now. Undo puts the old one back"); studio(idOf(lvl)); };
+    use.onclick = () => { remember(lvl, true); saveFrame(lvl, frame); cam.saved = frameOf(lvl); toast(isMine(lvl) ? "📷 It's on your level now" : "📷 It's on the level list now. Undo puts the old one back"); leave(); };
     const draw = el("button", "", "✏ Paint on it");
     draw.title = "Paint on top of this photo (Undo brings your last picture back)";
     draw.onclick = () => {
@@ -300,8 +322,14 @@
       studio(idOf(lvl));
     };
     const back = el("button", "", "Back");
-    back.onclick = () => studio(idOf(lvl));
+    back.onclick = leave;
     buttons.append(use, draw, back);
+    if (isMine(lvl) && has(lvl)) {
+      const gone = el("button", "danger", "🗑 No picture");
+      gone.title = "Take the picture off this level";
+      gone.onclick = () => { remember(lvl, true); savePic(lvl, null); saveFrame(lvl, null); leave(); };
+      buttons.append(gone);
+    }
     panel.appendChild(buttons);
     root.appendChild(panel);
 
@@ -380,19 +408,24 @@
     window.BDStats?.screen("level pictures");
     clear("level pictures");
     const root = G().root;
+    const own = String(startId || "").startsWith("s:") ? mineLevel(startId.slice(2)) : null; // painting on one of My Levels
     const levels = builtinLevels();
-    let lvl = levels.find((l) => idOf(l) === startId) || levels[0];
+    let lvl = own || levels.find((l) => idOf(l) === startId) || levels[0];
     let color = "#e5401f";
     let tool = "pen";
     let brush = 1;
 
     menuTop("pictures");
-    root.appendChild(el("p", "sub", "Your own picture for each official level, shown on the level list. " +
+    root.appendChild(el("p", "sub", (own ? `Your own picture for ${own.name}, shown in My Levels. ` : "Your own picture for each official level, shown on the level list. ") +
       "Open any picture to start from (it turns into blocky pixels), then paint on it. It saves itself in this browser."));
 
     // which level
     const pickRow = el("div", "row tight");
-    levels.forEach((l, i) => {
+    if (own) {
+      const b = el("button", "small", "← My Levels");
+      b.onclick = () => G().showTab("mine");
+      pickRow.appendChild(b);
+    } else levels.forEach((l, i) => {
       const b = el("button", "small" + (l === lvl ? " green" : ""), `${i + 1} ${l.name}`);
       b.onclick = () => studio(idOf(l));
       pickRow.appendChild(b);
@@ -639,5 +672,5 @@
     root.appendChild(fromRow);
   };
 
-  window.BDLevelPics = { url, frameOf, framePhoto, studio, toPixels, KEY };
+  window.BDLevelPics = { url, frameOf, framePhoto, studio, toPixels, KEY, has, takeMine, forget };
 })();

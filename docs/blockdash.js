@@ -4246,19 +4246,25 @@
         del.onclick = () => {
           if (!confirm(`Delete "${lvl.name}"?`)) return;
           window.BDSync.deleted(lvl.sid);
+          window.BDLevelPics?.forget(lvl.sid);
           saveLevels(loadLevels().filter((l) => l.sid !== lvl.sid));
           showMenu();
         };
         const order = levels.length > 1 ? [up, down] : [];
         // share with everyone (once the backend is set up)
         const shareAll = window.BDShare && window.BDShare.on() ? [window.BDShare.shareButton(lvl)] : [];
-        // (no picture here: his call, 2026-12-18)
+        // No picture here unless you've taken one (his call, 2026-12-18, and Adam's, 2026-12-31)
+        const photo = el("button", "small", "📷");
+        photo.title = "Take a picture of this level";
+        photo.setAttribute("aria-label", "Take a picture of " + lvl.name);
+        photo.onclick = () => window.BDLevelPics.takeMine(lvl.sid);
         // His pick (2026-12-18): every button on one row. The ▲▼ arrows stack
         // small on the left, and Delete sits apart at the far end, behind a line.
         const sep = el("span", "card-sep");
         sep.setAttribute("aria-hidden", "true");
-        const card = levelCard(lvl, [play, edit, copy, ...shareAll, file, sep, del], i + 1);
+        const card = levelCard(lvl, [play, edit, copy, photo, ...shareAll, file, sep, del], i + 1);
         card.classList.add("my-level");
+        if (window.BDLevelPics?.has(lvl)) card.querySelector(".name").prepend(levelPic(lvl)); // (over the name: beside it there is no room)
         card.querySelector(".meta").append(officialNote(lvl));
         if (order.length) {
           const arrows = el("div", "card-move");
@@ -8172,7 +8178,7 @@
 
   // what blockdash-share.js needs to build its screens and read level codes
   window.BDGame = { root, clear, toast, showMenu, menuTop, showPlay, drawOffPage, levelCamera, normalizeLevel, encodeLevel, decodeLevel, encodeArt, decodeArt,
-    el, builtinLevels, ART_COLORS, PLACES, loadLevels, saveLevels, learnPrint };
+    el, builtinLevels, ART_COLORS, PLACES, loadLevels, saveLevels, learnPrint, showTab };
 
   // ---------- go ----------
   window.BDMusic.setUpgrades(loadBag().songs);
