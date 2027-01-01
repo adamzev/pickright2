@@ -293,13 +293,13 @@ function replay(level, trace, opts = {}) {
   const { S } = player;
   const endTick = trace[trace.length - 1][0];
   let i = 0, state = "run";
-  const path = [], lands = []; // lands: where it came down after being in the air
+  const path = [], lands = [], presses = []; // lands: where it came down after being in the air. presses: where it pressed jump
   const pathEvery = opts.pathEvery || 6;
   let air = false, fell = 0, off = 0;
   for (let tick = 0; tick <= endTick; tick++) {
     while (i < trace.length && trace[i][0] === tick) {
       const what = trace[i][1];
-      if (what === "jump") player.jumpDown();
+      if (what === "jump") { if (opts.path && !S.inBoss) presses.push([+S.player.x.toFixed(2), +S.player.y.toFixed(2)]); player.jumpDown(); }
       else if (what === "let go") player.jumpUp();
       else if (what === "left") player.setMove(-1);
       else if (what === "right") player.setMove(1);
@@ -320,7 +320,7 @@ function replay(level, trace, opts = {}) {
     if (S.state === "win" || S.state === "dead") { state = S.state; break; }
     if (opts.stopAtBoss && S.inBoss) { state = "win"; break; }
   }
-  const out = { state: S.state === "win" ? "win" : state, x: S.player.x, y: S.player.y, inBoss: !!S.inBoss, path, lands };
+  const out = { state: S.state === "win" ? "win" : state, x: S.player.x, y: S.player.y, inBoss: !!S.inBoss, path, lands, presses };
   player.stop();
   return out;
 }

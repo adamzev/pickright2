@@ -36,5 +36,5 @@ process.stdin.on("data", (d) => { text += d; }).on("end", () => {
   const run = replay(level, best.trace, { ...base, path: true, pathEvery: 5 });
   const beaten = best.beaten && run.state === "win";
   process.stdout.write(JSON.stringify({ beaten, person: beaten && best.person, boss: !!best.boss,
-    minigame: /minigame/.test(best.reason), path: run.path, lands: run.lands }) + "\n", () => process.exit(0));
+    minigame: /minigame/.test(best.reason), path: run.path, lands: run.lands, presses: run.presses }) + "\n", () => process.exit(0));
 });

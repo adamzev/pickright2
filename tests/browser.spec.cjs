@@ -1371,3 +1371,34 @@ test('My Levels: take a picture of any level, see it on the card, paint on it, t
   await page.evaluate(() => BDGame.showTab('pictures'))
   await expect(page.getByText('Your own picture for each official level')).toBeVisible()
 })
+
+test('Level Maker: 📷 Photo saves the whole level, with the robot\'s way through once it has played', async ({ page }, info) => {
+  // the robot's real answer, worked out here: its server may not be running
+  await page.route('http://localhost:8766/solve', async (route) => {
+    const r = require('child_process').spawnSync(process.execPath, ['robot/solve-one.js'], { input: route.request().postData(), encoding: 'utf8', maxBuffer: 1e8 })
+    await route.fulfill({ body: r.stdout, headers: { 'Access-Control-Allow-Origin': '*' } })
+  })
+  await page.goto(home + '?edit')
+  await page.evaluate(() => { BDGame.saveLevels([{ ...BDLearn[2], statId: undefined, sid: 'aaaaaaaaaaaaaaaa' }]); BDGame.showTab('mine') })
+  await page.locator('.level-card.my-level').getByRole('button', { name: '✏ Edit' }).click()
+  const shoot = async (as) => {
+    const wait = page.waitForEvent('download')
+    await page.getByRole('button', { name: '📷 Photo' }).click()
+    const file = await wait
+    expect(file.suggestedFilename()).toBe('mine-entrance-photo.png')
+    const at = info.outputPath(as)
+    await file.saveAs(at)
+    const b = require('fs').readFileSync(at)
+    const [w, h] = [b.readUInt32BE(16), b.readUInt32BE(20)]
+    expect(Math.max(w, h)).toBeLessThan(8000)
+    expect(Math.min(w, h)).toBeGreaterThan(600)
+    return b
+  }
+  const plain = await shoot('plain.png')
+  await expect(page.getByText('press 🤖 Robot first')).toBeVisible()
+  await page.screenshot({ path: info.outputPath('maker.png') })
+  await page.getByRole('button', { name: '🤖 Robot' }).click()
+  await expect(page.getByText('The robot beat it')).toBeVisible({ timeout: 60000 })
+  const robot = await shoot('robot.png')
+  expect(robot.equals(plain)).toBe(false)
+})

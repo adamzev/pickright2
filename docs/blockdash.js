@@ -6166,7 +6166,24 @@
     gridPanel.append(wrap, dialogRow);
     if (LOCAL) {
       robotLine = window.BDRobotLine.attach({ level: testLevel, mode: () => testMode, rows: () => gridToRows(levelG()) });
+      // 📷 the whole level and the robot's line, as a picture to go over with an agent
+      const photoBtn = el("button", "", "📷 Photo");
+      photoBtn.title = "Save a picture of the whole level, with the robot's line if it's showing";
+      photoBtn.onclick = () => {
+        render(); // as it is right now
+        const name = (nameInput.value || "Untitled").trim(), inLevel = editing === "level";
+        const { words, presses } = inLevel ? robotLine.info() : { words: "", presses: [] };
+        const pic = window.BDRobotLine.photo({ from: canvas, ts: TS, words, presses,
+          title: `${name}${inLevel ? "" : " (" + editing + ")"}: ${grid[0].length} blocks long, ${grid.length} tall.` });
+        pic.toBlob((b) => {
+          if (!b) { toast("Couldn't take the photo"); return; }
+          const file = slug(name) + "-photo.png";
+          download(file, b, "image/png");
+          toast(`📷 Saved ${file}` + (words || !inLevel ? "" : ". To get the robot's way through too, press 🤖 Robot first"));
+        });
+      };
       testPick.insertAdjacentElement("afterend", robotLine.button);
+      robotLine.button.insertAdjacentElement("afterend", photoBtn);
       gridPanel.insertBefore(robotLine.line, wrap);
     }
     // rune mode here too: C O O L C A T, typed anywhere but a text box.

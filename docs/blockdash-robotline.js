@@ -13,7 +13,7 @@ window.BDRobotLine = (() => {
     const button = make("button", "", "🤖 Robot"), line = make("p", "hint robot-line");
     button.title = "Watch where a robot would go";
     line.hidden = true;
-    let run = null, was = "", asking = null, note = "";
+    let run = null, was = "", asking = null, note = "", ranIn = "";
     let soFar = null; // { deaths, path } while it's trying; the deaths stay with the finished line
     const say = (text) => { note = text; line.textContent = text; line.hidden = !text; };
     const stop = () => { if (asking) { clearInterval(asking.tick); asking.abort.abort(); asking = null; } };
@@ -57,13 +57,13 @@ window.BDRobotLine = (() => {
       tick();
       soFar = { deaths: new Map(), path: [] };
       say("The robot is trying your level. Red dots are where it died. It can take up to a minute.");
-      const asked = rows().join("");
+      const asked = rows().join(""), askedIn = mode();
       let art = null;
       try { art = JSON.parse(localStorage.getItem("blockdash_art_v1")); } catch (e) { /* no drawings */ } // (only read)
       let r;
       try {
         const lvl = level();
-        r = await listen(await fetch(AT, { method: "POST", signal: me.abort.signal, body: JSON.stringify({ level: lvl, art, mode: mode(), live: true }) }), me);
+        r = await listen(await fetch(AT, { method: "POST", signal: me.abort.signal, body: JSON.stringify({ level: lvl, art, mode: askedIn, live: true }) }), me);
       } catch (e) { r = { error: "offline" }; }
       if (asking !== me) return; // stopped
       stop();
@@ -74,6 +74,7 @@ window.BDRobotLine = (() => {
       } else {
         run = r;
         was = asked;
+        ranIn = askedIn;
         say(words(r));
       }
       rest();
@@ -119,7 +120,87 @@ window.BDRobotLine = (() => {
       }
       ctx.restore();
     };
-    return { button, line, draw, changed };
+    // for the photo: what the robot's line on the level means, and where it pressed jump
+    const info = () => {
+      if (asking) return { words: "The robot was still trying when this was taken: " + line.textContent, presses: [] };
+      if (!run) return { words: "", presses: [] };
+      const old = rows().join("") !== was;
+      return { words: (old ? "THE LEVEL WAS CHANGED AFTER THE ROBOT PLAYED IT, so its line can be wrong. " : "") + `Robot, in ${ranIn} mode: ${words(run)}` +
+        (run.presses ? " Green arrows are where it pressed jump." : ""), presses: run.presses || [] };
+    };
+    return { button, line, draw, changed, info };
   };
-  return { attach };
+
+  // 📷 Photo (Adam's idea): all of the level as the Level Maker shows it, with the
+  // robot's line, as one picture to look over with an agent. A long level is cut
+  // into strips, one under the other, with the block numbers along the sides.
+  // from: the Level Maker's canvas. ts: pixels in a block there. title, words: what goes on top.
+  const MOST = 7800, EDGE = 30, GAP = 14, LINE = 20; // (agents can't open pictures over 8000 pixels)
+  const photo = ({ from, ts, title, words, presses }) => {
+    const cols = Math.round(from.width / ts), rows = Math.round(from.height / ts);
+    // as many strips as makes it closest to square: that shrinks the least
+    const size = (n) => Math.max(Math.ceil(cols / n) + 1, n * (rows + 1.5) + 4);
+    let n = 1;
+    for (let i = 2; i <= Math.ceil(cols / 12); i++) if (size(i) < size(n)) n = i;
+    const wide = Math.ceil(cols / n), t = Math.max(4, Math.min(ts, 36, Math.floor((MOST - 300) / size(n))));
+    const out = make("canvas"), ctx = out.getContext("2d");
+    out.width = Math.max(700, EDGE * 2 + wide * t);
+    const font = (px) => { ctx.font = `bold ${px}px ui-monospace, Consolas, monospace`; };
+    font(14);
+    const lines = [];
+    for (const text of [title, words, "Numbers are blocks across and down, counting from 0."]) {
+      let l = "";
+      for (const w of text.split(" ").filter(Boolean)) {
+        if (l && ctx.measureText(l + " " + w).width > out.width - EDGE * 2) { lines.push(l); l = w; } else l = l ? l + " " + w : w;
+      }
+      if (l) lines.push(l);
+    }
+    const top = EDGE / 2 + lines.length * LINE, each = LINE + rows * t + GAP;
+    out.height = Math.ceil(top + n * each);
+    ctx.fillStyle = "#14141a";
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.fillStyle = "#ffffff";
+    ctx.textBaseline = "top";
+    font(14);
+    lines.forEach((l, i) => ctx.fillText(l, EDGE, EDGE / 2 + i * LINE));
+    ctx.imageSmoothingQuality = "high";
+    const every = t >= 14 ? 5 : 10;
+    for (let s = 0; s < n; s++) {
+      const x0 = s * wide, w = Math.min(wide, cols - x0), y0 = top + s * each + LINE;
+      if (w <= 0) break;
+      ctx.drawImage(from, x0 * ts, 0, w * ts, rows * ts, EDGE, y0, w * t, rows * t);
+      font(12);
+      for (let x = Math.ceil(x0 / every) * every; x < x0 + w; x += every) {
+        const at = EDGE + (x - x0) * t;
+        ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
+        ctx.fillRect(at, y0, 1, rows * t);
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "left";
+        ctx.fillText(x, at, y0 - 14);
+      }
+      for (let y = 0; y < rows; y += every) {
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "right";
+        ctx.fillText(y, EDGE - 5, y0 + y * t);
+      }
+      ctx.textAlign = "left";
+      for (const [x, y] of presses) { // under the player's feet, pointing up
+        const px = x + PW / 2;
+        if (px < x0 || px >= x0 + w) continue;
+        const cx = EDGE + (px - x0) * t, cy = y0 + (y + PH) * t, a = Math.max(4, t / 4);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy + 2);
+        ctx.lineTo(cx + a, cy + 2 + a * 1.6);
+        ctx.lineTo(cx - a, cy + 2 + a * 1.6);
+        ctx.closePath();
+        ctx.fillStyle = "#5aff6a";
+        ctx.strokeStyle = "#14141a";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fill();
+      }
+    }
+    return out;
+  };
+  return { attach, photo };
 })();
