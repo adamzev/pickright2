@@ -1990,8 +1990,8 @@
   const words = (v) => String(v == null ? "" : v).slice(0, 60);
   const cleanKitty = (v) => (Array.isArray(v) ? v : []).filter((k) => k && Number.isInteger(k.x) && k.x >= 0).slice(0, 30)
     .map((k) => ({ x: k.x, ...(k.tip ? { tip: words(k.tip), touch: words(k.touch || k.tip) } : {}) }));
-  const cleanTell = (v) => (Array.isArray(v) ? v : []).filter((t) => t && t.does).slice(0, 3)
-    .map((t) => ({ does: words(t.does), ...(t.hold ? { hold: true } : {}), ...(t.key ? { key: words(t.key) } : {}) }));
+  const cleanTell = (v) => (Array.isArray(v) ? v : []).filter((t) => t && (t.does || t.say)).slice(0, 3)
+    .map((t) => (t.say ? { say: words(t.say) } : { does: words(t.does), ...(t.hold ? { hold: true } : {}), ...(t.key ? { key: words(t.key) } : {}) }));
   const learnBits = (o) => ({ ...(o && cleanKitty(o.kitty).length ? { kitty: cleanKitty(o.kitty) } : {}), ...(o && cleanTell(o.tell).length ? { tell: cleanTell(o.tell) } : {}) });
 
   // How a level looks when you win it (his idea): "dark" goes dark and flickers, like a
@@ -7841,14 +7841,23 @@
     // drawing each frame (level, player, pet, ghost, mobs, bosses and the HUD) (blockdash-play-draw.js)
     const draw = window.BDPlayDraw(S, P, BD);
     Object.assign(P, draw);
-    const { render, drawTitle, TITLE_T } = draw;
+    const { render, drawTitle, TITLE_T, titleNew, titleReady, titleSeen } = draw;
 
     // The level's name, big on the screen, slowly disappearing; then the level
     // starts (his idea). Once each time you open a level, not every time you
-    // lose. Jump skips it. (The replay test turns it off.)
+    // lose. Jump skips it. (The replay test turns it off.) If it tells you something
+    // new it waits for a press, and the first second of presses doesn't count.
     let titleT = window.BD_NO_TITLE ? TITLE_T : 0;
-    const titleOn = () => titleT < TITLE_T || P.seeping(); // (or the darkness is still seeping away)
-    const skipTitle = () => { titleT = TITLE_T; P.endSeep(); };
+    let titleShut = !!window.BD_NO_TITLE;
+    const nameOn = () => !titleShut && (titleT < TITLE_T || titleNew());
+    const titleOn = () => nameOn() || P.seeping(); // (or the darkness is still seeping away)
+    const skipTitle = () => {
+      if (nameOn() && !titleReady(titleT)) return;
+      if (nameOn()) titleSeen();
+      titleShut = true;
+      titleT = TITLE_T;
+      P.endSeep();
+    };
 
     // --- loop ---
     const STEP = 1 / 120;
@@ -7879,7 +7888,7 @@
         titleT += dt;
         P.seep(dt);
         render();
-        if (titleT < TITLE_T) drawTitle(level.name, titleT);
+        if (nameOn()) drawTitle(level.name, titleT);
         raf = requestAnimationFrame(loop);
         return;
       }

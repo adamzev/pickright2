@@ -43,12 +43,13 @@ window.BDEffects = (() => {
   };
 
   // Does this level have anything that flashes? baseOf: his own blocks count as
-  // the block they act like. Looks in the level and in all its arenas.
+  // the block they act like. Looks in the level and in all its arenas
+  // (not its background and foreground layers: blocks there are only pictures).
   const flashes = (level, baseOf) => {
     if (level.glitch) return true; // The Glitch
     const look = (v) => (typeof v === "string" ? [...v].some((ch) => FLASHES.includes(baseOf(ch)))
       : !!v && typeof v === "object" && Object.values(v).some(look));
-    return Object.entries(level).some(([k, v]) => k !== "notes" && v && typeof v === "object" && look(v));
+    return Object.entries(level).some(([k, v]) => !["notes", "back", "front"].includes(k) && v && typeof v === "object" && look(v));
   };
 
   // The warning, once for each level until the page is opened again.

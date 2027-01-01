@@ -550,6 +550,8 @@ window.BDLang?.add("es", {
     "SHOOTER ARM! Dodge!  {n}": "¡BRAZO LANZADOR! ¡Esquiva!  {n}",
     "jump to skip ▶": "salta para omitir ▶",
     "jump to carry on": "salta para continuar",
+    "press to start": "pulsa para empezar",
+    "tap to start": "toca para empezar",
     "THE GLITCH": "EL GLITCH",
     "IT'S SOLID! STOMP IT! {n}": "¡ES SÓLIDO! ¡PÍSALO! {n}",
     "Fix the glitched blocks: {n}/{n}": "Arregla los bloques con fallos: {1}/{2}",

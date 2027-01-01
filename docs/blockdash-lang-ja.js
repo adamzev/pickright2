@@ -564,6 +564,8 @@ window.BDLang?.add("ja", {
     "SHOOTER ARM! Dodge!  {n}": "発射アームだ！よけろ！  {n}",
     "jump to skip ▶": "ジャンプでスキップ ▶",
     "jump to carry on": "ジャンプで続ける",
+    "press to start": "押してスタート",
+    "tap to start": "タップしてスタート",
     "THE GLITCH": "グリッチ",
     "IT'S SOLID! STOMP IT! {n}": "実体化した！ふみつけろ！ {n}",
     "Fix the glitched blocks: {n}/{n}": "おかしくなったブロックを直せ：{1}/{2}",

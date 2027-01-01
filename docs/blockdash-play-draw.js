@@ -1358,8 +1358,12 @@ window.BDPlayDraw = (S, P, BD) => {
 
   // The level's name when it starts: it comes in, stays a moment and slowly
   // disappears, with the level brightening up behind it. t: seconds so far
-  const TITLE_T = 2.6, TITLE_IN = 0.25, TITLE_STAY = 1.1;
+  // When it tells you something new it stays until you press (his idea): TITLE_WAIT
+  // seconds in, so a jump you were already mashing doesn't close it unread.
+  const TITLE_T = 2.6, TITLE_IN = 0.25, TITLE_STAY = 1.1, TITLE_WAIT = 1;
   const drawTitle = (name, t) => {
+    const waited = t;
+    if (titleNew()) t = Math.min(t, TITLE_STAY);
     const a = t < TITLE_IN ? t / TITLE_IN : t < TITLE_STAY ? 1 : clamp(1 - (t - TITLE_STAY) / (TITLE_T - TITLE_STAY), 0, 1);
     const W = canvas.width, most = W * 0.88;
     ctx.save();
@@ -1388,11 +1392,21 @@ window.BDPlayDraw = (S, P, BD) => {
       ctx.fillText(l, W / 2, y, most);
     });
     const under = canvas.height * 0.42 + (lines.length / 2) * size * 1.5 + 52;
-    // the keys to tell about: one line for the ones you press, one each for the ones you hold
-    const tell = newKeys.filter((k) => !S.creative || k.id === "jump"), press = tell.filter((k) => !k.hold);
-    const rows = level.tell ? level.tell : [...(press.length ? [{ does: press.map((k) => k.does).join(" OR ") }] : []), ...tell.filter((k) => k.hold)];
-    rows.forEach((r, i) => drawPress(W / 2, under + i * 66, r.does, r.hold, r.key));
-    told(tell);
+    const rows = titleRows();
+    rows.forEach((r, i) => {
+      if (!r.say) { drawPress(W / 2, under + i * 66, r.does, r.hold, r.key); return; }
+      // just words, with no key to press
+      ctx.font = '20px "Press Start 2P", ui-monospace, monospace';
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(r.say, W / 2, under + i * 66, W * 0.94);
+    });
+    if (titleNew() && waited >= TITLE_WAIT) {
+      ctx.font = '18px "Press Start 2P", ui-monospace, monospace';
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#ffd54a";
+      ctx.fillText(touch ? "▶ tap to start" : "▶ press to start", W / 2, canvas.height - 40);
+    }
     ctx.restore();
   };
 
@@ -1409,13 +1423,29 @@ window.BDPlayDraw = (S, P, BD) => {
   ];
   const TOLD_KEY = "blockdash_keys_told"; // the ids this device has been told
   const toldIds = () => { const v = JSON.parse(localStorage.getItem(TOLD_KEY) || "[]"); return Array.isArray(v) ? v : []; };
-  let newKeys = [];
-  try { const known = toldIds(); newKeys = KEYS.filter((k) => !known.includes(k.id) && k.needs()); } catch (e) { /* can't remember them, so don't keep showing them */ }
-  let saved = false;
-  const told = (keys) => {
-    if (saved || !keys.length) return;
-    saved = true;
-    try { localStorage.setItem(TOLD_KEY, JSON.stringify([...new Set([...toldIds(), ...keys.map((k) => k.id)])])); } catch (e) { /* not saved */ }
+  const tellId = (r) => "tell:" + (r.say || r.does); // a level's own lines are remembered by their words
+  let known = null; // what this device has been told; null: it can't remember, so don't keep showing keys
+  try { known = toldIds(); } catch (e) { /* no storage */ }
+  // what the title tells about here, and the ids of what's new in it
+  const titleKeys = () => KEYS.filter((k) => k.needs() && (!S.creative || k.id === "jump"));
+  const newIds = () => (!known ? [] : level.tell ? level.tell.map(tellId) : titleKeys().map((k) => k.id)).filter((id) => !known.includes(id));
+  const titleNew = () => newIds().length > 0;
+  // one line for the keys you press, one each for the ones you hold. If one of the
+  // pressed ones is new they're all said: Space at a Blink is "JUMP OR TELEPORT"
+  const titleRows = () => {
+    if (level.tell) return level.tell;
+    const fresh = newIds(), keys = titleKeys(), press = keys.filter((k) => !k.hold);
+    return [...(press.some((k) => fresh.includes(k.id)) ? [{ does: press.map((k) => k.does).join(" OR ") }] : []),
+      ...keys.filter((k) => k.hold && fresh.includes(k.id))];
+  };
+  // Can a press close the title yet?
+  const titleReady = (t) => !titleNew() || t >= TITLE_WAIT;
+  // It's been closed, so you've seen what it said
+  const titleSeen = () => {
+    const ids = newIds();
+    if (!ids.length) return;
+    known = [...known, ...ids];
+    try { localStorage.setItem(TOLD_KEY, JSON.stringify([...new Set([...toldIds(), ...ids])])); } catch (e) { /* not saved */ }
   };
 
   // Under the name (his pick): how to jump. A Space key, or a pointing hand on
@@ -1459,6 +1489,6 @@ window.BDPlayDraw = (S, P, BD) => {
   };
 
   return {
-    render, drawTitle, TITLE_T
+    render, drawTitle, TITLE_T, titleNew, titleReady, titleSeen
   };
 };

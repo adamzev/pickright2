@@ -1224,3 +1224,86 @@ test('The cat friend follows you in official levels, and you can talk to it', as
   await expect(page.locator('.talk-btn')).toHaveCount(0)
   expect(errors).toEqual([])
 })
+
+test('Learn to play: the five levels go in My Levels once, open in the Level Maker, and keep the kitty and title words', async ({ page }, info) => {
+  test.setTimeout(60000)
+  await page.setViewportSize({ width: 1200, height: 900 })
+  const mine = () => page.evaluate(() => BDGame.loadLevels().map((l) => ({ name: l.name, sid: l.sid, kitty: (l.kitty || []).length, tell: (l.tell || []).length })))
+  await page.goto(home + '?edit&learn=mine')
+  const five = await mine()
+  expect(five.map((l) => l.name)).toEqual(['Flat world', 'Storm coming', 'Mine entrance', 'Deep mine', 'The chest'])
+  for (const l of five) { expect(l.kitty).toBeGreaterThan(0); expect(l.tell).toBeGreaterThan(0) }
+  await page.goto(home + '?edit&learn=mine')
+  expect(await mine()).toEqual(five) // not a second time
+  for (let i = 0; i < 5; i++) {
+    await page.goto(home + '?edit')
+    await page.getByRole('button', { name: '✏ Edit' }).nth(i).click()
+    await expect(page.locator('canvas').first()).toBeVisible()
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: info.outputPath('edit' + (i + 1) + '.png') })
+    const name = page.locator('input[type=text], input:not([type])').first() // (it saves by itself after a change)
+    await name.fill(five[i].name + ' 2')
+    await expect.poll(async () => (await mine())[i].name).toBe(five[i].name + ' 2')
+  }
+  expect((await mine()).map((l) => ({ ...l, name: l.name.replace(' 2', '') }))).toEqual(five)
+  // and each one plays
+  await page.evaluate(() => {
+    const original = window.BDPlayPhysics
+    window.BDPlayPhysics = (s, p, b) => { if (p.level.name === window.opened) window.testGame = { s, p }; return original(s, p, b) }
+  })
+  const at = [[40], [40, 62, 84], [24, 54, 82], [8, 64, 142], [36, 72, 158]]
+  for (let i = 0; i < 5; i++) {
+    await page.evaluate((i) => { window.opened = BDLearn[i].name; BDGame.showPlay(BDLearn[i], BDGame.showMenu, false) }, i)
+    for (const x of at[i]) {
+      await page.evaluate((x) => { const s = testGame.s; s.state = 'run'; s.player.x = x; s.player.y = 8.1; s.player.vy = 0 }, x)
+      await page.waitForTimeout(150)
+      await page.locator('#play-canvas').screenshot({ path: info.outputPath('play' + (i + 1) + '-' + x + '.png') })
+    }
+  }
+})
+
+test('A title with something new waits for a press, not in the first second; told once, it closes by itself', async ({ page }, info) => {
+  test.setTimeout(60000)
+  await page.goto(home)
+  await page.evaluate(() => {
+    window.BD_NO_TITLE = false
+    const original = window.BDPlayPhysics
+    window.BDPlayPhysics = (s, p, b) => { if (p.level.name === window.opened) window.testGame = { s, p }; return original(s, p, b) }
+    window.said = new Set()
+    const draw = CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { said.add(t); return draw.call(this, t, ...a) }
+  })
+  const open = (lvl) => page.evaluate((lvl) => { said.clear(); const l = typeof lvl === 'number' ? BDLearn[lvl] : lvl; window.opened = l.name; BDGame.showPlay(l, BDGame.showMenu, false) }, lvl)
+  const going = () => page.evaluate(() => testGame.s.runT > 0)
+  const said = (t) => page.evaluate((t) => window.said.has(t), t)
+  const rows = flat()
+  await open({ name: 'First', rows })
+  await page.waitForTimeout(300)
+  await page.keyboard.press('Space') // too soon
+  await page.waitForTimeout(3000)
+  expect(await going()).toBe(false)
+  expect(await said('▶ press to start')).toBe(true)
+  await page.keyboard.press('Space')
+  await expect.poll(going).toBe(true)
+  await open({ name: 'Nothing new', rows })
+  await expect.poll(going, { timeout: 5000 }).toBe(true) // by itself
+  expect(await said('▶ press to start')).toBe(false)
+  // a Blink: jump is known, but it's still said
+  await open({ name: 'Blink', rows: rows.map((r, y) => (y === 10 ? r.slice(0, 20) + 'I' + r.slice(21) : r)) })
+  await page.waitForTimeout(1300)
+  expect(await said('TO JUMP OR TELEPORT')).toBe(true)
+  await page.locator('#play-canvas').click()
+  await expect.poll(going).toBe(true)
+  // the tutorial levels' own words: new once, and nothing ever says just TELEPORT
+  for (let i = 1; i < 5; i++) {
+    await open(i)
+    await page.waitForTimeout(1300)
+    await page.locator('#play-canvas').screenshot({ path: info.outputPath('title' + (i + 1) + '.png') })
+    expect(await said('▶ press to start')).toBe(true)
+    expect(await said('TO TELEPORT')).toBe(false)
+    await page.keyboard.press('Space')
+    await expect.poll(going).toBe(true)
+  }
+  await open(1)
+  await expect.poll(going, { timeout: 5000 }).toBe(true)
+})

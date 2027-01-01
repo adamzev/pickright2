@@ -550,6 +550,8 @@ window.BDLang?.add("fr", {
     "SHOOTER ARM! Dodge!  {n}": "BRAS-CANON ! Esquive !  {n}",
     "jump to skip ▶": "saute pour passer ▶",
     "jump to carry on": "saute pour continuer",
+    "press to start": "appuie pour commencer",
+    "tap to start": "touche pour commencer",
     "THE GLITCH": "LE GLITCH",
     "IT'S SOLID! STOMP IT! {n}": "IL EST SOLIDE ! ÉCRASE-LE ! {n}",
     "Fix the glitched blocks: {n}/{n}": "Répare les blocs détraqués : {1}/{2}",

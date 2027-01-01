@@ -1,10 +1,14 @@
 # Learn to play: the tutorial pack
 
-Five levels that teach Block Dash, where it's hard to die. Only level 1 is built so
-far; the rest are ideas and can change.
+Five levels that teach Block Dash, where it's hard to die. All five are playable
+drafts now, and everything can change.
 
-**Try level 1:** run the game from this branch and open `blockdash.html?learn`. It
-isn't in the menu yet.
+**Play them:** run the game from this branch and open `blockdash.html?learn`. They
+aren't in the menu yet.
+
+**Change them:** open `blockdash.html?edit&learn=mine` (localhost only). It puts copies
+in My Levels. A level whose name is already there is left alone, so edits are safe;
+to get a fresh copy, rename or delete the old one first.
 
 ## The five levels
 
@@ -14,10 +18,10 @@ chest at the bottom.
 | Level | Teaches | Status |
 |---|---|---|
 | 1. **Flat world** | Jumping, then holding Space to keep jumping | Playable draft |
-| 2. **Storm coming** | Wings: hold to climb over the clouds, let go to glide down | Idea |
-| 3. **Mine entrance** | Slime, save points and the first real dangers | Idea |
-| 4. **Deep mine** | Teleports: Auto teleport first, then Blink | Idea |
-| 5. **The chest** | Nothing new: everything mixed, with treasure at the end | Idea |
+| 2. **Storm coming** | Wings: hold to climb over the clouds, let go to glide down | Playable draft |
+| 3. **Mine entrance** | Slime, save points and the first real dangers | Playable draft |
+| 4. **Deep mine** | Teleports: Auto teleport first, then Blink | Playable draft |
+| 5. **The chest** | Nothing new: everything mixed, with treasure at the end | Playable draft |
 
 ## Rules for the pack
 
@@ -57,11 +61,20 @@ time.
 
 **5. The chest.** A bit of everything from levels 1 to 4, then the treasure.
 
+## What the drafts filled in
+
+- **Storm coming** turns to night where the storm starts. Clouds are white concrete,
+  because there's no cloud block. Nothing chases you yet.
+- **Mine entrance** is one block high, so you can't jump past the first slime.
+- **The chest** is only a picture, in the background layer: a real Chest is a TNT
+  surprise 15% of the time. The treasure in front of it is real.
+- **Wings are stacked three high,** so nobody can jump over them and get stuck.
+
 ## Still to decide
 
 - How can players tell a soft spike from a real one? A floppy tip, a bright squishy
   color, a jelly wobble, or Theo's own idea.
-- Blink or Teleport? The block is named Blink, but the title screen says "Space to
+- Blink or Teleport? The block is named Blink, but the title screen says "JUMP OR
   TELEPORT".
 - Do new players start with this pack (and everyone else can skip it), or is it a
   separate "Learn to play" pack?

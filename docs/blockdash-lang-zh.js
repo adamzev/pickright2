@@ -550,6 +550,8 @@ window.BDLang?.add("zh", {
     "SHOOTER ARM! Dodge!  {n}": "发射臂！快躲开！  {n}",
     "jump to skip ▶": "起跳略过 ▶",
     "jump to carry on": "跳跃继续",
+    "press to start": "按键开始",
+    "tap to start": "点击开始",
     "THE GLITCH": "故障",
     "IT'S SOLID! STOMP IT! {n}": "实体化了！踩它！ {n}",
     "Fix the glitched blocks: {n}/{n}": "修好故障方块：{1}/{2}",
