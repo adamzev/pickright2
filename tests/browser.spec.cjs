@@ -1231,8 +1231,10 @@ test('Learn to play: linked copies are in My Levels by themselves, open in the L
   await page.addInitScript(() => { window.BD_NO_LEARN = false })
   const mine = () => page.evaluate(() => BDGame.loadLevels().map((l) => ({ name: l.name, sid: l.sid, statId: l.statId, gear: l.gear, kitty: (l.kitty || []).length, tell: (l.tell || []).length })))
   await page.goto(home + '?edit')
-  const five = await mine()
-  expect(five.map((l) => l.name)).toEqual(['Flat world', 'Storm coming', 'Mine entrance', 'Deep mine', 'The chest'])
+  const five = await mine() // and the first versions after them, as alts
+  const alts = ['Flat world (alt)', 'Storm coming (alt)', 'Mine entrance (alt)', 'Deep mine (alt)', 'The chest (alt)']
+  expect(five.map((l) => l.name)).toEqual(['Flat world', 'Storm coming', 'Mine entrance', 'Deep mine', 'The chest', ...alts])
+  await expect(page.getByText(/tutorial level 2, the first version$/)).toBeVisible()
   for (const l of five) { expect(l.kitty).toBeGreaterThan(0); expect(l.tell).toBeGreaterThan(0); expect(l.gear).toBe(true); expect(l.statId).toMatch(/^learn-/) }
   await expect(page.getByText(/tutorial level 3$/)).toBeVisible()
   await page.screenshot({ path: info.outputPath('mylevels.png') })
@@ -1253,13 +1255,13 @@ test('Learn to play: linked copies are in My Levels by themselves, open in the L
   const names = () => page.evaluate(() => BDGame.loadLevels().map((l) => l.name))
   await page.evaluate(() => { const all = BDGame.loadLevels(); all.splice(1, 1); BDGame.saveLevels(all) })
   await page.goto(home + '?edit')
-  expect(await names()).toEqual(['Flat world 2', 'Mine entrance 2', 'Deep mine 2', 'The chest 2'])
+  expect(await names()).toEqual(['Flat world 2', 'Mine entrance 2', 'Deep mine 2', 'The chest 2', ...alts])
   await page.evaluate(() => {
-    const was = { ...BDLearn[0], gear: undefined }, all = [{ ...was, statId: undefined, sid: '0123456789abcdef' }, { ...BDLearn[2], rows: BDLearn[2].rows.map((r) => r.replace('L', 'p')) }]
+    const was = { ...BDLearnAlts[0], name: 'Flat world' }, all = [{ ...was, statId: undefined, sid: '0123456789abcdef' }, { ...BDLearn[2], rows: BDLearn[2].rows.map((r) => r.replace('L', 'p')) }]
     BDGame.saveLevels(all); localStorage.removeItem('blockdash_learn_given')
   })
   await page.goto(home + '?edit')
-  expect(await names()).toEqual(['Flat world', 'Mine entrance', 'Storm coming', 'Mine entrance (new)', 'Deep mine', 'The chest'])
+  expect(await names()).toEqual(['Flat world', 'Mine entrance', 'Storm coming', 'Mine entrance (new)', 'Deep mine', 'The chest', ...alts])
   const after = await mine()
   expect([after[0].sid, after[0].gear, after[0].statId]).toEqual(['0123456789abcdef', true, 'learn-flat-world'])
   await expect(page.getByText(/tutorial level 3, changed since/)).toBeVisible()

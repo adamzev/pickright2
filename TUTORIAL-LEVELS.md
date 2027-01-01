@@ -10,6 +10,10 @@ aren't in the menu yet.
 ("tutorial level 3"). A new draft takes the place of a copy nobody changed. If you
 changed yours, it's left alone and the new draft goes next to it as "(new)".
 
+**The first versions** are kept as alts ("Storm coming (alt)"), in
+`docs/blockdash-learn-alts.js` and in My Levels. The jumps in 1, 3, 4 and 5 are the
+same in both. The alts are plainer.
+
 ## The five levels
 
 One journey: you start on flat land, a storm chases you into a mine, and there's a
@@ -45,8 +49,10 @@ chest at the bottom.
 apart, which you clear by holding Space.
 
 **2. Storm coming.** Wings build on the holding you just learned. Falling should have
-a soft landing. No lightning, because it's a hazard. The game has clouds but no rain
-yet: a good drawing for Theo.
+a soft landing. Adam's picture (2026-12-31): old ruins in a storm. You fly over the ones
+on the ground and under the ones in the air, and the last one holds the portal. The
+taller and broken bits are only background, so there's nothing hidden to bump into. Any
+lightning is small and far off in the sky: nothing that hits you, and no flashes.
 
 **3. Mine entrance.** Slime jumps for you, and the title and the cat say so:
 1. First, a slime you can't miss carries you over a hole too wide to jump.
@@ -68,8 +74,14 @@ time.
 
 ## What the drafts filled in
 
-- **Storm coming** turns to night where the storm starts. Clouds are white concrete,
-  because there's no cloud block. Nothing chases you yet.
+- **Flat world** has a village, and gems that show the path of each jump. The storm
+  from level 2 blows in at the very end.
+- **Storm coming** has a new Storm background, drawn in code
+  (`blockdash-bg-storm.js`). Nothing chases you yet.
+- **Mine entrance** has gems at the top of every bounce, mine shafts and waterfalls.
+- **Deep mine** is an underground city. Doorways show the two kinds of teleport:
+  blue ones work by themselves, purple ones need a press.
+- **The chest** is a castle under the ground, with more gold near the end.
 - **Mine entrance** is one block high, so you can't jump past the first slime.
 - **The chest** is only a picture, in the background layer: a real Chest is a TNT
   surprise 15% of the time. The treasure in front of it is real.

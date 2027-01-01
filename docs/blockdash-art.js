@@ -6424,6 +6424,7 @@ window.BDArt = (() => {
     { key: "endStorage", label: "📦 End storage rooms" },
     { key: "deepCave", label: "⛏ Deep cave" },
     { key: "night", label: "🌙 Night" },
+    { key: "storm", label: "⛈ Storm", moves: true }, // (blockdash-bg-storm.js)
     { key: "space", label: "🪐 Outer space" },
     { key: "catsky", label: "☁️ Cat sky" },
     { key: "cathouse", label: "🏠 Giant cat house" },
@@ -7175,6 +7176,8 @@ window.BDArt = (() => {
           ctx.fillRect(hx + k * px * 3, groundY - (k + 1) * px * 4, ts * 4 - k * px * 6, px * 4);
         }
       }
+    } else if (kind === "storm") {
+      window.BDStorm.draw(ctx, W, H, scroll, ts, t, rise);
     } else if (BACKGROUNDS.some((b) => b.tech && b.key === kind)) {
       window.BDTechBG.draw(kind, ctx, W, H, scroll, t);
     } else if (kind === "cathouse") {
