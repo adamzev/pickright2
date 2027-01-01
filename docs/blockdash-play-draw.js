@@ -376,7 +376,8 @@ window.BDPlayDraw = (S, P, BD) => {
   // The kitty that cheers you on (his idea), in levels with `kitty`: the columns
   // where it waits, just past each hard bit. Make it there and it hops, meows and
   // sends up hearts, then runs ahead to the next one. Get thrown back KITTY_TIP times
-  // at the same bit and it tells you what to do there. Only looks: it can't be touched.
+  // at the same bit and it tells you what to do there. With `say` it tells you
+  // before you get there, every time. Only looks: it can't be touched.
   const KITTY_RUN = 14, KITTY_CHEER = 1.1, KITTY_TIP = 3; // blocks a second; seconds; misses
   const HEART = [".#.#.", "#####", "#####", ".###.", "..#.."];
   let kitty = null;
@@ -429,7 +430,7 @@ window.BDPlayDraw = (S, P, BD) => {
         // something's in the way: leap to the first safe ground past it
         const dir = Math.sign(wait - k.x);
         let to = x;
-        while (!clear(to) && Math.abs(to - k.x) < 12) to += dir * 0.25;
+        while (!clear(to) && Math.abs(to - k.x) < 90) to += dir * 0.25;
         k.leap = { from: k.x, to, t: 0, time: Math.max(0.18, Math.abs(to - k.x) / 20), high: 1.8 };
       }
     }
@@ -450,7 +451,7 @@ window.BDPlayDraw = (S, P, BD) => {
       HEART.forEach((row, j) => [...row].forEach((c, i) => { if (c === "#") ctx.fillRect(x + (i - 2.5) * u, y + j * u, u, u); }));
     }
     ctx.globalAlpha = 1;
-    const tip = k.misses >= KITTY_TIP && !k.cheer && (touch ? tips[k.i].touch : tips[k.i].tip);
+    const tip = !k.cheer && ((k.misses >= KITTY_TIP && (touch ? tips[k.i].touch : tips[k.i].tip)) || (!k.done && px < spots[k.i] && tips[k.i].say));
     if (tip && S.state === "run") {
       ctx.save();
       ctx.font = '16px "Press Start 2P", ui-monospace, monospace';
@@ -1230,7 +1231,7 @@ window.BDPlayDraw = (S, P, BD) => {
         P.drawGiantSword();
         P.drawDevice();
         // sword in hand for the boss fight
-        if (S.inBoss && sword) {
+        if ((S.inBoss || level.gear) && sword) {
           const hx = (S.player.x + PLAYER_W * 0.55 - S.camX) * TS, hy = (S.player.y - 0.05) * TS;
           if (swordLook) Art.drawCrisp(ctx, swordLook, hx, hy, TS * 0.75, TS * 0.75); // from the Cat Box
           else drawTile(ctx, SWORDS[sword].key, hx, hy, TS * 0.75, 0, false);

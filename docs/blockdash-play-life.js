@@ -128,6 +128,13 @@ window.BDPlayLife = (S, P, BD) => {
         : S.nineLives ? `😺 Saved! ${S.nineLives} li${S.nineLives === 1 ? "fe" : "ves"} left` : "😺 Saved! That was your last extra life");
       return;
     }
+    // the armor you're given in the tutorial levels saves you from anything once, and comes back at a save point
+    if (level.gear && S.armor > 0) {
+      shielded();
+      S.nineT = NINE_SAFE;
+      bounceBack(byMob);
+      return;
+    }
     S.state = "dead";
     S.deathKind = kind;
     window.BDStats?.died(level, kind, S.player.x);

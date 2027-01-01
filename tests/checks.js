@@ -20,7 +20,7 @@ const wait = () => new Promise(r=>setTimeout(r,10))
 function boot(w) {
   const errors=[]
   w.addEventListener('error', e=>{errors.push(e.message);e.preventDefault()})
-  Object.assign(w,{TextEncoder,TextDecoder,BD_NO_TITLE:true,scrollTo:noop,scrollBy:noop,
+  Object.assign(w,{TextEncoder,TextDecoder,BD_NO_TITLE:true,BD_NO_LEARN:true,scrollTo:noop,scrollBy:noop,
     alert:noop,confirm:()=>true,requestAnimationFrame:()=>1,cancelAnimationFrame:noop,
     fetch:async()=>{throw Error('offline')},CompressionStream:undefined})
   w.HTMLElement.prototype.scrollIntoView=noop

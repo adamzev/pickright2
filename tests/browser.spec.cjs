@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
   })
   await page.addInitScript(() => {
     Element.prototype.requestFullscreen = undefined // a phone with its browser bars showing
-    window.BD_NO_TITLE = true // no title countdown
+    window.BD_NO_LEARN = window.BD_NO_TITLE = true // no title countdown
   })
 })
 test.afterEach(() => expect(errors).toEqual([]))
@@ -835,7 +835,7 @@ test('The Down device has a button on a touch screen, only while you carry it', 
     const file = path.resolve(docs, '.' + decodeURIComponent(new URL(route.request().url()).pathname))
     return fs.statSync(file, { throwIfNoEntry: false })?.isFile() ? route.fulfill({ path: file }) : route.abort()
   })
-  await page.addInitScript(() => { Element.prototype.requestFullscreen = undefined; window.BD_NO_TITLE = true })
+  await page.addInitScript(() => { Element.prototype.requestFullscreen = undefined; window.BD_NO_LEARN = window.BD_NO_TITLE = true })
   await page.goto(home)
   await playCreative(page)
   await page.evaluate(() => {
@@ -931,7 +931,7 @@ test('Far Away button on a phone on its side: every sign and Leave fit on the sc
     const file = path.resolve(docs, '.' + decodeURIComponent(new URL(route.request().url()).pathname))
     return fs.statSync(file, { throwIfNoEntry: false })?.isFile() ? route.fulfill({ path: file }) : route.abort()
   })
-  await page.addInitScript(() => { Element.prototype.requestFullscreen = undefined; window.BD_NO_TITLE = true })
+  await page.addInitScript(() => { Element.prototype.requestFullscreen = undefined; window.BD_NO_LEARN = window.BD_NO_TITLE = true })
   await page.goto(home)
   await page.evaluate(() => {
     const rows = Array.from({ length: 12 }, (_, y) => (y === 11 ? 'g' : '.').repeat(200))
@@ -1124,7 +1124,7 @@ test('The end of the world: beating the last level of all makes the cat say bye,
   await page.setViewportSize({ width: 1200, height: 900 })
   await page.goto(home)
   await page.evaluate(() => {
-    window.BD_NO_TITLE = true
+    window.BD_NO_LEARN = window.BD_NO_TITLE = true
     const old = { nether: 'in to the nether', glitch: 'glich', 'mooshroom-glitch': 'moshroom glich', 'technology-temple': 'tecnolegy Temple', 'secret-reveld': 'secret reveld' }
     // everything but the tower and level 1
     localStorage.blockdash_best_v1 = JSON.stringify(Object.fromEntries(BDGame.builtinLevels().filter((l, i) => l.statId !== 'the-tower' && i).map((l) => ['b:' + (old[l.statId] || l.name), 1])))
@@ -1187,7 +1187,7 @@ test('The cat friend follows you in official levels, and you can talk to it', as
   await page.setViewportSize({ width: 1200, height: 900 })
   await page.goto(home)
   await page.evaluate(() => {
-    window.BD_NO_TITLE = true
+    window.BD_NO_LEARN = window.BD_NO_TITLE = true
     const physics = window.BDPlayPhysics
     // the game on the page, not one of the menu's little level pictures being drawn
     const games = []
@@ -1225,15 +1225,18 @@ test('The cat friend follows you in official levels, and you can talk to it', as
   expect(errors).toEqual([])
 })
 
-test('Learn to play: the five levels go in My Levels once, open in the Level Maker, and keep the kitty and title words', async ({ page }, info) => {
+test('Learn to play: linked copies are in My Levels by themselves, open in the Level Maker, and keep the kitty, title words and gear', async ({ page }, info) => {
   test.setTimeout(60000)
   await page.setViewportSize({ width: 1200, height: 900 })
-  const mine = () => page.evaluate(() => BDGame.loadLevels().map((l) => ({ name: l.name, sid: l.sid, kitty: (l.kitty || []).length, tell: (l.tell || []).length })))
-  await page.goto(home + '?edit&learn=mine')
+  await page.addInitScript(() => { window.BD_NO_LEARN = false })
+  const mine = () => page.evaluate(() => BDGame.loadLevels().map((l) => ({ name: l.name, sid: l.sid, statId: l.statId, gear: l.gear, kitty: (l.kitty || []).length, tell: (l.tell || []).length })))
+  await page.goto(home + '?edit')
   const five = await mine()
   expect(five.map((l) => l.name)).toEqual(['Flat world', 'Storm coming', 'Mine entrance', 'Deep mine', 'The chest'])
-  for (const l of five) { expect(l.kitty).toBeGreaterThan(0); expect(l.tell).toBeGreaterThan(0) }
-  await page.goto(home + '?edit&learn=mine')
+  for (const l of five) { expect(l.kitty).toBeGreaterThan(0); expect(l.tell).toBeGreaterThan(0); expect(l.gear).toBe(true); expect(l.statId).toMatch(/^learn-/) }
+  await expect(page.getByText(/tutorial level 3$/)).toBeVisible()
+  await page.screenshot({ path: info.outputPath('mylevels.png') })
+  await page.goto(home + '?edit&learn=mine') // (the old address)
   expect(await mine()).toEqual(five) // not a second time
   for (let i = 0; i < 5; i++) {
     await page.goto(home + '?edit')
@@ -1246,20 +1249,40 @@ test('Learn to play: the five levels go in My Levels once, open in the Level Mak
     await expect.poll(async () => (await mine())[i].name).toBe(five[i].name + ' 2')
   }
   expect((await mine()).map((l) => ({ ...l, name: l.name.replace(' 2', '') }))).toEqual(five)
+  // a new draft: in place of an old one nobody changed, next to one somebody did, and a deleted one comes back only then
+  const names = () => page.evaluate(() => BDGame.loadLevels().map((l) => l.name))
+  await page.evaluate(() => { const all = BDGame.loadLevels(); all.splice(1, 1); BDGame.saveLevels(all) })
+  await page.goto(home + '?edit')
+  expect(await names()).toEqual(['Flat world 2', 'Mine entrance 2', 'Deep mine 2', 'The chest 2'])
+  await page.evaluate(() => {
+    const was = { ...BDLearn[0], gear: undefined }, all = [{ ...was, statId: undefined, sid: '0123456789abcdef' }, { ...BDLearn[2], rows: BDLearn[2].rows.map((r) => r.replace('L', 'p')) }]
+    BDGame.saveLevels(all); localStorage.removeItem('blockdash_learn_given')
+  })
+  await page.goto(home + '?edit')
+  expect(await names()).toEqual(['Flat world', 'Mine entrance', 'Storm coming', 'Mine entrance (new)', 'Deep mine', 'The chest'])
+  const after = await mine()
+  expect([after[0].sid, after[0].gear, after[0].statId]).toEqual(['0123456789abcdef', true, 'learn-flat-world'])
+  await expect(page.getByText(/tutorial level 3, changed since/)).toBeVisible()
   // and each one plays
   await page.evaluate(() => {
     const original = window.BDPlayPhysics
     window.BDPlayPhysics = (s, p, b) => { if (p.level.name === window.opened) window.testGame = { s, p }; return original(s, p, b) }
   })
-  const at = [[40], [40, 62, 84], [24, 54, 82], [8, 64, 142], [36, 72, 158]]
+  const at = [[40], [40], [22, 76, 86, 98, 142, 190, 205], [64], [90, 97, 180]]
   for (let i = 0; i < 5; i++) {
     await page.evaluate((i) => { window.opened = BDLearn[i].name; BDGame.showPlay(BDLearn[i], BDGame.showMenu, false) }, i)
     for (const x of at[i]) {
-      await page.evaluate((x) => { const s = testGame.s; s.state = 'run'; s.player.x = x; s.player.y = 8.1; s.player.vy = 0 }, x)
-      await page.waitForTimeout(150)
+      await page.evaluate((x) => { const s = testGame.s; s.state = 'run'; s.player.x = x; s.player.y = s.spawn.y + 0.1; s.player.vy = 0 }, x)
+      await page.waitForTimeout(i === 2 && x > 70 && x < 120 ? 350 : 500)
       await page.locator('#play-canvas').screenshot({ path: info.outputPath('play' + (i + 1) + '-' + x + '.png') })
     }
   }
+  // the ride, all the way, pressing nothing
+  await page.evaluate(() => { window.opened = BDLearn[2].name; BDGame.showPlay(BDLearn[2], BDGame.showMenu, false) })
+  await page.evaluate(() => { const s = testGame.s; s.player.x = 50; s.player.y = s.spawn.y + 0.1 })
+  for (let n = 0; n < 6; n++) { await page.waitForTimeout(1350); await page.locator('#play-canvas').screenshot({ path: info.outputPath('play9-' + n + '.png') }) }
+  await expect.poll(() => page.evaluate(() => testGame.s.player.x), { timeout: 8000 }).toBeGreaterThan(125)
+  expect(await page.evaluate(() => [testGame.s.attempts, testGame.s.armor])).toEqual([1, 1])
 })
 
 test('A title with something new waits for a press, not in the first second; told once, it closes by itself', async ({ page }, info) => {

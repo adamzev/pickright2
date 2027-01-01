@@ -771,7 +771,8 @@ window.BDPlayPhysics = (S, P, BD) => {
           if (!fight.length) setFree(false);
           S.grid[y][x] = "checkpointOn";
           saveHere(x, y);
-          toast("Checkpoint!");
+          if (level.gear && !S.armor) { S.armor = 1; showItems(); toast("Checkpoint! New armor!"); }
+          else toast("Checkpoint!");
         }
         if (COIN_VALUE[ch]) {
           S.grid[y][x] = AIR;

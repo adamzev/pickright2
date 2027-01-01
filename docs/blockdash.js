@@ -1986,13 +1986,14 @@
     (window.BDArt.BACKGROUNDS.some((b) => b.key === o.arenaBg) ? o.arenaBg : bgOf(o));
 
   // The "Learn to play" levels' extras (blockdash-learn.js): the kitty that
-  // cheers you on, with its tips, and the keys on the title screen
+  // cheers you on, with its tips, and the keys on the title screen. gear: you wear
+  // armor and carry a stone sword in it, whatever you own (Adam's idea, for new players)
   const words = (v) => String(v == null ? "" : v).slice(0, 60);
   const cleanKitty = (v) => (Array.isArray(v) ? v : []).filter((k) => k && Number.isInteger(k.x) && k.x >= 0).slice(0, 30)
-    .map((k) => ({ x: k.x, ...(k.tip ? { tip: words(k.tip), touch: words(k.touch || k.tip) } : {}) }));
+    .map((k) => ({ x: k.x, ...(k.say ? { say: words(k.say) } : {}), ...(k.tip ? { tip: words(k.tip), touch: words(k.touch || k.tip) } : {}) }));
   const cleanTell = (v) => (Array.isArray(v) ? v : []).filter((t) => t && (t.does || t.say)).slice(0, 3)
     .map((t) => (t.say ? { say: words(t.say) } : { does: words(t.does), ...(t.hold ? { hold: true } : {}), ...(t.key ? { key: words(t.key) } : {}) }));
-  const learnBits = (o) => ({ ...(o && cleanKitty(o.kitty).length ? { kitty: cleanKitty(o.kitty) } : {}), ...(o && cleanTell(o.tell).length ? { tell: cleanTell(o.tell) } : {}) });
+  const learnBits = (o) => ({ ...(o && cleanKitty(o.kitty).length ? { kitty: cleanKitty(o.kitty) } : {}), ...(o && cleanTell(o.tell).length ? { tell: cleanTell(o.tell) } : {}), ...(o && o.gear === true ? { gear: true } : {}) });
 
   // How a level looks when you win it (his idea): "dark" goes dark and flickers, like a
   // light about to break. "" is the usual Level Complete
@@ -2096,13 +2097,51 @@
     }
     if (moved && saveLevels(all)) window.BDSync.changed();
   };
+  // Each "Learn to play" level has a copy in My Levels too, linked by its statId the same
+  // way (localhost only, while the pack is being made). Each new draft is given once, so
+  // one he deletes stays deleted. It takes the place of an older draft nobody changed
+  // (BDLearnOld knows those). A level he has worked on is never touched: then the new
+  // draft goes next to it, as "(new)".
+  const LEARN_KEY = "blockdash_learn_given";
+  const learnPrint = (l) => { let h = 5381; for (const c of insides(l)) h = (h * 33 + c.codePointAt(0)) >>> 0; return h.toString(36); };
+  const giveLearn = () => {
+    if (!LOCAL || window.BD_NO_LEARN || !window.BDLearn) return;
+    let given = {};
+    try { given = JSON.parse(localStorage.getItem(LEARN_KEY) || "{}") || {}; } catch (e) { return; }
+    const all = loadLevels();
+    const print = (l) => { try { return learnPrint(l); } catch (e) { return ""; } };
+    let moved = false;
+    for (const l of window.BDLearn) {
+      const now = print(l);
+      if (given[l.statId] === now) continue;
+      given[l.statId] = now;
+      moved = true;
+      let i = all.findIndex((m) => m.statId === l.statId);
+      if (i < 0) i = all.findIndex((m) => m.name === l.name && !m.statId);
+      const was = i >= 0 ? print(all[i]) : "";
+      const fresh = levelData(normalizeLevel(l));
+      if (i < 0) all.push({ ...fresh, sid: window.BDSync.newId() });
+      else if (window.BDLearnOld.includes(was)) all[i] = { ...fresh, sid: all[i].sid };
+      else {
+        all[i].statId = l.statId;
+        if (was === now) continue;
+        const { statId, ...rest } = fresh;
+        all.push({ ...rest, name: l.name + " (new)", sid: window.BDSync.newId() });
+      }
+    }
+    if (!moved || !saveLevels(all)) return;
+    try { localStorage.setItem(LEARN_KEY, JSON.stringify(given)); } catch (e) { /* not saved */ }
+    window.BDSync.changed();
+  };
   // "official level 7", or that it's been changed since (localhost only)
   const officialNote = (lvl) => {
     if (!LOCAL || !lvl.statId) return "";
-    const all = builtinLevels(), i = all.findIndex((o) => o.statId === lvl.statId);
+    let all = builtinLevels(), what = "official";
+    if (!all.some((o) => o.statId === lvl.statId)) { all = window.BDLearn || []; what = "tutorial"; }
+    const i = all.findIndex((o) => o.statId === lvl.statId);
     if (i < 0) return "";
     const named = lvl.name === all[i].name || [" copy", " (copy"].some((c) => lvl.name.startsWith(all[i].name + c));
-    return ` · official level ${i + 1}${named && insides(lvl) === insides(all[i]) ? "" : ", changed since"}`;
+    return ` · ${what} level ${i + 1}${named && insides(lvl) === insides(all[i]) ? "" : ", changed since"}`;
   };
 
   // best scores are namespaced so a built-in and a custom level can share a name
@@ -2170,7 +2209,7 @@
   // ---------- share codes ----------
 
   const encodeLevel = (lvl) => {
-    const json = JSON.stringify({ kt: learnBits(lvl).kitty, tl: learnBits(lvl).tell, n: lvl.name, r: lvl.rows, b: bgOf(lvl), x: cleanNotes(lvl.rows, lvl.notes, lvl), ...Object.fromEntries(PLACES.map((p) => [p.share, lvl[p.field]])), ab: lvl.arenaBg, cb: lvl.crashBg, k: lvl.back, fg: lvl.front, tc: lvl.tinyCracks, tg: lvl.tinyGems, tm: lvl.tinyMinis, h: lvl.hero, m: musicOf(lvl) || undefined, sg: cleanSong(lvl.song) || undefined, em: cleanEmoji(lvl.emoji) || undefined, nm: cleanNum(lvl.num) || undefined, fn: cleanFinish(lvl.finish) || undefined });
+    const json = JSON.stringify({ kt: learnBits(lvl).kitty, tl: learnBits(lvl).tell, gr: learnBits(lvl).gear, n: lvl.name, r: lvl.rows, b: bgOf(lvl), x: cleanNotes(lvl.rows, lvl.notes, lvl), ...Object.fromEntries(PLACES.map((p) => [p.share, lvl[p.field]])), ab: lvl.arenaBg, cb: lvl.crashBg, k: lvl.back, fg: lvl.front, tc: lvl.tinyCracks, tg: lvl.tinyGems, tm: lvl.tinyMinis, h: lvl.hero, m: musicOf(lvl) || undefined, sg: cleanSong(lvl.song) || undefined, em: cleanEmoji(lvl.emoji) || undefined, nm: cleanNum(lvl.num) || undefined, fn: cleanFinish(lvl.finish) || undefined });
     const bytes = new TextEncoder().encode(json);
     let s = "";
     for (const b of bytes) s += String.fromCharCode(b);
@@ -2182,7 +2221,7 @@
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
     const o = JSON.parse(new TextDecoder().decode(bytes));
     if (!o || !Array.isArray(o.r) || !o.r.length) throw new Error("bad code");
-    return { ...learnBits({ kitty: o.kt, tell: o.tl }), name: String(o.n || "Imported level"), rows: o.r.map(String), bg: o.b, notes: o.x, ...Object.fromEntries(PLACES.map((p) => [p.field, o[p.share]])), arenaBg: o.ab, crashBg: o.cb, back: o.k, front: o.fg, tinyCracks: o.tc, tinyGems: o.tg, tinyMinis: o.tm, hero: o.h, music: o.m, song: o.sg, emoji: o.em, num: o.nm, finish: o.fn };
+    return { ...learnBits({ kitty: o.kt, tell: o.tl, gear: o.gr }), name: String(o.n || "Imported level"), rows: o.r.map(String), bg: o.b, notes: o.x, ...Object.fromEntries(PLACES.map((p) => [p.field, o[p.share]])), arenaBg: o.ab, crashBg: o.cb, back: o.k, front: o.fg, tinyCracks: o.tc, tinyGems: o.tg, tinyMinis: o.tm, hero: o.h, music: o.m, song: o.sg, emoji: o.em, num: o.nm, finish: o.fn };
   };
 
   // Art codes are much bigger than level codes, so each drawing is stored as
@@ -7293,11 +7332,13 @@
     const hasKeys = has(KEY, "\u0185");
     const shieldEl = el("span", "score", "🛡 " + bag.shields);
     const armorEl = el("span", "score", "");
-    const sword = swordAtHome() ? 0 : bag.sword;
+    const gear = !!level.gear;
+    const sword = gear ? Math.max(1, bag.sword) : swordAtHome() ? 0 : bag.sword;
+    const startArmor = () => (gear || galaxyWon() ? 1 : 0);
     const bossMax = sword ? SWORDS[sword].hits : BOSS_HP;
     hud.append(scoreEl, ...(hasMega ? [megaEl] : []), ...(hasRods ? [rodsEl] : []), ...(hasPearls ? [pearlsEl] : []),
       ...(hasEyes ? [eyesEl] : []), ...(hasKeys ? [keysEl] : []), ...(bag.shields ? [shieldEl] : []),
-      ...(galaxyWon() ? [armorEl] : []), ...(MODE.hits > 1 ? [hitsEl] : []), pctEl, attEl);
+      ...(startArmor() ? [armorEl] : []), ...(MODE.hits > 1 ? [hitsEl] : []), pctEl, attEl);
 
     if (chain && chain.count > 1) {
       const step = el("div", "play-step");
@@ -7404,7 +7445,7 @@
       watchers: [], mobs: [], runT: 0, warp: null, free: false, moveL: false, moveR: false,
       stopT: 0, talk: null, talkAt: 0, poofed: false, inBoss: false, boss: null,
       introSeen: false, cutT: 0, downT: 0, knock: 0, plats: [], flipT: 0, fallers: [], camY: 0,
-      crash: false, armor: galaxyWon() ? 1 : 0, slides: [], blockT: 0, tpSkip: null, entersLeft: 0, doorsLanded: [], critters: [], arrows: [], hp: 4, hurtT: 0, risers: [], bgNow: null, mini: null, box: null, inside: null, movPlats: [], platT: 0, flipTraps: [], nipT: 0, climb: null, wallT: 0, wallSide: 1, runDir: 1, lastWall: 0, wallJump: false, nineLives: 0, nineT: 0, safe: null, yarnGot: 0, yarnTotal: 0, powered: new Set(),
+      crash: false, armor: startArmor(), slides: [], blockT: 0, tpSkip: null, entersLeft: 0, doorsLanded: [], critters: [], arrows: [], hp: 4, hurtT: 0, risers: [], bgNow: null, mini: null, box: null, inside: null, movPlats: [], platT: 0, flipTraps: [], nipT: 0, climb: null, wallT: 0, wallSide: 1, runDir: 1, lastWall: 0, wallJump: false, nineLives: 0, nineT: 0, safe: null, yarnGot: 0, yarnTotal: 0, powered: new Set(),
     });
 
     // Creative mode: switched on in the level list; Endless too, but
@@ -7421,7 +7462,7 @@
       pearlsEl.textContent = "🔮 " + S.pearls;
       eyesEl.textContent = "👁 " + S.eyes;
       keysEl.textContent = "🔑 " + S.keys;
-      if (galaxyWon()) armorEl.innerHTML = armorPic() + (ARMOR_FOR_NOW ? " Armor " : " ") + S.armor; // (the word: the Shop's shields are 🛡 too)
+      if (startArmor()) armorEl.innerHTML = armorPic() + (ARMOR_FOR_NOW ? " Armor " : " ") + S.armor; // (the word: the Shop's shields are 🛡 too)
     };
 
     // toasts for things you stand in for many frames: once per attempt
@@ -7635,10 +7676,11 @@
         S.code0 = null; // Code 0's battle, armageddon or epic level: over
         S.bossBack = null; // the level put aside during a boss fight (blockdash-play-bosses.js)
         S.bossesBeaten = 0;
-        S.armor = galaxyWon() ? 1 : 0;
+        S.armor = startArmor();
         S.introSeen = false;
         ({ template: S.template, width: S.width, spawn: S.spawn, looks: S.startLooks, notes: S.startNotes } = home);
       }
+      if (gear) S.armor = 1; // new armor for each try
       const at = S.checkpoint || S.spawn;
       S.bgNow = S.checkpoint ? S.checkpoint.bg || null : null; // set by Background change blocks
       S.bgLeft = S.checkpoint ? S.checkpoint.bgLeft || null : null; // the one left of the first block on screen
@@ -8130,7 +8172,7 @@
 
   // what blockdash-share.js needs to build its screens and read level codes
   window.BDGame = { root, clear, toast, showMenu, menuTop, showPlay, drawOffPage, levelCamera, normalizeLevel, encodeLevel, decodeLevel, encodeArt, decodeArt,
-    el, builtinLevels, ART_COLORS, PLACES, loadLevels, saveLevels };
+    el, builtinLevels, ART_COLORS, PLACES, loadLevels, saveLevels, learnPrint };
 
   // ---------- go ----------
   window.BDMusic.setUpgrades(loadBag().songs);
@@ -8141,13 +8183,9 @@
   if (!editMode && asked.has("gallery") && window.BDShare && window.BDShare.on()) menuTab = "shared";
   if (editMode && asked.has("sync")) requestAnimationFrame(() => root.querySelector(".sync-panel")?.scrollIntoView());
   // blockdash.html?learn opens the "Learn to play" pack, while it's being made
-  // ?edit&learn=mine (this computer only) puts copies of its levels in My Levels
-  if (LOCAL && asked.get("learn") === "mine") {
-    const all = loadLevels(), fresh = window.BDLearn.filter((l) => !all.some((m) => m.name === l.name));
-    fresh.forEach((l) => all.push({ ...levelData(normalizeLevel(l)), sid: window.BDSync.newId() }));
-    if (fresh.length && saveLevels(all)) window.BDSync.changed();
-    history.replaceState(null, "", "?edit"); // so a refresh doesn't do it again
-    requestAnimationFrame(() => toast(fresh.length ? `Added ${fresh.map((l) => l.name).join(", ")} to My Levels` : "Already in My Levels"));
+  giveLearn();
+  if (LOCAL && asked.get("learn") === "mine") { // (they're there without it now: the old address still works)
+    history.replaceState(null, "", "?edit");
   } else if (asked.has("learn") && window.BDLearn) requestAnimationFrame(() => playSeries(window.BDLearn, 0, 0, () => showMenu()));
   showMenu();
 })();

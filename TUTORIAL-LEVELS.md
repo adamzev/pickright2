@@ -6,9 +6,9 @@ drafts now, and everything can change.
 **Play them:** run the game from this branch and open `blockdash.html?learn`. They
 aren't in the menu yet.
 
-**Change them:** open `blockdash.html?edit&learn=mine` (localhost only). It puts copies
-in My Levels. A level whose name is already there is left alone, so edits are safe;
-to get a fresh copy, rename or delete the old one first.
+**Change them:** on localhost a linked copy of each is in My Levels by itself
+("tutorial level 3"). A new draft takes the place of a copy nobody changed. If you
+changed yours, it's left alone and the new draft goes next to it as "(new)".
 
 ## The five levels
 
@@ -19,7 +19,7 @@ chest at the bottom.
 |---|---|---|
 | 1. **Flat world** | Jumping, then holding Space to keep jumping | Playable draft |
 | 2. **Storm coming** | Wings: hold to climb over the clouds, let go to glide down | Playable draft |
-| 3. **Mine entrance** | Slime, save points and the first real dangers | Playable draft |
+| 3. **Mine entrance** | Slime jumps for you, save points and the first real dangers | Playable draft |
 | 4. **Deep mine** | Teleports: Auto teleport first, then Blink | Playable draft |
 | 5. **The chest** | Nothing new: everything mixed, with treasure at the end | Playable draft |
 
@@ -28,10 +28,14 @@ chest at the bottom.
 - **One new thing per level:** meet it where it's safe, use it, then mix it with
   something you already know.
 - **The level does the teaching.** Key hints go on the title screen, not in pop-ups
-  while you play. If you keep missing a spot, the cheering kitty there gives a tip.
+  while you play. The cheering kitty warns you about new things before you get there,
+  and gives a tip if you keep missing a spot.
 - **Missing isn't dying.** Theo's **soft spike** squishes, goes *boing* and throws
   you back to try again. Use it in holes and on the front of walls, because running
   into a plain wall kills you.
+- **You wear armor and carry a stone sword** in all five (Adam's idea). This armor
+  saves you from anything once, spikes too, and comes back at a save point and on
+  each new try. There's nothing to hit with the sword yet.
 - **Every jump is 4 blocks.** There are no small hops. Obstacles 4 blocks apart on
   flat ground can be cleared by holding Space.
 
@@ -44,14 +48,15 @@ apart, which you clear by holding Space.
 a soft landing. No lightning, because it's a hazard. The game has clouds but no rain
 yet: a good drawing for Theo.
 
-**3. Mine entrance.** Includes a "don't press anything" trick:
-1. First, a slime you can't miss carries you over a hole.
-2. Then a slime sits right before a hole that looks jumpable. Jump and you land on
-   soft spikes. Do nothing and the slime bounces you across.
-3. Title screen: "Sometimes the best move is no move."
+**3. Mine entrance.** Slime jumps for you, and the title and the cat say so:
+1. First, a slime you can't miss carries you over a hole too wide to jump.
+2. Then the ride (Adam and Theo's idea, 2026-12-31): slimes bounce you all over the
+   screen, a jump course far too hard to do yourself. Press nothing and you're fine.
+3. One-block lava you just run over, which the cat tells you too.
+4. The first real spikes. The cat warns you before you get there.
 
-Real spikes appear here for the first time, so they must look different from soft
-ones. Rails and mine beams would be new drawings.
+Real spikes must look different from soft ones. Rails and mine beams would be new
+drawings.
 
 **4. Deep mine.** Auto teleport comes first, because touching it is enough. Blink
 needs a **fresh** press of Space while you touch it, and a held press does nothing.
