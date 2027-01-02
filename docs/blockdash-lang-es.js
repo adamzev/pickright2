@@ -513,6 +513,7 @@ window.BDLang?.add("es", {
   canvas: {
     "SPACE": "ESPACIO",
     "HOLD SPACE": "MANTÉN ESPACIO",
+    "⛄ Winter": "⛄ Invierno",
     "TO OPEN": "PARA ABRIR",
     "TAP TO OPEN": "TOCA PARA ABRIR",
     "TO JUMP": "PARA SALTAR",

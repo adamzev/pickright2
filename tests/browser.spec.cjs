@@ -1232,10 +1232,11 @@ test('Learn to play: linked copies are in My Levels by themselves, open in the L
   const mine = () => page.evaluate(() => BDGame.loadLevels().map((l) => ({ name: l.name, sid: l.sid, statId: l.statId, gear: l.gear, fade: l.fade, kitty: (l.kitty || []).length, tell: (l.tell || []).length })))
   await page.goto(home + '?edit')
   const five = await mine() // and the first versions after them, as alts
-  const alts = ['Flat world (alt)', 'Storm coming (alt)', 'Mine entrance (alt)', 'Deep mine (alt)', 'The chest (alt)']
+  const alts = ['Flat world (alt)', 'Storm coming (alt)', 'Mine entrance (alt)', 'Deep mine (alt)', 'The chest (alt)',
+    'Warm Up 1: Flat world', 'Warm Up 2: Storm coming', 'Warm Up 3: Mine entrance', 'Warm Up 4: Deep mine', 'Warm Up 5: The chest'] // and The Warm Up, to try out
   expect(five.map((l) => l.name)).toEqual(['Flat world', 'Storm coming', 'Mine entrance', 'Deep mine', 'The chest', ...alts])
   await expect(page.getByText(/tutorial level 2, the first version$/)).toBeVisible()
-  for (const l of five) { expect(l.kitty).toBeGreaterThan(0); expect(l.tell).toBeGreaterThan(0); expect(l.gear).toBe(true); expect(l.fade).toBe(/alt/.test(l.name) ? undefined : { 'Flat world': 0.75, 'Storm coming': 0.5, 'Mine entrance': 0.65, 'Deep mine': 0.65, 'The chest': 0.8 }[l.name]); expect(l.statId).toMatch(/^learn-/) }
+  for (const l of five) { expect(l.kitty).toBeGreaterThan(0); expect(l.tell).toBeGreaterThan(0); expect(l.gear).toBe(true); expect(l.fade).toBe(/alt/.test(l.name) ? undefined : { 'Flat world': 0.75, 'Storm coming': 0.5, 'Mine entrance': 0.65, 'Deep mine': 0.65, 'The chest': 0.8, 'Warm Up 1: Flat world': 0.85 }[l.name] ?? { 2: 0.5, 3: 0.65, 4: 0.65, 5: 0.8 }[l.name[8]]); expect(l.statId).toMatch(/^learn-/) }
   await expect(page.getByText(/tutorial level 3$/)).toBeVisible()
   await page.screenshot({ path: info.outputPath('mylevels.png') })
   await page.goto(home + '?edit&learn=mine') // (the old address)
@@ -1250,7 +1251,7 @@ test('Learn to play: linked copies are in My Levels by themselves, open in the L
     await name.fill(five[i].name + ' 2')
     await expect.poll(async () => (await mine())[i].name).toBe(five[i].name + ' 2')
   }
-  expect((await mine()).map((l) => ({ ...l, name: l.name.replace(' 2', '') }))).toEqual(five)
+  expect((await mine()).map((l) => ({ ...l, name: l.name.replace(/ 2$/, '') }))).toEqual(five)
   // a new draft: in place of an old one nobody changed, next to one somebody did, and a deleted one comes back only then
   const names = () => page.evaluate(() => BDGame.loadLevels().map((l) => l.name))
   await page.evaluate(() => { const all = BDGame.loadLevels(); all.splice(1, 1); BDGame.saveLevels(all) })

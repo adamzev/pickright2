@@ -6425,6 +6425,7 @@ window.BDArt = (() => {
     { key: "deepCave", label: "⛏ Deep cave" },
     { key: "night", label: "🌙 Night" },
     { key: "storm", label: "⛈ Storm", moves: true }, // (blockdash-bg-storm.js)
+    { key: "winter", label: "⛄ Winter", moves: true }, // (blockdash-bg-winter.js)
     { key: "space", label: "🪐 Outer space" },
     { key: "catsky", label: "☁️ Cat sky" },
     { key: "cathouse", label: "🏠 Giant cat house" },
@@ -7178,6 +7179,8 @@ window.BDArt = (() => {
       }
     } else if (kind === "storm") {
       window.BDStorm.draw(ctx, W, H, scroll, ts, t, rise);
+    } else if (kind === "winter") {
+      window.BDWinter.draw(ctx, W, H, scroll, ts, t, rise);
     } else if (BACKGROUNDS.some((b) => b.tech && b.key === kind)) {
       window.BDTechBG.draw(kind, ctx, W, H, scroll, t);
     } else if (kind === "cathouse") {

@@ -95,6 +95,20 @@ time.
   PORTAL!"
 - **Wings are stacked three high,** so nobody can jump over them and get stuck.
 
+## The Warm Up (trying it out)
+
+Adam's idea: call the five levels **The Warm Up** and go from ice to lava. These are
+copies in My Levels ("Warm Up 1" to "Warm Up 5"), so the normal five stay as they are.
+
+1. **Flat world:** snow and ice, a new Winter background, icicles on the houses.
+2. **Storm coming:** snow at the start, then patches, then grass.
+3. **Mine entrance:** green outside. Magma starts to show in the rock near the end.
+4. **Deep mine:** the waterfalls are lavafalls, with more lava in the rock as you go.
+5. **The chest:** the castle stands on a lake of lava, in the Nether.
+
+- The jumps are the same. Level 5 also has two of level 3's one-block lava holes.
+- You can't touch the rest of the lava in levels 4 and 5: it's behind you or under solid rock.
+
 ## Still to decide
 
 - How can players tell a soft spike from a real one? A floppy tip, a bright squishy

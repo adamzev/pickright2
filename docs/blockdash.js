@@ -2117,7 +2117,7 @@
     const all = loadLevels();
     const print = (l) => { try { return learnPrint(l); } catch (e) { return ""; } };
     let moved = false;
-    for (const l of [...window.BDLearn, ...(window.BDLearnAlts || [])]) {
+    for (const l of [...window.BDLearn, ...(window.BDLearnAlts || []), ...(window.BDLearnWarm || [])]) {
       const now = print(l);
       if (given[l.statId] === now) continue;
       given[l.statId] = now;
@@ -2150,7 +2150,9 @@
     let i = all.findIndex((o) => o.statId === lvl.statId);
     if (i < 0) {
       i = (window.BDLearnAlts || []).findIndex((o) => o.statId === lvl.statId);
-      return i < 0 ? "" : ` · tutorial level ${i + 1}, the first version`;
+      if (i >= 0) return ` · tutorial level ${i + 1}, the first version`;
+      i = (window.BDLearnWarm || []).findIndex((o) => o.statId === lvl.statId);
+      return i < 0 ? "" : ` · tutorial level ${i + 1}, ice to lava`;
     }
     const named = lvl.name === all[i].name || [" copy", " (copy"].some((c) => lvl.name.startsWith(all[i].name + c));
     return ` · ${what} level ${i + 1}${named && insides(lvl) === insides(all[i]) ? "" : ", changed since"}`;

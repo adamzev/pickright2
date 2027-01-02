@@ -513,6 +513,7 @@ window.BDLang?.add("ko", {
   canvas: {
     "SPACE": "스페이스",
     "HOLD SPACE": "스페이스 길게",
+    "⛄ Winter": "⛄ 겨울",
     "TO OPEN": "눌러서 열기",
     "TAP TO OPEN": "눌러서 열기",
     "TO JUMP": "눌러서 점프",

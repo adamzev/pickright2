@@ -513,6 +513,7 @@ window.BDLang?.add("zh", {
   canvas: {
     "SPACE": "空格",
     "HOLD SPACE": "按住空格",
+    "⛄ Winter": "⛄ 冬天",
     "TO OPEN": "打开",
     "TAP TO OPEN": "点击打开",
     "TO JUMP": "跳跃",

@@ -527,6 +527,7 @@ window.BDLang?.add("ja", {
   canvas: {
     "SPACE": "スペース",
     "HOLD SPACE": "スペース長押し",
+    "⛄ Winter": "⛄ 冬",
     "TO OPEN": "で開ける",
     "TAP TO OPEN": "タップで開ける",
     "TO JUMP": "でジャンプ",
