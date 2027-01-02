@@ -88,8 +88,8 @@ time.
 - **The blocks behind** are faded in these five levels only, so they look far away.
   Theo's own levels use the background layer as solid walls, so those stay as they were.
 - **The title waits for Space every time** in these levels.
-- **Winning:** going past the portal wins too. We don't teach that as a second rule: the
-  cat just says "GET TO THE END!"
+- **Winning:** going past the portal wins too. The cat says "GET TO THE END OR THE
+  PORTAL!"
 - **Wings are stacked three high,** so nobody can jump over them and get stuck.
 
 ## Still to decide
