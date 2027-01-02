@@ -88,6 +88,9 @@ time.
 - **The blocks behind** are faded in these five levels only, so they look far away.
   Theo's own levels use the background layer as solid walls, so those stay as they were.
 - **The title waits for Space every time** in these levels.
+- **Checkpoints:** the cat says "TOUCH THE CHECKPOINT TO SAVE!" before the first one, in
+  Mine entrance. Jump over one in any of these levels and it says "OOPS! YOU MISSED THE
+  CHECKPOINT!" Theo may want his own words for that.
 - **Winning:** going past the portal wins too. The cat says "GET TO THE END OR THE
   PORTAL!"
 - **Wings are stacked three high,** so nobody can jump over them and get stuck.

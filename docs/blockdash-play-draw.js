@@ -377,8 +377,8 @@ window.BDPlayDraw = (S, P, BD) => {
   // where it waits, just past each hard bit. Make it there and it hops, meows and
   // sends up hearts, then runs ahead to the next one. Get thrown back KITTY_TIP times
   // at the same bit and it tells you what to do there. With `say` it tells you
-  // before you get there, every time. Only looks: it can't be touched.
-  const KITTY_RUN = 14, KITTY_CHEER = 1.1, KITTY_TIP = 3; // blocks a second; seconds; misses
+  // before you get there, every time. Jump over a checkpoint and it says so. Only looks: it can't be touched.
+  const KITTY_RUN = 14, KITTY_CHEER = 1.1, KITTY_TIP = 3, KITTY_OOPS = 2.4; // blocks a second; seconds; misses; seconds
   const HEART = [".#.#.", "#####", "#####", ".###.", "..#.."];
   let kitty = null;
   const drawKitty = () => {
@@ -387,7 +387,7 @@ window.BDPlayDraw = (S, P, BD) => {
     const spots = tips.map((k) => k.x), px = S.player.x, feet = S.spawn.y + 1;
     const next = spots.findIndex((x) => x > px + 1);
     // a new try, or back at a save point: wait at the first spot ahead of you
-    if (!kitty || S.runT < kitty.runT || kitty.x - px > 40) kitty = { i: next < 0 ? spots.length - 1 : next, lift: 0, cheer: 0, hearts: [], misses: 0, soft: 0, runT: 0, t: S.time };
+    if (!kitty || S.runT < kitty.runT || kitty.x - px > 40) kitty = { i: next < 0 ? spots.length - 1 : next, lift: 0, cheer: 0, hearts: [], misses: 0, soft: 0, runT: 0, t: S.time, px, oops: 0 };
     const k = kitty, dt = clamp(S.time - k.t, 0, 0.05);
     k.t = S.time;
     k.runT = S.runT;
@@ -406,8 +406,12 @@ window.BDPlayDraw = (S, P, BD) => {
     if (k.x === undefined) k.x = wait;
     // thrown back? It stays where it is, unless that leaves it off the screen
     if (wait < k.x && (S.soft || k.x < edge - 1)) wait = k.x;
+    // a checkpoint you've just gone past without touching it (a touched one isn't a "C" any more)
+    k.oops = Math.max(0, k.oops - dt);
+    for (let c = Math.floor(k.px); c < Math.floor(px); c++) if (S.grid.some((row) => row[c] === "C")) k.oops = KITTY_OOPS;
+    k.px = px;
     // you're past its spot and it never got there: on to the next, or it would say the old thing
-    if (!k.leap && !k.cheer && k.x < spots[k.i] && px > spots[k.i] + 2 && k.i < spots.length - 1) { k.i++; k.misses = 0; }
+    if (!k.leap && !k.cheer && (k.x < spots[k.i] || k.oops) && px > spots[k.i] + 2 && k.i < spots.length - 1) { k.i++; k.misses = 0; }
     if (S.soft && S.soft.t !== k.soft) { k.soft = S.soft.t; k.misses++; }
     const there = k.x >= spots[k.i];
     if (k.leap) {
@@ -420,7 +424,7 @@ window.BDPlayDraw = (S, P, BD) => {
     } else if (k.cheer > 0) {
       k.cheer = Math.max(0, k.cheer - dt);
       if (!k.cheer && k.i < spots.length - 1) k.i++;
-    } else if (there && !k.done && px > spots[k.i] - 2.5 && !S.soft && S.state !== "dead") {
+    } else if (there && !k.done && !k.oops && px > spots[k.i] - 2.5 && !S.soft && S.state !== "dead") {
       k.cheer = KITTY_CHEER;
       k.misses = 0;
       k.done = k.i === spots.length - 1; // the last one stays by the portal
@@ -454,7 +458,7 @@ window.BDPlayDraw = (S, P, BD) => {
       HEART.forEach((row, j) => [...row].forEach((c, i) => { if (c === "#") ctx.fillRect(x + (i - 2.5) * u, y + j * u, u, u); }));
     }
     ctx.globalAlpha = 1;
-    const tip = !k.cheer && ((k.misses >= KITTY_TIP && px < spots[k.i] + 2 && (touch ? tips[k.i].touch : tips[k.i].tip)) || (!k.done && px < spots[k.i] && tips[k.i].say));
+    const tip = k.oops ? "OOPS! YOU MISSED THE CHECKPOINT!" : !k.cheer && ((k.misses >= KITTY_TIP && px < spots[k.i] + 2 && (touch ? tips[k.i].touch : tips[k.i].tip)) || (!k.done && px < spots[k.i] && tips[k.i].say));
     if (tip && S.state === "run") {
       ctx.save();
       ctx.font = '16px "Press Start 2P", ui-monospace, monospace';

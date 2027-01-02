@@ -1384,6 +1384,40 @@ test('Learn to play: the cat moves on with you, and you stop at the chest and op
   await expect.poll(async () => (await at()).x, { timeout: 5000 }).toBeGreaterThan(chest + 2) // and on to the portal
 })
 
+test('Learn to play: the cat tells you about checkpoints, and when you jump over one', async ({ page }, info) => {
+  await page.goto(home)
+  await page.evaluate(() => {
+    window.BD_NO_TITLE = true
+    const original = window.BDPlayPhysics
+    window.BDPlayPhysics = (s, p, b) => { if (p.level.name === 'Mine entrance' && !window.testGame) window.testGame = { s, p }; return original(s, p, b) }
+    window.said = new Set()
+    const draw = CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { said.add(t); return draw.call(this, t, ...a) }
+    BDGame.showPlay(BDLearn[2], BDGame.showMenu, false)
+  })
+  const said = (t) => page.evaluate((t) => window.said.has(t), t)
+  const oops = 'OOPS! YOU MISSED THE CHECKPOINT!'
+  const [first, second] = await page.evaluate(() => [...BDLearn[2].rows[19]].flatMap((c, x) => (c === 'C' ? [x] : [])))
+  const go = (x, up) => page.evaluate(([x, up]) => { const s = testGame.s; s.state = 'run'; s.flying = false; s.soft = null; s.player.x = x; s.player.y = s.spawn.y + 0.1 - up; s.player.vy = 0 }, [x, up])
+  await page.waitForTimeout(300)
+  await go(first - 18, 0)
+  await page.waitForTimeout(1500)
+  expect(await said('TOUCH THE CHECKPOINT TO SAVE!')).toBe(true)
+  await page.locator('#play-canvas').screenshot({ path: info.outputPath('cat1.png') })
+  await expect.poll(() => page.evaluate(() => !!testGame.s.checkpoint)).toBe(true) // touched: nothing to say
+  await page.waitForTimeout(400)
+  expect(await said(oops)).toBe(false)
+  await go(second - 1, 3)
+  await expect.poll(() => said(oops)).toBe(true)
+  await page.waitForTimeout(300)
+  await page.locator('#play-canvas').screenshot({ path: info.outputPath('cat2.png') })
+  expect(await page.evaluate(() => testGame.s.checkpoint.x)).toBe(first)
+  await page.waitForTimeout(2600)
+  await page.evaluate(() => said.clear())
+  await page.waitForTimeout(200)
+  expect(await said(oops)).toBe(false) // it doesn't go on about it
+})
+
 test('My Levels: take a picture of any level, see it on the card, paint on it, take it off', async ({ page }, info) => {
   await page.setViewportSize({ width: 1200, height: 900 })
   await page.goto(home + '?edit')
