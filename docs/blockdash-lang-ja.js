@@ -527,6 +527,8 @@ window.BDLang?.add("ja", {
   canvas: {
     "SPACE": "スペース",
     "HOLD SPACE": "スペース長押し",
+    "TO OPEN": "で開ける",
+    "TAP TO OPEN": "タップで開ける",
     "TO JUMP": "でジャンプ",
     "TO TELEPORT": "でテレポート",
     "TO JUMP OR TELEPORT": "でジャンプかテレポート",
@@ -564,7 +566,7 @@ window.BDLang?.add("ja", {
     "SHOOTER ARM! Dodge!  {n}": "発射アームだ！よけろ！  {n}",
     "jump to skip ▶": "ジャンプでスキップ ▶",
     "jump to carry on": "ジャンプで続ける",
-    "press to start": "押してスタート",
+    "press space to start": "スペースキーでスタート",
     "tap to start": "タップしてスタート",
     "THE GLITCH": "グリッチ",
     "IT'S SOLID! STOMP IT! {n}": "実体化した！ふみつけろ！ {n}",

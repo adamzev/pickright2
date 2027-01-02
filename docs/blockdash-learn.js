@@ -7,18 +7,20 @@
 // press, say is just words. kitty: where the cheering kitty waits, just past
 // each hard bit: say is what it tells you before you get there, tip is what it
 // says if you keep missing. gear: you get armor and a stone sword.
-window.BDLearnOld = ["aaq5b1", "y0a13i", "8c27q7", "qez7dh", "wdb8x8", "nvhony", "1amqash", "tx3b5x", "czz10i", "h33mau", "1uq4pg7", "1hec6lv", "w3zev2", "ht9rur"];
+// fade: how solid the blocks behind are.
+window.BDLearnOld = ["aaq5b1", "y0a13i", "8c27q7", "qez7dh", "wdb8x8", "nvhony", "1amqash", "tx3b5x", "czz10i", "h33mau", "1uq4pg7", "1hec6lv", "w3zev2", "ht9rur", "biykd0", "edti1y", "1keluqo", "19y7oid", "srgsnk"];
 window.BDLearn = [
   {
     "name": "Flat world",
     "bg": "overworld",
     "statId": "learn-flat-world",
     "gear": true,
+    "fade": 0.75,
     "kitty": [
       { x: 20, tip: "PRESS SPACE TO JUMP!", touch: "TAP TO JUMP!" },
       { x: 34, tip: "JUMP RIGHT BEFORE THE HOLE!", touch: "JUMP RIGHT BEFORE THE HOLE!" },
       { x: 64, tip: "KEEP HOLDING SPACE!", touch: "KEEP HOLDING!" },
-      { x: 73 },
+      { x: 73, say: "GET TO THE END!" },
     ],
     "tell": [
       { does: "JUMP" },
@@ -59,7 +61,9 @@ window.BDLearn = [
     "bg": "storm",
     "statId": "learn-storm-coming",
     "gear": true,
+    "fade": 0.5,
     "kitty": [
+      { x: 18, say: "GRAB THE WINGS!" },
       { x: 58, tip: "HOLD SPACE TO FLY UP!", touch: "HOLD TO FLY UP!" },
       { x: 91, tip: "HOLD LONGER TO GO HIGHER!", touch: "HOLD LONGER TO GO HIGHER!" },
       { x: 143, tip: "LET GO TO GLIDE DOWN!", touch: "LET GO TO GLIDE DOWN!" },
@@ -118,6 +122,7 @@ window.BDLearn = [
     "bg": "overworld",
     "statId": "learn-mine-entrance",
     "gear": true,
+    "fade": 0.65,
     "kitty": [
       { x: 19, tip: "JUMP RIGHT BEFORE THE HOLE!", touch: "JUMP RIGHT BEFORE THE HOLE!" },
       { x: 43, say: "SLIME JUMPS FOR YOU!", tip: "JUST RUN IN. DON'T PRESS!", touch: "JUST RUN IN. DON'T PRESS!" },
@@ -212,6 +217,7 @@ window.BDLearn = [
     "bg": "deepCave",
     "statId": "learn-deep-mine",
     "gear": true,
+    "fade": 0.65,
     "kitty": [
       { x: 25, tip: "RUN INTO IT. DON'T JUMP!", touch: "RUN INTO IT. DON'T JUMP!" },
       { x: 52, tip: "RUN INTO IT. DON'T JUMP!", touch: "RUN INTO IT. DON'T JUMP!" },
@@ -258,6 +264,7 @@ window.BDLearn = [
     "bg": "deepCave",
     "statId": "learn-the-chest",
     "gear": true,
+    "fade": 0.8,
     "kitty": [
       { x: 25, tip: "KEEP HOLDING SPACE!", touch: "KEEP HOLDING!" },
       { x: 48, tip: "HOLD SPACE TO FLY UP!", touch: "HOLD TO FLY UP!" },
@@ -267,6 +274,7 @@ window.BDLearn = [
       { x: 130, say: "REAL SPIKE! JUMP!" },
       { x: 157, tip: "RUN INTO IT. DON'T JUMP!", touch: "RUN INTO IT. DON'T JUMP!" },
       { x: 177, tip: "PRESS SPACE ON THE BLINK!", touch: "TAP ON THE BLINK!" },
+      { x: 192, say: "OPEN THE CHEST!" },
     ],
     "tell": [
       { say: "YOU KNOW EVERYTHING YOU NEED" },
@@ -280,7 +288,7 @@ window.BDLearn = [
       ".......\u01e0..........\u01e0..........\u01e0..........\u01e0...........\u01e0.................\u01e0...................................................\u01e0..............\u01e0.........................................\u01e0...\u01e0.......\u01e0....\u01e0.............",
       ".......\u01e0..........\u01e0..........\u01e0..........\u01e0...........\u01e0.................\u01e0...................................................\u01e0..............\u01e0.....\u01da\u01da\u01da......\u01da\u01da\u01da........\u01dd\u01dd\u01dd......\u01dd\u01dd\u01dd....\u01e0...\u01c4.......\u01c3....\u01e0.............",
       ".......\u01e0..........\u01e0..........\u01e0..........\u01e0...........\u01e0.................\u01e0...................................................\u01e0..............\u01e0.....\u01da.\u01da......\u01da.\u01da........\u01dd.\u01dd......\u01dd.\u01dd....\u01e0..\u01c3\u01c3\u01c2.....\u01c3\u01c4\u01c3...\u01e0.............",
-      "......\u01e0\u01e0\u01e0........\u01e0\u01e0\u01e0........\u01e0\u01e0\u01e0........\u01e0\u01e0\u01e0.........\u01e0\u01e0\u01e0...............\u01e0\u01e0\u01e0.................................................\u01e0\u01e0\u01e0............\u01e0\u01e0\u01e0....\u01da.\u01da......\u01da.\u01da........\u01dd.\u01dd......\u01dd.\u01dd....\u01e0..\u01c3\u01e0\u01c3..\u01e4..\u01c3\u01e0\u01c3...\u01e0.............",
+      "......\u01e0\u01e0\u01e0........\u01e0\u01e0\u01e0........\u01e0\u01e0\u01e0........\u01e0\u01e0\u01e0.........\u01e0\u01e0\u01e0...............\u01e0\u01e0\u01e0.................................................\u01e0\u01e0\u01e0............\u01e0\u01e0\u01e0....\u01da.\u01da......\u01da.\u01da........\u01dd.\u01dd......\u01dd.\u01dd....\u01e0..\u01c3\u01e0\u01c3.....\u01c3\u01e0\u01c3...\u01e0.............",
       "..................................................................................................................................................................................................................",
       "..................................................................................................................................................................................................................",
       ".................................................................................................................................................................................................................."
@@ -308,7 +316,7 @@ window.BDLearn = [
       ".......\u0196...........\u0196...........\u0196..........\u0260\u01e0\u01e0\u01e0.........\u0196...........\u0196...........\u0260\u01e0\u01e0\u01e0\u01e0\u01e0.....................................\u0196...........\u0196...........\u0196\u0260\u01e0\u01e0\u01e0.......\u0196........\u0260\u01e0\u01e0\u01e0.........\u0196......\u0196.......\u0196..............",
       "............d...d...d...........f.........\u0260\u01e0\u01e0\u01e0.................................\u0260\u01e0\u01e0\u01e0\u01e0\u01e0..............................................................\u0260\u01e0\u01e0\u01e0................\u0260\u01e0\u01e0\u01e0.......................................",
       "................................f.........\u0260\u01e0\u01e0\u01e0...............dd................\u0260\u01e0\u01e0\u01e0\u01e0\u01e0...............mm..........mm.................................\u0260\u01e0\u01e0\u01e0................\u0260\u01e0\u01e0\u01e0...........................E...........",
-      "..P......................\u01f5......f.........\u0260\u01e0\u01e0\u01e0....\u01f5................\u01f5..............C........\u01f5..............mm...................A...\u01f5.C..........\u018c..\u0260\u01e0\u01e0\u01e0..\u018c..ddd..\u01f5..I..\u0260\u01e0\u01e0\u01e0..I..+++..+$d+$...d+$d+$...E...........",
+      "..P......................\u01f5......f.........\u0260\u01e0\u01e0\u01e0....\u01f5................\u01f5..............C........\u01f5..............mm...................A...\u01f5.C..........\u018c..\u0260\u01e0\u01e0\u01e0..\u018c..ddd..\u01f5..I..\u0260\u01e0\u01e0\u01e0..I..+++..+$d+$.\u01e4.d+$d+$...E...........",
       "pppppppppppp\u0260ppp\u0260ppp\u0260ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppm......................\u0260pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp\u01c3\u01e0\u01c3\u01e0\u01c3\u01e0\u01c3\u01e0\u01c3\u01e0\u01c3\u01e0\u01c3\u01e0\u01c3\u01e0\u01c3\u01e0\u01c3pppppppppppp",
       "pppppppppppp\u0260ppp\u0260ppp\u0260pppp\u01c4pppppppppppp\u01c3pppppppppppp\u01c3pppppppppppp\u01c2pppppppppppp\u01c4pppppppppppp\u01c3ppppp\u0260\u0260\u0260\u0260\u0260\u0260\u0260\u0260\u0260\u0260\u0260\u0260\u0260\u0260\u0260\u0260\u0260\u0260\u0260\u0260\u0260\u0260\u0260pppppppppp\u01c4pppppppppppp\u01c3pppppppppppp\u01c3pppppppppppp\u01c2pppppppppppp\u01c4pppppppppppp\u01c3pppppppppppp\u01c3pp",
       "pppppppp\u01c4pppppppppppp\u01c3pppppppppppp\u01c3pppppppppppp\u01c2pppppppppppp\u01c4pppppppppppp\u01c3pppppppppppp\u01c3pppppppppppp\u01c2pppppppppppp\u01c4pppppppppppp\u01c3pppppppppppp\u01c3pppppppppppp\u01c2pppppppppppp\u01c4pppppppppppp\u01c3pppppppppppp\u01c3pppppppppppp\u01c2pppppp"

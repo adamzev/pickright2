@@ -47,7 +47,8 @@ window.BDEffects = (() => {
   // (not its background and foreground layers: blocks there are only pictures).
   const flashes = (level, baseOf) => {
     if (level.glitch) return true; // The Glitch
-    const look = (v) => (typeof v === "string" ? [...v].some((ch) => FLASHES.includes(baseOf(ch)))
+    const list = level.gear ? FLASHES.filter((c) => c !== "\u01e4") : FLASHES; // (a tutorial level's chest has no catnip in it)
+    const look = (v) => (typeof v === "string" ? [...v].some((ch) => list.includes(baseOf(ch)))
       : !!v && typeof v === "object" && Object.values(v).some(look));
     return Object.entries(level).some(([k, v]) => !["notes", "back", "front"].includes(k) && v && typeof v === "object" && look(v));
   };

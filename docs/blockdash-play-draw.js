@@ -9,7 +9,7 @@ window.BDPlayDraw = (S, P, BD) => {
     AIR, BG_CHANGE, BG_DOWN, ELEVATOR, UP_DOOR, UP_LIFT, UP_LIFT_SHORT, CACTUS, HARM_VOID, ICE_CRYSTAL, isLava, MAGMA, arenaBgOf, Art, baseOf, bgOf, BLINK_TIME, blinkOn, BOSS_PX, BOSS_TOP, CAT_LOOK,
     CAT_MOB, CAT_MOBS, BOTS, GIANT_BOT, MEGA_CAT, HEROBRINE, clamp, crashBgOf, DOOR_SWING, drawBackLayer, drawFrontLayer, drawCone, drawExplosion,
     drawMiniQuarter, drawPlayer, drawTile, drawTree, el, ELEV_DOOR, ELEV_DOOR_OPEN, FAN,
-    FLIP, FLOWED, FLYING_PETS, GALAXY_H, GALAXY_LOOK, GALAXY_W, GHOST_EVERY, GLITCH_COLORS,
+    CHEST, CHEST_OPEN, COIN_VALUE, DECOR, FLIP, FLOWED, FLYING_PETS, GALAXY_H, GALAXY_LOOK, GALAXY_W, GHOST_EVERY, GLITCH_COLORS,
     GLITCH_SIZE, GLITCH_STONE, glitchLookOn, H, HEALTH_MAX, isDoor, isHidden, isLogged,
     isOpenDoor, isSolid, isWire, LAMP, LOGGABLE, MINIGAME, MOB_H, MOB_W, noteKey, overOf,
     PLAINS_PORTAL, PLAYER_H, PLAYER_W, POOF_AFTER, SKELETON, SLEEPY_CAT, SLIME_MOB,
@@ -391,10 +391,11 @@ window.BDPlayDraw = (S, P, BD) => {
     const k = kitty, dt = clamp(S.time - k.t, 0, 0.05);
     k.t = S.time;
     k.runT = S.runT;
-    // plain flat ground under it, and nothing in the way
+    // plain flat ground under it, and nothing in the way (it runs past plants, gems and the chest)
+    const open = (ch) => ch === AIR || DECOR.includes(ch) || !!COIN_VALUE[ch] || ch === CHEST || ch === CHEST_OPEN;
     const clear = (x) => {
       for (let c = Math.floor(x - 0.2); c <= Math.floor(x + 1.2); c++) {
-        if (S.grid[feet] && (!isSolid(S.grid[feet][c]) || S.grid[feet - 1][c] !== AIR)) return false;
+        if (S.grid[feet] && (!isSolid(S.grid[feet][c]) || !open(S.grid[feet - 1][c]))) return false;
       }
       return true;
     };
@@ -405,6 +406,8 @@ window.BDPlayDraw = (S, P, BD) => {
     if (k.x === undefined) k.x = wait;
     // thrown back? It stays where it is, unless that leaves it off the screen
     if (wait < k.x && (S.soft || k.x < edge - 1)) wait = k.x;
+    // you're past its spot and it never got there: on to the next, or it would say the old thing
+    if (!k.leap && !k.cheer && k.x < spots[k.i] && px > spots[k.i] + 2 && k.i < spots.length - 1) { k.i++; k.misses = 0; }
     if (S.soft && S.soft.t !== k.soft) { k.soft = S.soft.t; k.misses++; }
     const there = k.x >= spots[k.i];
     if (k.leap) {
@@ -451,7 +454,7 @@ window.BDPlayDraw = (S, P, BD) => {
       HEART.forEach((row, j) => [...row].forEach((c, i) => { if (c === "#") ctx.fillRect(x + (i - 2.5) * u, y + j * u, u, u); }));
     }
     ctx.globalAlpha = 1;
-    const tip = !k.cheer && ((k.misses >= KITTY_TIP && (touch ? tips[k.i].touch : tips[k.i].tip)) || (!k.done && px < spots[k.i] && tips[k.i].say));
+    const tip = !k.cheer && ((k.misses >= KITTY_TIP && px < spots[k.i] + 2 && (touch ? tips[k.i].touch : tips[k.i].tip)) || (!k.done && px < spots[k.i] && tips[k.i].say));
     if (tip && S.state === "run") {
       ctx.save();
       ctx.font = '16px "Press Start 2P", ui-monospace, monospace';
@@ -937,7 +940,7 @@ window.BDPlayDraw = (S, P, BD) => {
     const startY = Math.max(0, Math.floor(S.camY) - 1);
     const endY = Math.min(S.grid.length - 1, Math.ceil(S.camY + H / z) + 1);
     if (S.tiny) P.drawTinyBack();
-    else if (P.backGrid && !S.inBoss) drawBackLayer(ctx, P.backGrid, startX, endX, startY, endY, TS, -S.camX * TS, S.time, screenClock("back"));
+    else if (P.backGrid && !S.inBoss) drawBackLayer(ctx, P.backGrid, startX, endX, startY, endY, TS, -S.camX * TS, S.time, screenClock("back"), level.fade);
     const far = P.drawFar(); // the Tiny arena from far away, in one go
     // the big ones, in their own looks: the Infinite hallway and Computer screen behind the level's
     // blocks, and (further down) the Dark essence over them
@@ -1328,6 +1331,7 @@ window.BDPlayDraw = (S, P, BD) => {
       ctx.fillText(stop ? "✋ STOP " + S.stopT.toFixed(1) : "◀ FREE MOVE ▶", canvas.width / 2, y);
     }
 
+    drawTreasure();
     P.drawDark(); // a sculk sensor heard you
     P.drawEssence(z); // the Dark essence's end animation
     P.drawCode(z); // the Glitchy link and its 1s and 0s
@@ -1364,7 +1368,7 @@ window.BDPlayDraw = (S, P, BD) => {
   const TITLE_T = 2.6, TITLE_IN = 0.25, TITLE_STAY = 1.1, TITLE_WAIT = 1;
   const drawTitle = (name, t) => {
     const waited = t;
-    if (titleNew()) t = Math.min(t, TITLE_STAY);
+    if (titleWaits()) t = Math.min(t, TITLE_STAY);
     const a = t < TITLE_IN ? t / TITLE_IN : t < TITLE_STAY ? 1 : clamp(1 - (t - TITLE_STAY) / (TITLE_T - TITLE_STAY), 0, 1);
     const W = canvas.width, most = W * 0.88;
     ctx.save();
@@ -1402,11 +1406,11 @@ window.BDPlayDraw = (S, P, BD) => {
       ctx.fillStyle = "#ffffff";
       ctx.fillText(r.say, W / 2, under + i * 66, W * 0.94);
     });
-    if (titleNew() && waited >= TITLE_WAIT) {
+    if (titleWaits() && titleReady(waited)) {
       ctx.font = '18px "Press Start 2P", ui-monospace, monospace';
       ctx.textAlign = "center";
       ctx.fillStyle = "#ffd54a";
-      ctx.fillText(touch ? "▶ tap to start" : "▶ press to start", W / 2, canvas.height - 40);
+      ctx.fillText(touch ? "▶ tap to start" : "▶ press space to start", W / 2, canvas.height - 40);
     }
     ctx.restore();
   };
@@ -1431,6 +1435,8 @@ window.BDPlayDraw = (S, P, BD) => {
   const titleKeys = () => KEYS.filter((k) => k.needs() && (!S.creative || k.id === "jump"));
   const newIds = () => (!known ? [] : level.tell ? level.tell.map(tellId) : titleKeys().map((k) => k.id)).filter((id) => !known.includes(id));
   const titleNew = () => newIds().length > 0;
+  // the tutorial levels wait for you every time, not only when it's new (Adam, 2027-01-01)
+  const titleWaits = () => titleNew() || !!level.tell;
   // one line for the keys you press, one each for the ones you hold. If one of the
   // pressed ones is new they're all said: Space at a Blink is "JUMP OR TELEPORT"
   const titleRows = () => {
@@ -1440,7 +1446,7 @@ window.BDPlayDraw = (S, P, BD) => {
       ...keys.filter((k) => k.hold && fresh.includes(k.id))];
   };
   // Can a press close the title yet?
-  const titleReady = (t) => !titleNew() || t >= TITLE_WAIT;
+  const titleReady = (t) => t >= (titleNew() ? TITLE_WAIT : titleWaits() ? 0.4 : 0);
   // It's been closed, so you've seen what it said
   const titleSeen = () => {
     const ids = newIds();
@@ -1477,6 +1483,33 @@ window.BDPlayDraw = (S, P, BD) => {
     ctx.fillStyle = "#ffffff"; ctx.fillText(words, x + picW + gap, y - 1);
   };
 
+  // The treasure chest in the tutorial levels (see openTreasure): the key that opens
+  // it, then everything flying out. Only looks.
+  const LOOT = ["d", "+", "$"], LOOT_T = 1.7;
+  const drawTreasure = () => {
+    const c = S.treasure;
+    if (!c || S.state !== "run") return;
+    const cx = (c.x + 0.5 - S.camX) * TS, top = (c.y - S.camY) * TS;
+    ctx.save();
+    if (!c.open) { if (c.t > 0.3) drawPress(cx, top - TS * 3.2, "OPEN"); ctx.restore(); return; }
+    for (let i = 0; i < 24; i++) {
+      const t = c.t - i * 0.03;
+      if (t < 0) continue;
+      const vx = ((i * 7) % 24 - 11.5) * 0.42, up = 9 + (i * 5) % 6, size = TS * 0.75;
+      const y = Math.min(0.15, -up * t + 11 * t * t); // (they land on the floor)
+      ctx.globalAlpha = clamp((LOOT_T - c.t) * 4, 0, 1);
+      drawTile(ctx, LOOT[i % 3], cx + vx * Math.min(t, 1.3) * TS - size / 2, top + y * TS, size, S.time, false);
+    }
+    ctx.globalAlpha = clamp((LOOT_T + 0.3 - c.t) * 4, 0, 1);
+    ctx.font = '34px "Press Start 2P", ui-monospace, monospace';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const y = top - TS * (3 + Math.min(1, c.t * 2));
+    ctx.fillStyle = "#1b1b22"; ctx.fillText("+" + c.prize, cx + 3, y + 3);
+    ctx.fillStyle = "#ffd54a"; ctx.fillText("+" + c.prize, cx, y);
+    ctx.restore();
+  };
+
   // A Computer screen starts to glitch when you get near it, and then stays off.
   // Only looks: gives how many seconds ago it started (-1: not yet)
   const SCREEN_NEAR = 5.5; // blocks
@@ -1490,6 +1523,6 @@ window.BDPlayDraw = (S, P, BD) => {
   };
 
   return {
-    render, drawTitle, TITLE_T, titleNew, titleReady, titleSeen
+    render, drawTitle, TITLE_T, titleWaits, titleReady, titleSeen
   };
 };

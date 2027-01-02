@@ -513,6 +513,8 @@ window.BDLang?.add("es", {
   canvas: {
     "SPACE": "ESPACIO",
     "HOLD SPACE": "MANTÉN ESPACIO",
+    "TO OPEN": "PARA ABRIR",
+    "TAP TO OPEN": "TOCA PARA ABRIR",
     "TO JUMP": "PARA SALTAR",
     "TO TELEPORT": "PARA TELETRANSPORTARTE",
     "TO JUMP OR TELEPORT": "PARA SALTAR O TELETRANSPORTARTE",
@@ -550,7 +552,7 @@ window.BDLang?.add("es", {
     "SHOOTER ARM! Dodge!  {n}": "¡BRAZO LANZADOR! ¡Esquiva!  {n}",
     "jump to skip ▶": "salta para omitir ▶",
     "jump to carry on": "salta para continuar",
-    "press to start": "pulsa para empezar",
+    "press space to start": "pulsa Espacio para empezar",
     "tap to start": "toca para empezar",
     "THE GLITCH": "EL GLITCH",
     "IT'S SOLID! STOMP IT! {n}": "¡ES SÓLIDO! ¡PÍSALO! {n}",

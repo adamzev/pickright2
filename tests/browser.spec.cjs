@@ -1229,13 +1229,13 @@ test('Learn to play: linked copies are in My Levels by themselves, open in the L
   test.setTimeout(60000)
   await page.setViewportSize({ width: 1200, height: 900 })
   await page.addInitScript(() => { window.BD_NO_LEARN = false })
-  const mine = () => page.evaluate(() => BDGame.loadLevels().map((l) => ({ name: l.name, sid: l.sid, statId: l.statId, gear: l.gear, kitty: (l.kitty || []).length, tell: (l.tell || []).length })))
+  const mine = () => page.evaluate(() => BDGame.loadLevels().map((l) => ({ name: l.name, sid: l.sid, statId: l.statId, gear: l.gear, fade: l.fade, kitty: (l.kitty || []).length, tell: (l.tell || []).length })))
   await page.goto(home + '?edit')
   const five = await mine() // and the first versions after them, as alts
   const alts = ['Flat world (alt)', 'Storm coming (alt)', 'Mine entrance (alt)', 'Deep mine (alt)', 'The chest (alt)']
   expect(five.map((l) => l.name)).toEqual(['Flat world', 'Storm coming', 'Mine entrance', 'Deep mine', 'The chest', ...alts])
   await expect(page.getByText(/tutorial level 2, the first version$/)).toBeVisible()
-  for (const l of five) { expect(l.kitty).toBeGreaterThan(0); expect(l.tell).toBeGreaterThan(0); expect(l.gear).toBe(true); expect(l.statId).toMatch(/^learn-/) }
+  for (const l of five) { expect(l.kitty).toBeGreaterThan(0); expect(l.tell).toBeGreaterThan(0); expect(l.gear).toBe(true); expect(l.fade).toBe(/alt/.test(l.name) ? undefined : { 'Flat world': 0.75, 'Storm coming': 0.5, 'Mine entrance': 0.65, 'Deep mine': 0.65, 'The chest': 0.8 }[l.name]); expect(l.statId).toMatch(/^learn-/) }
   await expect(page.getByText(/tutorial level 3$/)).toBeVisible()
   await page.screenshot({ path: info.outputPath('mylevels.png') })
   await page.goto(home + '?edit&learn=mine') // (the old address)
@@ -1265,6 +1265,15 @@ test('Learn to play: linked copies are in My Levels by themselves, open in the L
   const after = await mine()
   expect([after[0].sid, after[0].gear, after[0].statId]).toEqual(['0123456789abcdef', true, 'learn-flat-world'])
   await expect(page.getByText(/tutorial level 3, changed since/)).toBeVisible()
+  // the next draft takes the place of an old "(new)" too, so they don't pile up
+  const before = await names()
+  await page.evaluate(() => {
+    BDGame.saveLevels(BDGame.loadLevels().map((l) => (l.name === 'Mine entrance (new)' ? { ...BDLearnAlts[2], statId: undefined, name: l.name, sid: l.sid } : l)))
+    localStorage.removeItem('blockdash_learn_given')
+  })
+  await page.goto(home + '?edit')
+  expect(await names()).toEqual(before)
+  expect((await mine()).find((l) => l.name === 'Mine entrance (new)').fade).toBe(0.65)
   // and each one plays
   await page.evaluate(() => {
     const original = window.BDPlayPhysics
@@ -1307,12 +1316,12 @@ test('A title with something new waits for a press, not in the first second; tol
   await page.keyboard.press('Space') // too soon
   await page.waitForTimeout(3000)
   expect(await going()).toBe(false)
-  expect(await said('▶ press to start')).toBe(true)
+  expect(await said('▶ press space to start')).toBe(true)
   await page.keyboard.press('Space')
   await expect.poll(going).toBe(true)
   await open({ name: 'Nothing new', rows })
   await expect.poll(going, { timeout: 5000 }).toBe(true) // by itself
-  expect(await said('▶ press to start')).toBe(false)
+  expect(await said('▶ press space to start')).toBe(false)
   // a Blink: jump is known, but it's still said
   await open({ name: 'Blink', rows: rows.map((r, y) => (y === 10 ? r.slice(0, 20) + 'I' + r.slice(21) : r)) })
   await page.waitForTimeout(1300)
@@ -1324,13 +1333,55 @@ test('A title with something new waits for a press, not in the first second; tol
     await open(i)
     await page.waitForTimeout(1300)
     await page.locator('#play-canvas').screenshot({ path: info.outputPath('title' + (i + 1) + '.png') })
-    expect(await said('▶ press to start')).toBe(true)
+    expect(await said('▶ press space to start')).toBe(true)
     expect(await said('TO TELEPORT')).toBe(false)
     await page.keyboard.press('Space')
     await expect.poll(going).toBe(true)
   }
+  // the tutorial levels wait every time, even when you've seen it
   await open(1)
-  await expect.poll(going, { timeout: 5000 }).toBe(true)
+  await page.waitForTimeout(3500)
+  expect(await going()).toBe(false)
+  await page.keyboard.press('Space')
+  await expect.poll(going).toBe(true)
+})
+
+test('Learn to play: the cat moves on with you, and you stop at the chest and open it', async ({ page }, info) => {
+  await page.goto(home)
+  await page.evaluate(() => {
+    window.BD_NO_TITLE = true
+    const original = window.BDPlayPhysics
+    window.BDPlayPhysics = (s, p, b) => { if (p.level.name === 'The chest' && !window.testGame) window.testGame = { s, p }; return original(s, p, b) }
+    window.said = new Set()
+    const draw = CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { said.add(t); return draw.call(this, t, ...a) }
+    BDGame.showPlay(BDLearn[4], BDGame.showMenu, false)
+  })
+  const said = (t) => page.evaluate((t) => window.said.has(t), t)
+  // three bumps at the little holes, and it says to keep holding
+  for (let n = 0; n < 3; n++) { await page.evaluate((n) => { testGame.s.soft = { t: testGame.s.time - 0.5 + n * 0.01, v: 0 } }, n); await page.waitForTimeout(80) }
+  await expect.poll(() => said('KEEP HOLDING SPACE!')).toBe(true)
+  const go = (x) => page.evaluate((x) => { const s = testGame.s; s.state = 'run'; s.flying = false; s.soft = null; s.player.x = x; s.player.y = s.spawn.y + 0.1; s.player.vy = 0 }, x)
+  for (const x of [26, 49, 67, 89, 122, 131, 158, 160]) { await go(x); await page.waitForTimeout(300) }
+  await page.evaluate(() => said.clear())
+  await page.waitForTimeout(300)
+  expect(await said('KEEP HOLDING SPACE!')).toBe(false) // at the Blink it's done with that
+  // the chest: you can't run past, or jump over it
+  const chest = await page.evaluate(() => BDLearn[4].rows[8].indexOf('\u01e4'))
+  await go(chest - 3)
+  await page.keyboard.press('Space')
+  await page.waitForTimeout(1600)
+  const at = () => page.evaluate(() => ({ x: testGame.s.player.x, score: testGame.s.score }))
+  const before = await at()
+  expect(before.x).toBeGreaterThan(chest - 2)
+  expect(before.x).toBeLessThan(chest)
+  expect(await said('TO OPEN')).toBe(true)
+  await page.locator('#play-canvas').screenshot({ path: info.outputPath('chest1.png') })
+  await page.keyboard.press('Space')
+  await page.waitForTimeout(600)
+  expect((await at()).score).toBe(before.score + 200)
+  await page.locator('#play-canvas').screenshot({ path: info.outputPath('chest2.png') })
+  await expect.poll(async () => (await at()).x, { timeout: 5000 }).toBeGreaterThan(chest + 2) // and on to the portal
 })
 
 test('My Levels: take a picture of any level, see it on the card, paint on it, take it off', async ({ page }, info) => {

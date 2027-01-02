@@ -1040,6 +1040,8 @@
   const layerRows = (g) => (g.some((r) => r.some((ch) => ch !== AIR)) ? gridToRows(g) : undefined);
   // Draws the background layer's blocks in columns x0..x1 and rows y0..y1,
   // darkened so they sit behind. ox shifts it (the play screen's scroll).
+  // fade: how solid they are (0.2 to 1), so they look far away (Adam, 2027-01-01). Only
+  // levels that ask for it: in others the background layer is solid walls.
   // a Tree square draws a big tree growing up from it, centred on it
   const drawTree = (ctx, ch, px, py, ts) =>
     Art.drawSprite(ctx, ch, px - ts * (TREE_W - 1) / 2, py - ts * (TREE_H - 1), ts * TREE_W, ts * TREE_H);
@@ -1153,20 +1155,24 @@
       Art.drawSprite(ctx, lookOf(x, y), left(x, n), (y + 1 - n - 0.3 + 0.3 * Math.sin(t * 1.8)) * ts, n * ts, n * ts);
     }
   };
-  const drawBackLayer = (ctx, g, x0, x1, y0, y1, ts, ox, t, clock) => {
+  const drawBackLayer = (ctx, g, x0, x1, y0, y1, ts, ox, t, clock, fade) => {
     for (let y = Math.max(0, y0); y <= Math.min(g.length - 1, y1); y++) {
       for (let x = Math.max(0, x0); x <= Math.min(g[0].length - 1, x1); x++) {
         const ch = g[y][x];
         if (ch === AIR) continue;
         const tall = isTall(ch);
+        const see = baseOf(ch) === WATER ? 1 : fade || 1; // (water is see-through already)
+        if (fade) ctx.globalAlpha = see;
         if (baseOf(ch) === TREE) { drawTree(ctx, ch, x * ts + ox, y * ts, ts); continue; }
         if (isBig(ch)) continue;
         if (tall) Art.drawSprite(ctx, ch, x * ts + ox, (y - 1) * ts, ts, ts * 2);
         else drawTile(ctx, overOf(ch) || ch, x * ts + ox, y * ts, ts, t, false);
+        if (fade) ctx.globalAlpha = see; // (some blocks change it)
         ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
         ctx.fillRect(x * ts + ox, (tall ? y - 1 : y) * ts, ts, tall ? ts * 2 : ts);
       }
     }
+    if (fade) ctx.globalAlpha = 1;
     drawBigs(ctx, g, x0, x1, ts, ox, t, { shade: 0.2, clock });
   };
 
@@ -1993,7 +1999,7 @@
     .map((k) => ({ x: k.x, ...(k.say ? { say: words(k.say) } : {}), ...(k.tip ? { tip: words(k.tip), touch: words(k.touch || k.tip) } : {}) }));
   const cleanTell = (v) => (Array.isArray(v) ? v : []).filter((t) => t && (t.does || t.say)).slice(0, 3)
     .map((t) => (t.say ? { say: words(t.say) } : { does: words(t.does), ...(t.hold ? { hold: true } : {}), ...(t.key ? { key: words(t.key) } : {}) }));
-  const learnBits = (o) => ({ ...(o && cleanKitty(o.kitty).length ? { kitty: cleanKitty(o.kitty) } : {}), ...(o && cleanTell(o.tell).length ? { tell: cleanTell(o.tell) } : {}), ...(o && o.gear === true ? { gear: true } : {}) });
+  const learnBits = (o) => ({ ...(o && cleanKitty(o.kitty).length ? { kitty: cleanKitty(o.kitty) } : {}), ...(o && cleanTell(o.tell).length ? { tell: cleanTell(o.tell) } : {}), ...(o && o.gear === true ? { gear: true } : {}), ...(o && o.fade >= 0.2 && o.fade < 1 ? { fade: +o.fade } : {}) });
 
   // How a level looks when you win it (his idea): "dark" goes dark and flickers, like a
   // light about to break. "" is the usual Level Complete
@@ -2126,7 +2132,10 @@
         all[i].statId = l.statId;
         if (was === now) continue;
         const { statId, ...rest } = fresh;
-        all.push({ ...rest, name: l.name + " (new)", sid: window.BDSync.newId() });
+        // (a "(new)" one from before that nobody changed makes way too)
+        const k = all.findIndex((m) => m.name === l.name + " (new)" && window.BDLearnOld.includes(print(m)));
+        const next = { ...rest, name: l.name + " (new)", sid: k >= 0 ? all[k].sid : window.BDSync.newId() };
+        if (k >= 0) all[k] = next; else all.push(next);
       }
     }
     if (!moved || !saveLevels(all)) return;
@@ -2212,7 +2221,7 @@
   // ---------- share codes ----------
 
   const encodeLevel = (lvl) => {
-    const json = JSON.stringify({ kt: learnBits(lvl).kitty, tl: learnBits(lvl).tell, gr: learnBits(lvl).gear, n: lvl.name, r: lvl.rows, b: bgOf(lvl), x: cleanNotes(lvl.rows, lvl.notes, lvl), ...Object.fromEntries(PLACES.map((p) => [p.share, lvl[p.field]])), ab: lvl.arenaBg, cb: lvl.crashBg, k: lvl.back, fg: lvl.front, tc: lvl.tinyCracks, tg: lvl.tinyGems, tm: lvl.tinyMinis, h: lvl.hero, m: musicOf(lvl) || undefined, sg: cleanSong(lvl.song) || undefined, em: cleanEmoji(lvl.emoji) || undefined, nm: cleanNum(lvl.num) || undefined, fn: cleanFinish(lvl.finish) || undefined });
+    const json = JSON.stringify({ kt: learnBits(lvl).kitty, tl: learnBits(lvl).tell, gr: learnBits(lvl).gear, fade: learnBits(lvl).fade, n: lvl.name, r: lvl.rows, b: bgOf(lvl), x: cleanNotes(lvl.rows, lvl.notes, lvl), ...Object.fromEntries(PLACES.map((p) => [p.share, lvl[p.field]])), ab: lvl.arenaBg, cb: lvl.crashBg, k: lvl.back, fg: lvl.front, tc: lvl.tinyCracks, tg: lvl.tinyGems, tm: lvl.tinyMinis, h: lvl.hero, m: musicOf(lvl) || undefined, sg: cleanSong(lvl.song) || undefined, em: cleanEmoji(lvl.emoji) || undefined, nm: cleanNum(lvl.num) || undefined, fn: cleanFinish(lvl.finish) || undefined });
     const bytes = new TextEncoder().encode(json);
     let s = "";
     for (const b of bytes) s += String.fromCharCode(b);
@@ -2224,7 +2233,7 @@
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
     const o = JSON.parse(new TextDecoder().decode(bytes));
     if (!o || !Array.isArray(o.r) || !o.r.length) throw new Error("bad code");
-    return { ...learnBits({ kitty: o.kt, tell: o.tl, gear: o.gr }), name: String(o.n || "Imported level"), rows: o.r.map(String), bg: o.b, notes: o.x, ...Object.fromEntries(PLACES.map((p) => [p.field, o[p.share]])), arenaBg: o.ab, crashBg: o.cb, back: o.k, front: o.fg, tinyCracks: o.tc, tinyGems: o.tg, tinyMinis: o.tm, hero: o.h, music: o.m, song: o.sg, emoji: o.em, num: o.nm, finish: o.fn };
+    return { ...learnBits({ kitty: o.kt, tell: o.tl, gear: o.gr, fade: o.fade }), name: String(o.n || "Imported level"), rows: o.r.map(String), bg: o.b, notes: o.x, ...Object.fromEntries(PLACES.map((p) => [p.field, o[p.share]])), arenaBg: o.ab, crashBg: o.cb, back: o.k, front: o.fg, tinyCracks: o.tc, tinyGems: o.tg, tinyMinis: o.tm, hero: o.h, music: o.m, song: o.sg, emoji: o.em, num: o.nm, finish: o.fn };
   };
 
   // Art codes are much bigger than level codes, so each drawing is stored as
@@ -6894,7 +6903,7 @@
         ctx.restore();
       }
       syncLayers();
-      if (editing === "level" || editing === "front") drawBackLayer(ctx, parked.back, 0, w - 1, 0, grid.length - 1, TS, 0, animT);
+      if (editing === "level" || editing === "front") drawBackLayer(ctx, parked.back, 0, w - 1, 0, grid.length - 1, TS, 0, animT, null, existing && existing.fade);
       const fadedLevel = () => { // under or over the layer you're editing
         ctx.save();
         ctx.globalAlpha = editing === "front" ? 0.5 : 0.35;
@@ -7469,7 +7478,7 @@
       movers: [], shooters: [], bullets: [], spawners: [], blazes: [], fireballs: [],
       rods: 0, pearls: 0, eyes: 0, megas: 0, shieldT: 0, framesLeft: 0, told: {},
       watchers: [], mobs: [], runT: 0, warp: null, free: false, moveL: false, moveR: false,
-      stopT: 0, talk: null, talkAt: 0, poofed: false, inBoss: false, boss: null,
+      stopT: 0, treasure: null, talk: null, talkAt: 0, poofed: false, inBoss: false, boss: null,
       introSeen: false, cutT: 0, downT: 0, knock: 0, plats: [], flipT: 0, fallers: [], camY: 0,
       crash: false, armor: startArmor(), slides: [], blockT: 0, tpSkip: null, entersLeft: 0, doorsLanded: [], critters: [], arrows: [], hp: 4, hurtT: 0, risers: [], bgNow: null, mini: null, box: null, inside: null, movPlats: [], platT: 0, flipTraps: [], nipT: 0, climb: null, wallT: 0, wallSide: 1, runDir: 1, lastWall: 0, wallJump: false, nineLives: 0, nineT: 0, safe: null, yarnGot: 0, yarnTotal: 0, powered: new Set(),
     });
@@ -7909,7 +7918,7 @@
     // drawing each frame (level, player, pet, ghost, mobs, bosses and the HUD) (blockdash-play-draw.js)
     const draw = window.BDPlayDraw(S, P, BD);
     Object.assign(P, draw);
-    const { render, drawTitle, TITLE_T, titleNew, titleReady, titleSeen } = draw;
+    const { render, drawTitle, TITLE_T, titleWaits, titleReady, titleSeen } = draw;
 
     // The level's name, big on the screen, slowly disappearing; then the level
     // starts (his idea). Once each time you open a level, not every time you
@@ -7917,7 +7926,7 @@
     // new it waits for a press, and the first second of presses doesn't count.
     let titleT = window.BD_NO_TITLE ? TITLE_T : 0;
     let titleShut = !!window.BD_NO_TITLE;
-    const nameOn = () => !titleShut && (titleT < TITLE_T || titleNew());
+    const nameOn = () => !titleShut && (titleT < TITLE_T || titleWaits());
     const titleOn = () => nameOn() || P.seeping(); // (or the darkness is still seeping away)
     const skipTitle = () => {
       if (nameOn() && !titleReady(titleT)) return;

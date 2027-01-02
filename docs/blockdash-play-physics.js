@@ -81,6 +81,35 @@ window.BDPlayPhysics = (S, P, BD) => {
   };
   const THROW_SPEED = 13; // blocks a second
 
+  // The chest in the tutorial levels (Adam, 2027-01-01): you stop in front of it, press
+  // to open it, and the treasure is always good. A Chest anywhere else is a surprise.
+  // S.treasure: { x, y, t, open, prize } from when you stop until you run on.
+  const TREASURE = 200, TREASURE_T = 2;
+  const openTreasure = () => {
+    const c = S.treasure;
+    Object.assign(c, { open: true, t: 0, prize: TREASURE });
+    S.grid[c.y][c.x] = CHEST_OPEN;
+    S.score += TREASURE;
+    scoreEl.textContent = "💎 " + S.score;
+    window.BDMusic.sfx("door");
+    window.BDMusic.sfx("drop");
+    sparkle(c.x + 0.5, c.y + 0.2, ["#ffd54a", "#ffffff", "#6ff2ff"]);
+  };
+  const atTreasure = (dt) => {
+    if (!S.treasure) {
+      // one just ahead, even if you're above it: you can't jump over it
+      const x = Math.floor(S.player.x + PLAYER_W + 0.4), y0 = Math.max(0, Math.floor(S.player.y));
+      for (let y = y0; y < Math.min(S.grid.length, y0 + 6); y++) {
+        if (S.grid[y][x] === CHEST) { S.treasure = { x, y, t: 0, open: false, prize: 0 }; S.holding = false; break; }
+        if (isSolid(S.grid[y][x] || AIR)) break;
+      }
+      if (!S.treasure) return;
+    }
+    if (S.player.onGround) S.treasure.t += dt;
+    if (S.treasure.open && S.treasure.t > TREASURE_T) { S.treasure = null; return; }
+    S.stopT = 0.05;
+    S.stopQuiet = true;
+  };
   const pressJump = () => {
     if (S.state === "cut") { S.boss.x = BOSS_X; endCut(); return true; } // skip the intro
     if (S.state === "link") { P.enterCode(); return true; }
@@ -91,6 +120,10 @@ window.BDPlayPhysics = (S, P, BD) => {
     }
     if (S.state === "area") { // skip the unlock screen, once you've had a look at it
       if (S.time - S.area.at > window.BDAreas.SKIP) S.state = "run";
+      return true;
+    }
+    if (S.state === "run" && S.treasure) { // the chest you're standing at
+      if (!S.treasure.open && S.treasure.t > 0.3) openTreasure();
       return true;
     }
     if (S.state === "run" && catDoorNear()) { P.leaveBox(true); return true; }
@@ -304,6 +337,7 @@ window.BDPlayPhysics = (S, P, BD) => {
       S.player.x < f.x + 1 && S.player.x + PLAYER_W > f.x && Math.abs(S.player.y + PLAYER_H - topOf(f)) < 0.1) ||
       // landed, but its Elevator door hasn't opened yet: wait for it
       S.doorsLanded.some((d) => Math.abs(d.x + 0.5 - (S.player.x + PLAYER_W / 2)) < 3 && Math.abs(d.y - S.player.y) < 3));
+    if (level.gear && !S.inBoss) atTreasure(dt);
     if (S.stopT > 0) S.stopT -= dt;
     else if (S.thrown > 0) { // the boss threw you off its head: no steering until you land
       S.thrown -= dt;
@@ -629,7 +663,7 @@ window.BDPlayPhysics = (S, P, BD) => {
           S.wallJump = true;
           sparkle(x + 0.5, y + 0.5, ["#5fd35f", "#ffffff", "#ff9800"]);
         }
-        if (ch === CHEST) {
+        if (ch === CHEST && !level.gear) {
           // a random prize: coins, a power, or a TNT surprise
           S.grid[y][x] = CHEST_OPEN;
           const r = Math.random();

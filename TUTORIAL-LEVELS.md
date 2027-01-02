@@ -83,8 +83,13 @@ time.
   blue ones work by themselves, purple ones need a press.
 - **The chest** is a castle under the ground, with more gold near the end.
 - **Mine entrance** is one block high, so you can't jump past the first slime.
-- **The chest** is only a picture, in the background layer: a real Chest is a TNT
-  surprise 15% of the time. The treasure in front of it is real.
+- **The chest** stops you, and you press Space to open it. In these levels the prize is
+  always good (+200). A Chest in any other level is still a surprise, TNT and all.
+- **The blocks behind** are faded in these five levels only, so they look far away.
+  Theo's own levels use the background layer as solid walls, so those stay as they were.
+- **The title waits for Space every time** in these levels.
+- **Winning:** going past the portal wins too. We don't teach that as a second rule: the
+  cat just says "GET TO THE END!"
 - **Wings are stacked three high,** so nobody can jump over them and get stuck.
 
 ## Still to decide

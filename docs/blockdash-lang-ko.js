@@ -513,6 +513,8 @@ window.BDLang?.add("ko", {
   canvas: {
     "SPACE": "스페이스",
     "HOLD SPACE": "스페이스 길게",
+    "TO OPEN": "눌러서 열기",
+    "TAP TO OPEN": "눌러서 열기",
     "TO JUMP": "눌러서 점프",
     "TO TELEPORT": "눌러서 순간이동",
     "TO JUMP OR TELEPORT": "눌러서 점프나 순간이동",
@@ -550,7 +552,7 @@ window.BDLang?.add("ko", {
     "SHOOTER ARM! Dodge!  {n}": "팔 대포! 피하세요!  {n}",
     "jump to skip ▶": "점프로 건너뛰기 ▶",
     "jump to carry on": "점프해서 계속하기",
-    "press to start": "눌러서 시작",
+    "press space to start": "스페이스를 눌러서 시작",
     "tap to start": "탭해서 시작",
     "THE GLITCH": "글리치",
     "IT'S SOLID! STOMP IT! {n}": "단단해졌다! 밟으세요! {n}",

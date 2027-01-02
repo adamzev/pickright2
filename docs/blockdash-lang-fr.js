@@ -513,6 +513,8 @@ window.BDLang?.add("fr", {
   canvas: {
     "SPACE": "ESPACE",
     "HOLD SPACE": "MAINTIENS ESPACE",
+    "TO OPEN": "POUR OUVRIR",
+    "TAP TO OPEN": "TOUCHE POUR OUVRIR",
     "TO JUMP": "POUR SAUTER",
     "TO TELEPORT": "POUR TE TÉLÉPORTER",
     "TO JUMP OR TELEPORT": "POUR SAUTER OU TE TÉLÉPORTER",
@@ -550,7 +552,7 @@ window.BDLang?.add("fr", {
     "SHOOTER ARM! Dodge!  {n}": "BRAS-CANON ! Esquive !  {n}",
     "jump to skip ▶": "saute pour passer ▶",
     "jump to carry on": "saute pour continuer",
-    "press to start": "appuie pour commencer",
+    "press space to start": "appuie sur Espace pour commencer",
     "tap to start": "touche pour commencer",
     "THE GLITCH": "LE GLITCH",
     "IT'S SOLID! STOMP IT! {n}": "IL EST SOLIDE ! ÉCRASE-LE ! {n}",
